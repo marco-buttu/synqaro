@@ -18,7 +18,7 @@ class LocalFailure(Exception):
         self.code = code
         self.request_id = request_id
         self.uncertain = uncertain
-        super().__init__(f"{code}: inspect client evidence and fresh receiver state before further work")
+        super().__init__(f"{code}: inspect client evidence and fresh hardware state before further work")
 
 
 @dataclass(frozen=True)
@@ -355,7 +355,7 @@ class ProtocolClient:
             response = parse_response(frame)
         except ProtocolError:
             self._record("malformed" if pending else "unattributed_malformed", request_id, pending, wire=frame,
-                         message="Malformed response; no receiver-confirmed execution failure")
+                         message="Malformed response; no hardware-confirmed execution failure")
             if pending and not pending.future.done():
                 pending.future.set_exception(LocalFailure("MALFORMED_RESPONSE", request_id, uncertain=True))
             return

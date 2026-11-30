@@ -1,0 +1,24 @@
+"""Explicitly register the Dummy control system without hardware side effects."""
+
+from pathlib import Path
+from simquaro.registry import ModelDefinition, register_model
+from simquaro.instances import register_inventory
+from synqaro.control_system import register_frontend
+from synqaro_dummy.configuration import builtin_inventory
+from synqaro_dummy.hardware.fictitious_receiver.config import ReceiverConfig
+from synqaro_dummy.profiles.fictitious_receiver import ERROR_CATALOG
+from synqaro_dummy.hardware.fictitious_receiver.faults import receiver_faults
+from synqaro_dummy.hardware.fictitious_receiver.model import FictitiousReceiverSimulator
+from synqaro_dummy.hardware.fictitious_receiver.checks import CHECKS, client_factory
+
+
+def initialize():
+    register_model("fictitious_receiver", ModelDefinition(
+        ReceiverConfig, FictitiousReceiverSimulator, receiver_faults,
+        ERROR_CATALOG, "receiver", client_factory, CHECKS,
+        ("hardware_id", "firmware_version", "firmware_build", "initial_frequency",
+         "tuning_duration_ms", "stop_duration_ms", "calibrate_preparation_ms",
+         "calibrate_measurement_ms", "calibrate_finalization_ms")))
+
+    register_inventory(builtin_inventory)
+    register_frontend(Path(__file__).parent / "web" / "static")

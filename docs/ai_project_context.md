@@ -10,6 +10,8 @@
 
 **Current Device architecture:** [Synqaro Device Architecture](device.md) and [Device public interface](device_public_interface.md) (issue #45; agreed conventions and explicit remaining questions).
 
+**Approved framework/control-system separation:** [Control-system separation](control_system_separation.md) (issue #51; approved target pending implementation, including the deliberately limited installation scope).
+
 ## 1. How to use this document
 
 This document complements the Project Vision. The Project Vision describes what Synqaro is intended to become; this handoff preserves why the project took its present direction, which ideas are settled, which were revised, and which decisions remain open.
@@ -235,10 +237,23 @@ The purpose is to learn what the common core actually needs before designing a h
 
 The initial implementation follows this sequence:
 
-1. [Implement the fictitious receiver Device](https://github.com/marco-buttu/synqaro/issues/47).
-2. [Define and implement the fictitious backend hardware](https://github.com/marco-buttu/synqaro/issues/48).
-3. [Implement the fictitious backend Device](https://github.com/marco-buttu/synqaro/issues/49).
-4. [Evaluate the need for a common Device framework](https://github.com/marco-buttu/synqaro/issues/50).
+1. [Separate Synqaro from the dummy control system](https://github.com/marco-buttu/synqaro/issues/51).
+2. [Implement the fictitious receiver Device](https://github.com/marco-buttu/synqaro/issues/47).
+3. [Define and implement the fictitious backend hardware](https://github.com/marco-buttu/synqaro/issues/48).
+4. [Implement the fictitious backend Device](https://github.com/marco-buttu/synqaro/issues/49).
+5. [Evaluate the need for a common Device framework](https://github.com/marco-buttu/synqaro/issues/50).
+
+The initial fictitious hardware and Device implementations belong to the `dummy`
+control system rather than the framework. Complete the separation in #51 before
+starting #47. Preserve the existing receiver GUI frontend in Dummy and evaluate
+its generalization in #48 after implementing the second hardware model. Keep the
+initial installation workflow simple, as specified in the approved
+[control-system separation decisions](control_system_separation.md); named
+installations and advanced lifecycle management are deferred.
+The [implementation and installation guide](control_system_installation.md) records
+the concrete package association, explicit registration and initial lifecycle.
+Keep the independently installable package boundary; do not reintroduce the
+advanced installation features that were explicitly deferred.
 
 Implement both Devices before evaluating the need for a common Device framework.
 
@@ -435,6 +450,8 @@ The project owner expects the following working style:
 
 ## 15. Recommended next step
 
+First complete #51 according to the approved [control-system separation decisions](control_system_separation.md). The following architecture slice describes the broader prototype goal, not the scope of #51 or the next individual issue. Follow the implementation roadmap in section 8.
+
 Use the [Synqaro Device Architecture](device.md) to build the first measurable architecture slice: separate receiver, backend, and mount Device processes; their protocol-compatible simulators; NATS; one small Core process; and PostgreSQL only when history is introduced.
 
 The slice should prove the documented acceptance criteria, especially independent restart, logical-name resolution, direct validated commands, representative 20 Hz mount state fan-out, stale/restart/out-of-order detection, live operation during database failure, distinct hardware failures and Device process failures, and reproducible fault injection. Only after that evidence exists should Synqaro expand orchestration or split the initial Core roles.
@@ -443,4 +460,5 @@ The slice should prove the documented acceptance criteria, especially independen
 
 - [Synqaro Project Vision v0.9](project_vision.md) — authoritative project intent, scope, principles, and validation strategy.
 - [Synqaro Device Architecture](device.md) — prototype Device boundary, process model, communication, state, persistence, configuration, validation, and open questions.
+- [Control-system separation](control_system_separation.md) — approved package boundaries, explicit initialization, initial installation scope, and deferred features.
 - [AI Project Context and Handoff](ai_project_context.md) — rationale, decision history, collaboration rules, and open project-wide questions.

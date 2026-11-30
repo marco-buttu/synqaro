@@ -42,10 +42,10 @@ change the expected result to match the code.
 
 This workflow is a repository instruction, not an implemented agent platform.
 The [versioned schema and authoring validator](../contracts/README.md) are available.
-The [fictitious receiver contract](../contracts/models/fictitious_receiver.yaml),
+The [fictitious receiver contract](../systems/dummy/contracts/models/fictitious_receiver.yaml),
 revision 0.2, is approved; implementation migration remains tracked in
 [issue #38](https://github.com/marco-buttu/synqaro/issues/38).
-See the [first application and verification record](fictitious_receiver_contract_application.md).
+See the [first application and verification record](../systems/dummy/docs/fictitious_receiver_contract_application.md).
 The receiver-specific generator projects structured data; behavioral implementation
 and independent test oracles remain explicit. This is not a generic generator for
 other hardware models.
@@ -373,10 +373,10 @@ tests and reference documentation consistent in the delivered change.
 Record verification results and limitations. Simulator conformance does not prove
 physical-hardware behavior; identify the checks still needed on real equipment.
 
-For the current fictitious receiver, the [approved contract](../contracts/models/fictitious_receiver.yaml)
+For the current fictitious receiver, the [approved contract](../systems/dummy/contracts/models/fictitious_receiver.yaml)
 revision 0.2 is the receiver-specific behavioral reference, together with the shared
 rules in [Hardware Protocol](hardware_protocol.md). Its approval is recorded in
-[the review](fictitious_receiver_contract_review.md#formal-approval). Implementation and GUI/test adaptation are tracked in section 5 of issue #38;
-see the [application record](fictitious_receiver_contract_application.md) for
+[the review](../systems/dummy/docs/fictitious_receiver_contract_review.md#formal-approval). Implementation and GUI/test adaptation are tracked in section 5 of issue #38;
+see the [application record](../systems/dummy/docs/fictitious_receiver_contract_application.md) for
 actual verification results and remaining limitations. Approval does not establish
 implementation conformance.

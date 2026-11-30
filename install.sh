@@ -182,6 +182,11 @@ if [[ -e "$prefix/.maintenance.lock" ]]; then
 fi
 exec 9>>"$prefix/.maintenance.lock"
 flock -n 9 || fail 'Another installation or removal is in progress; wait for it to finish and retry.'
+# A system association belongs to its installed environment. The initial
+# lifecycle deliberately requires full removal before replacement.
+if [[ -e "$prefix/current/synqaro-system.json" || -L "$prefix/current/synqaro-system.json" ]]; then
+    fail 'A control system is installed. Stop its processes, run bash uninstall.sh, then reinstall Synqaro and the system.'
+fi
 
 environment=''
 published=false

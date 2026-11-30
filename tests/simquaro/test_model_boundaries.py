@@ -111,14 +111,6 @@ class ModelBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(scenario, Scenario())
         self.assertEqual(token, "a" * 32)
 
-    async def test_receiver_records_keep_the_original_json_shape(self):
-        from simquaro.instances import load_inventory
-        config = load_inventory()["receiver-a"]
-        record = instance_record(config)
-        self.assertEqual(set(record), {"name", "model", "host", "port", "receiver"})
-        self.assertEqual(record["receiver"]["initial_frequency"], 5)
-        self.assertEqual(instance_from_record(record), config)
-
     async def test_unknown_models_wrong_settings_and_unknown_record_fields_are_rejected(self):
         with self.assertRaises(ValueError):
             InstanceConfig("meter-a", "os.system", "127.0.0.1", 9002)

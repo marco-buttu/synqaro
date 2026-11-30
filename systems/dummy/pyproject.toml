@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "synqaro-dummy"
+version = "0.1.0"
+description = "Fictitious control system for Synqaro"
+requires-python = ">=3.12"
+dependencies = ["synqaro>=0.1.0,<0.2"]
+
+[tool.synqaro]
+name = "dummy"
+initializer = "synqaro_dummy.registration:initialize"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["synqaro_dummy*"]
+
+[tool.setuptools.package-data]
+"synqaro_dummy.web" = ["static/*.html", "static/*.js", "static/*.css"]

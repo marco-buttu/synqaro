@@ -106,10 +106,10 @@ async def serve(config, scenario, run_token, control_socket):
     formatter = _Evidence(config.name, run_token)
     handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(formatter)
-    logger = logging.getLogger("simquaro")
-    logger.handlers[:] = [handler]
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
+    root_logger = logging.getLogger()
+    root_logger.handlers[:] = [handler]
+    root_logger.setLevel(logging.INFO)
+    logger = logging.getLogger("simquaro.worker")
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -152,6 +152,8 @@ def main():
         os.set_inheritable(fd, False)
     control_socket = socket.socket(fileno=socket_fd)
     try:
+        from synqaro.control_system import initialize_system
+        initialize_system()
         data = bytearray()
         while len(data) <= BOOTSTRAP_BYTES:
             chunk = os.read(read_fd, BOOTSTRAP_BYTES + 1 - len(data))

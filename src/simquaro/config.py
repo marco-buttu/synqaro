@@ -43,7 +43,7 @@ class InstanceConfig:
 
 
 def instance_record(config: InstanceConfig) -> dict:
-    """Use a model-owned key, preserving existing receiver JSON records."""
+    """Use a model-owned key, preserving existing model-specific JSON records."""
     from simquaro.registry import get_model
 
     definition = get_model(config.model)

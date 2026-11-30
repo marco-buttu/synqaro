@@ -276,7 +276,7 @@ These are conceptual checks, not implementations or commitments to model-specifi
 
 ## 9. Fictitious receiver application
 
-Authority: [approved receiver contract, revision 0.2](../contracts/models/fictitious_receiver.yaml), [hardware protocol v1](hardware_protocol.md), [contract application and verification](fictitious_receiver_contract_application.md). The simulator is a tuning-only model with no verified physical firmware; an empty firmware-version list is not a wildcard. No operational writes to unverified physical firmware. Keep wire request IDs, hardware boot identity and public Device operation UUIDs separate. The interface must not alter wire grammar or contract behavior.
+Authority: [approved receiver contract, revision 0.2](../systems/dummy/contracts/models/fictitious_receiver.yaml), [hardware protocol v1](hardware_protocol.md), [contract application and verification](../systems/dummy/docs/fictitious_receiver_contract_application.md). The simulator is a tuning-only model with no verified physical firmware; an empty firmware-version list is not a wildcard. No operational writes to unverified physical firmware. Keep wire request IDs, hardware boot identity and public Device operation UUIDs separate. The interface must not alter wire grammar or contract behavior.
 
 | Public endpoint or state | Contract mapping |
 | --- | --- |
