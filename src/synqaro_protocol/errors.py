@@ -23,8 +23,8 @@ _DEFINITIONS = (
     ErrorDefinition("ID_NOT_INCREASING", "Request ID was reused or decreased", ("last_id", "rejected_verb", "rejected_name", "received_at"), "Use a new ID greater than last_id on this connection."),
     ErrorDefinition("MALFORMED_REQUEST", "Request syntax is invalid", (), "Correct the request syntax and send it with a new ID."),
     ErrorDefinition("TOO_MANY_PENDING_REQUESTS", "Connection admission limit exceeded", ("limit",), "Wait for a pending response before submitting another request."),
-    ErrorDefinition("UNKNOWN_VERB", "Verb is unsupported", ("verb",), "Use a verb supported by the receiver contract."),
-    ErrorDefinition("UNKNOWN_PROPERTY", "Property is unsupported", ("parameter", "value"), "Select a property supported by the receiver contract."),
+    ErrorDefinition("UNKNOWN_VERB", "Verb is unsupported", ("verb",), "Use a verb supported by the hardware contract."),
+    ErrorDefinition("UNKNOWN_PROPERTY", "Property is unsupported", ("parameter", "value"), "Select a property supported by the hardware contract."),
     ErrorDefinition("UNKNOWN_PROCEDURE", "Procedure is unsupported", ("name",), "Select a supported procedure."),
     ErrorDefinition("READ_ONLY_PROPERTY", "Property is read-only", ("name",), "Read this property with get; select a writable property for set."),
     ErrorDefinition("MISSING_PARAMETER", "Required parameter is absent", ("parameter",), "Supply the required parameter."),
@@ -33,10 +33,10 @@ _DEFINITIONS = (
     ErrorDefinition("INVALID_TYPE", "Parameter has the wrong type", ("parameter", "expected"), "Supply the declared type without implicit conversion."),
     ErrorDefinition("OUT_OF_RANGE", "Value is outside the allowed interval", ("parameter", "min", "max", "unit"), "Choose an original value within the declared interval."),
     ErrorDefinition("UNSUPPORTED_UNIT", "Unit is unsupported", ("parameter", "expected"), "Supply the declared unit explicitly."),
-    ErrorDefinition("INVALID_PARAMETER", "Parameter constraint is violated", ("parameter", "reason"), "Correct the parameter according to the symbolic reason and receiver contract."),
+    ErrorDefinition("INVALID_PARAMETER", "Parameter constraint is violated", ("parameter", "reason"), "Correct the parameter according to the symbolic reason and hardware contract."),
     ErrorDefinition("BUSY", "Current activity prevents this operation", (), "Inspect status and wait for the conflicting activity to finish."),
     ErrorDefinition("VALUE_UNAVAILABLE", "Property cannot currently provide a valid value", ("reason",), "Inspect status and resolve the reported condition before reading again."),
-    ErrorDefinition("STATUS_UNAVAILABLE", "Usable receiver status is unavailable", (), "Check receiver diagnostics and communication before relying on its state."),
+    ErrorDefinition("STATUS_UNAVAILABLE", "Usable hardware status is unavailable", (), "Check hardware diagnostics and communication before relying on its state."),
     ErrorDefinition("HARDWARE_FAULT", "An active hardware fault prevents this operation", (), "Inspect general status and resolve the active fault."),
     ErrorDefinition("NOT_RUNNING", "Selected procedure is not active", ("name",), "Inspect the selected procedure's retained status."),
     ErrorDefinition("NOT_CANCELLABLE", "Procedure or phase cannot accept cancellation", ("name",), "Inspect procedure status and wait for a cancellable phase or completion."),
@@ -67,7 +67,7 @@ def render_error(code: str, fields: Mapping[str, "Value"], *,
     """Render known or future errors without unbounded or control-bearing logs."""
     definition = catalog.get(code)
     message = definition.message if definition else "Unrecognized hardware error code"
-    action = definition.action if definition else "Inspect the supplied context and receiver contract."
+    action = definition.action if definition else "Inspect the supplied context and hardware contract."
     # Both the number and size of rendered values are bounded independently of callers.
     context = []
     for key, value in islice(fields.items(), 16):

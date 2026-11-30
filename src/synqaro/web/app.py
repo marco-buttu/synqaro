@@ -4,7 +4,6 @@ import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 import json
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
@@ -340,12 +339,13 @@ def create_app(store, *, runtime_root=None, origin="http://127.0.0.1:8765"):
         await target(name)
         return success({"jobs": app.state.jobs.list(name)})
 
-    static = Path(__file__).parent / "static"
-    if static.is_dir(): app.mount("/static", StaticFiles(directory=static), name="static")
+    from synqaro.control_system import frontend_directory
+    static = frontend_directory()
+    if static is not None: app.mount("/static", StaticFiles(directory=static), name="static")
 
     @app.get("/")
     async def index():
-        if not (static / "index.html").is_file(): return failure("UI_NOT_INSTALLED", "Browser assets not installed yet", 503)
+        if static is None: return failure("UI_NOT_INSTALLED", "No control-system frontend is registered", 503)
         return FileResponse(static / "index.html")
 
     return app

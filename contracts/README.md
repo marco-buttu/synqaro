@@ -5,11 +5,11 @@ This directory defines the version-1 authoring format for hardware contracts.
 [integration workflow](../docs/hardware_integration_workflow.md) defines how an
 agent gathers requirements and obtains approval; it remains required reading.
 
-The [fictitious receiver contract](models/fictitious_receiver.yaml), revision 0.2,
-is approved; see the [approval record](../docs/fictitious_receiver_contract_review.md#formal-approval).
+The [fictitious receiver contract](../systems/dummy/contracts/models/fictitious_receiver.yaml), revision 0.2,
+is approved; see the [approval record](../systems/dummy/docs/fictitious_receiver_contract_review.md#formal-approval).
 It references [Hardware Protocol](../docs/hardware_protocol.md) for shared rules.
 The receiver-specific implementation and its verification status are recorded in
-[contract application](../docs/fictitious_receiver_contract_application.md), tracked in
+[contract application](../systems/dummy/docs/fictitious_receiver_contract_application.md), tracked in
 [issue #38](https://github.com/marco-buttu/synqaro/issues/38).
 The example below is not a supported hardware model or a replacement for that contract.
 
@@ -126,7 +126,7 @@ bash install.sh --dev
 ```
 
 If setting up a development checkout for the first time, follow
-[developer verification](../docs/getting_started.md#scope-and-developer-verification),
+[developer verification](../systems/dummy/docs/getting_started.md#scope-and-developer-verification),
 which creates that environment. These tools are not required by the installed GUI
 or simulator and do not add runtime dependencies.
 
@@ -179,19 +179,19 @@ and [PyYAML safe-loading documentation](https://pyyaml.org/wiki/PyYAMLDocumentat
 
 The approved YAML is the authoring source for the receiver-specific generator.
 After a reviewed contract change, run the validator and regenerate the Python
-profile data, browser data and [reference](../docs/fictitious_receiver_reference.md).
+profile data, browser data and [reference](../systems/dummy/docs/fictitious_receiver_reference.md).
 Commit all three outputs alongside the approved source. Do not edit them by hand.
 
 ```sh
-python tools/validate_contracts.py contracts/models/fictitious_receiver.yaml
-python tools/generate_receiver_contract.py
-python tools/generate_receiver_contract.py --check
+python tools/validate_contracts.py systems/dummy/contracts/models/fictitious_receiver.yaml
+python systems/dummy/tools/generate_receiver_contract.py
+python systems/dummy/tools/generate_receiver_contract.py --check
 ```
 
 Run from the repository root with the development environment active (`bash install.sh --dev`).
 The generator is deliberately model-specific; it rejects unsupported operation
 shapes instead of silently inventing behavior. Runtime packages require neither
 YAML nor jsonschema. The stale-artifact check is also exercised by the contract
-tests. The [application record](../docs/fictitious_receiver_contract_application.md)
+tests. The [application record](../systems/dummy/docs/fictitious_receiver_contract_application.md)
 explains the distinction between generated definitions and independent behavioral
 tests.

@@ -1,19 +1,21 @@
-"""The initial explicit inventory; model and runtime code receive its output."""
+"""Default inventory supplied by the associated control system."""
 
 from simquaro.config import InstanceConfig, validate_inventory
-from simquaro.models.fictitious_receiver.config import ReceiverConfig
+
+_default_inventory = None
+
+
+def register_inventory(factory):
+    global _default_inventory
+    if _default_inventory is not None:
+        raise ValueError("Default inventory is already registered")
+    if not callable(factory):
+        raise ValueError("Default inventory must be a callable")
+    _default_inventory = factory
 
 
 def builtin_inventory() -> dict[str, InstanceConfig]:
-    return validate_inventory({
-        "receiver-a": InstanceConfig(
-            name="receiver-a",
-            model="fictitious_receiver",
-            host="127.0.0.1",
-            port=9001,
-            settings=ReceiverConfig(),
-        ),
-    })
+    return validate_inventory(_default_inventory()) if _default_inventory else {}
 
 
 def load_inventory() -> dict[str, InstanceConfig]:

@@ -18,6 +18,7 @@ from simquaro.configuration import (ConfigStore, ConfigurationError, Configurati
 from simquaro.control import control_request
 from synqaro_protocol.errors import ERROR_CATALOG
 from simquaro.faults import FaultRule
+from simquaro import registry
 from simquaro.registry import get_model
 from simquaro.runtime import Runtime
 
@@ -396,6 +397,8 @@ def main(argv: Sequence[str] | None = None, *, inventory: Mapping[str, InstanceC
             raise _Usage("Do not combine an injected inventory with --config")
         try:
             if inventory is None:
+                from synqaro.control_system import initialize_system
+                initialize_system()
                 store = ConfigStore(args.config_path)
                 output.config_path = store.path if args.config_path is not None else None
                 snapshot = store.initialize() if args.command == "config" and args.config_action == "init" else store.load()
@@ -412,9 +415,9 @@ def main(argv: Sequence[str] | None = None, *, inventory: Mapping[str, InstanceC
             return 1
         except (ValueError, TypeError, OSError, SyntaxError, ImportError) as error:
             if isinstance(error, _Usage): raise
-            output.emit("error", error=_error("CONFIGURATION_ERROR", str(error),
-                        ["Correct the supplied programmatic inventory (for example src/simquaro/instances.py), then rerun the command.",
-                         ["simquaro", "list"], ["simquaro", "--help"]]))
+            output.emit("error", error=_error(getattr(error, "code", "CONFIGURATION_ERROR"), str(error),
+                        ["Correct the inventory or install the required control system, then rerun the command.",
+                         ["simquaro", "config", "validate"], ["simquaro", "list"], ["simquaro", "--help"]]))
             return 1
         if args.command == "config" and args.config_action != "apply":
             selected_entries = snapshot.entries
@@ -441,6 +444,8 @@ def main(argv: Sequence[str] | None = None, *, inventory: Mapping[str, InstanceC
         elif args.instance in configs:
             selected = [configs[args.instance]]
         else:
+            if not configs and not registry.MODELS:
+                raise _Usage("No control system or hardware model is registered; install a control system first")
             raise _Usage("unknown instance " + repr(args.instance) + "; run simquaro list and select a configured name")
         if kinds[selected[0].name] == "hardware" and args.command not in ("console", "test"):
             raise ConfigurationError("FORBIDDEN_TARGET_KIND", "Use console or test for physical hardware; simulator administration is unavailable")

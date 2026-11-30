@@ -35,7 +35,7 @@ def main(argv=None, *, runtime_root=None):
                 'error' if error is not None else 'result': error if error is not None else result},
                 ensure_ascii=True, allow_nan=False, separators=(',', ':')), flush=True)
         elif error is None:
-            print(result['url'] + '\n' + result.get('message', ''), flush=True)
+            print((result.get('url', '') + '\n' if 'url' in result else '') + result.get('message', ''), flush=True)
         if error is not None:
             print(f"{error['code']}: {error['message']}", file=sys.stderr, flush=True)
             for action in error['actions']:
@@ -48,12 +48,21 @@ def main(argv=None, *, runtime_root=None):
     gui = commands.add_parser('gui', help='open the hardware console (requires web extra)', allow_abbrev=False)
     gui.add_argument('--port', type=int, default=8765, help='local HTTP port (default: 8765)')
     gui.add_argument('--no-browser', action='store_true', help='print the URL without opening a browser')
+    install = commands.add_parser('install', help='install one local control-system package', allow_abbrev=False)
+    install.add_argument('source', type=Path, metavar='DIRECTORY')
     try:
         args = parser.parse_args(arguments)
         config_path = args.config
+        if args.command == 'install':
+            from synqaro.installation import install_system
+            result = install_system(args.source, config_path=config_path)
+            emit('install.completed', result={**result, 'message': f"Installed control system: {result['name']}"})
+            return 0
         if not 1 <= args.port <= 65535:
             raise _Usage('GUI port must be an integer from 1 to 65535')
         # Reuse the current inventory service without migrating user files.
+        from synqaro.control_system import initialize_system
+        initialize_system()
         from simquaro.configuration import ConfigStore
         store = ConfigStore(config_path)
         if config_path is not None:

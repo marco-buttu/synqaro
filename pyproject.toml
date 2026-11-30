@@ -21,10 +21,7 @@ simquaro = "simquaro.cli:main"
 where = ["src"]
 include = ["synqaro*", "simquaro*"]
 
-[tool.setuptools.package-data]
-"synqaro.web" = ["static/*.html", "static/*.js", "static/*.css"]
-
 [tool.pytest.ini_options]
 minversion = "8.3"
-testpaths = ["tests"]
+testpaths = ["tests", "systems/dummy/tests"]
 pythonpath = ["src"]

@@ -1,6 +1,6 @@
 # Synqaro framework and control-system separation
 
-**Status:** Approved design decisions for [issue #51](https://github.com/marco-buttu/synqaro/issues/51), recorded before implementation. This document specifies the agreed target, not features already available in the current release. Implementation and verification remain open.
+**Status:** Approved design decisions for [issue #51](https://github.com/marco-buttu/synqaro/issues/51), recorded before implementation. This document specifies the agreed target, not features already available in the current release. See the [implementation guide](control_system_installation.md) for the concrete conventions and verification requirements. This design record is not a claim that all verification is complete.
 
 ## 1. Purpose and boundaries
 

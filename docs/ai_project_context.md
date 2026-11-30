@@ -250,6 +250,10 @@ its generalization in #48 after implementing the second hardware model. Keep the
 initial installation workflow simple, as specified in the approved
 [control-system separation decisions](control_system_separation.md); named
 installations and advanced lifecycle management are deferred.
+The [implementation and installation guide](control_system_installation.md) records
+the concrete package association, explicit registration and initial lifecycle.
+Keep the independently installable package boundary; do not reintroduce the
+advanced installation features that were explicitly deferred.
 
 Implement both Devices before evaluating the need for a common Device framework.
 

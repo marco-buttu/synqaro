@@ -15,6 +15,12 @@ def launch(store, *, port, no_browser, runtime_root, emit):
              "actions": ["From the repository: bash install.sh --dev for development, or bash install.sh for the user-local application.",
                          ["synqaro", "gui"]]})
         return 1
+    from synqaro.control_system import frontend_directory
+    if frontend_directory() is None:
+        emit("gui.error", error={"code": "UI_NOT_INSTALLED",
+             "message": "No control-system frontend is registered; install a control system first.",
+             "actions": [["synqaro", "--help"]]})
+        return 1
     url = f"http://127.0.0.1:{port}"
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:

@@ -364,11 +364,58 @@ class Scripts(unittest.TestCase):
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('gui', result.stdout)
+        target = self.launcher.resolve()
+        gui_target = self.gui_launcher.resolve()
+        # A failed dependency installation must leave the old launcher usable.
+        broken_env = {**self.env, 'PIP_NO_INDEX': '1',
+                      'PIP_FIND_LINKS': str(self.home / 'no wheels'),
+                      'PIP_CACHE_DIR': str(self.home / 'empty cache')}
+        result = self.run_script('install.sh', '--python', PYTHON, env=broken_env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.launcher.resolve(), target)
+        self.assertEqual(self.gui_launcher.resolve(), gui_target)
+        result = subprocess.run([str(self.launcher), '--help'], env=self.env,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # The existing four-line marker remains usable when upgrading an
+        # installation that originally had only the simulator launcher.
+        self.gui_launcher.unlink()
+        result = self.run_script('install.sh', '--python', PYTHON)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(self.gui_launcher.is_symlink())
+        result = subprocess.run([str(self.gui_launcher), 'gui', '--help'], env=self.env,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # The framework distribution has no model-specific package or assets.
+        python = self.prefix / 'current/bin/python'
+        check = subprocess.run([str(python), '-I', '-c',
+            'import importlib.util; from simquaro.registry import MODELS; '
+            'assert importlib.util.find_spec("synqaro_dummy") is None and not MODELS'],
+            env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(check.returncode, 0, check.stderr)
+        # Install the system by the same generic local-source procedure as any
+        # control system. Keep the unrelated existing inventory intact.
+        system_source = self.home / 'control system source'
+        shutil.copytree(REPO / 'systems/dummy', system_source,
+                        ignore=shutil.ignore_patterns('__pycache__', '*.egg-info', 'build', 'dist'))
+        gui_config = self.home / 'gui-config.json'
+        args = [str(self.gui_launcher), '--config', str(gui_config), 'install', str(system_source)]
+        result = subprocess.run(args, env=unsafe_pip, capture_output=True, text=True, timeout=180)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(escaped_target.exists())
+        self.assertEqual(self.config.read_text(), 'existing user settings')
+        self.assertEqual(json.loads(gui_config.read_text())['instances'][0]['name'], 'receiver-a')
+        repeat = subprocess.run(args, env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(repeat.returncode, 0)
+        shutil.rmtree(system_source)
+        result = self.run_script('install.sh', '--python', PYTHON)
+        self.assertNotEqual(result.returncode, 0, 'Replacing an associated environment must be explicit')
+        inventory = subprocess.run([str(self.launcher), '--json', '--config', str(gui_config), 'list'],
+                                   env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(inventory.returncode, 0, inventory.stderr)
+        self.assertEqual(json.loads(inventory.stdout)['result']['instances'][0]['name'], 'receiver-a')
         # Launch the installed GUI with current resolved dependencies, its
         # packaged static files, and a private runtime; never start a simulator.
-        gui_config = self.home / 'gui-config.json'
-        gui_config.write_text('{"version":1,"instances":[]}\n')
-        gui_config.chmod(0o600)
         runtime = self.home / 'runtime'
         runtime.mkdir(mode=0o700)
         with socket.socket() as listener:
@@ -396,28 +443,6 @@ class Scripts(unittest.TestCase):
             gui.terminate()
             output, errors = gui.communicate(timeout=10)
             self.assertIn(gui.returncode, (0, -15), output + errors)
-        target = self.launcher.resolve()
-        gui_target = self.gui_launcher.resolve()
-        # A failed dependency installation must leave the old launcher usable.
-        broken_env = {**self.env, 'PIP_NO_INDEX': '1',
-                      'PIP_FIND_LINKS': str(self.home / 'no wheels'),
-                      'PIP_CACHE_DIR': str(self.home / 'empty cache')}
-        result = self.run_script('install.sh', '--python', PYTHON, env=broken_env)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.launcher.resolve(), target)
-        self.assertEqual(self.gui_launcher.resolve(), gui_target)
-        result = subprocess.run([str(self.launcher), '--help'], env=self.env,
-                                capture_output=True, text=True, timeout=10)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        # The existing four-line marker remains usable when upgrading an
-        # installation that originally had only the simulator launcher.
-        self.gui_launcher.unlink()
-        result = self.run_script('install.sh', '--python', PYTHON)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertTrue(self.gui_launcher.is_symlink())
-        result = subprocess.run([str(self.gui_launcher), 'gui', '--help'], env=self.env,
-                                capture_output=True, text=True, timeout=10)
-        self.assertEqual(result.returncode, 0, result.stderr)
         # Refuse removal while this installation still runs a Python process.
         python = self.prefix / 'current/bin/python'
         process = subprocess.Popen([str(python), '-c', 'import time; time.sleep(60)'],

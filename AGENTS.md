@@ -5,7 +5,8 @@
 Read the approved [control-system separation decisions](docs/control_system_separation.md)
 (issue #51) before moving application components or changing installation,
 registration, or package boundaries. Keep the framework independent of specific
-control systems. Treat the agreed target as pending implementation until verified;
+control systems. Read the [installation and registration guide](docs/control_system_installation.md)
+for implemented conventions and verification limits;
 do not reintroduce deferred installation features or speculative abstractions.
 
 ## Hardware development and integration
@@ -44,7 +45,8 @@ and discoverable; verify it with independent tests.
 
 From the repository root, run `bash install.sh --dev` to prepare the local
 `.venv` without installing the application. Use `.venv/bin/pytest` for the full
-suite or pass test paths to select a subset. The full suite includes real-browser
+suite, `.venv/bin/pytest tests` for framework-only tests, or
+`.venv/bin/pytest systems/dummy/tests` for the demonstration system. The full suite includes real-browser
 tests, which require installed Google Chrome; report any unavailable prerequisites
 and do not treat skipped or unrun tests as successful verification. Existing
 unittest test cases remain supported by pytest.

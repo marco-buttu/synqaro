@@ -1,6 +1,7 @@
 # Simquaro operator guide
 
-Simquaro runs a deterministic fictitious receiver for protocol and failure tests.
+Simquaro provides the generic simulator runtime for protocol and failure tests.
+The separately installed Dummy control system supplies the fictitious receiver.
 It is independent of the Synqaro Device runtime. The initial configured instance
 is `receiver-a`, listening at `127.0.0.1:9001`, with a verified frequency of 5 GHz,
 invalid calibration, fresh firmware boot identity, unknown prior procedure history,
@@ -15,27 +16,24 @@ cleanup has been checked in source, not executed in that interpreter.
 The base CLI/library has no third-party runtime dependencies. The GUI uses the
 optional `web` extra (FastAPI/Uvicorn). Setuptools is ordinary build tooling.
 
-From the repository root, create an isolated environment and install:
+From the repository root, install the framework and the example system separately:
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install '.[web]'
-.venv/bin/synqaro gui --help
-.venv/bin/simquaro --help
+bash install.sh
+synqaro install ./systems/dummy
+synqaro gui --help
+simquaro --help
 ```
 
 If the host lacks venv/ensurepip, install its Python venv support through your
 normal environment provisioning. Build tooling may need an approved package
 download. Do not install into the system interpreter. The usual user installation
-is `bash install.sh`, which builds a fresh private environment. For development,
-run `bash install.sh --dev` and execute the source with
-`PYTHONPATH=src .venv/bin/python -m simquaro` or
-`PYTHONPATH=src .venv/bin/python -m synqaro gui`. This installs dependencies
-only; source edits apply to the next command. An existing development environment
-is reused without uninstalling packages already present. A normal installation
-copies the package; after source edits, reinstall it before restarting an instance.
+is `bash install.sh`, which builds a fresh private environment. For development, run `bash install.sh --dev` to install test dependencies only.
+See [checkout development](control_system_installation.md#checkout-development)
+for explicit source associations and package installation requirements. Reinstall
+both packages deliberately after updates; no automatic system upgrade is provided.
 
-Source execution needs no install or pip:
+Framework-only source execution needs no install or pip:
 
 ```sh
 PYTHONPATH=src python3 -m simquaro --help
@@ -47,7 +45,7 @@ point. Examples below assume the environment's `bin` directory is on `PATH`.
 Use the same environment and user in both terminals.
 
 The distribution is named `synqaro` and installs both commands: `synqaro gui`
-opens the common hardware console; `simquaro` manages simulators and retains its
+opens the registered system frontend through the common hardware-console backend; `simquaro` manages simulators and retains its
 existing console/test commands. `python -m synqaro gui` is the equivalent source
 entry point (use `PYTHONPATH=src` from the checkout).
 
@@ -57,7 +55,7 @@ The CLI starts/stops simulators, controls
 injected faults, and provides the manual console below. The shared production
 client is available under `synqaro_protocol`; tests construct that same client.
 The GUI and CLI use the same persistent configuration and shared services.
-For first hands-on use follow [Getting started](getting_started.md).
+For first hands-on use follow [Getting started](../systems/dummy/docs/getting_started.md).
 
 A simulator stands in for the physical apparatus and its firmware. A Synqaro
 Device is a separate control process that communicates with that apparatus or
@@ -299,7 +297,8 @@ simquaro config validate
 simquaro --config /absolute/path/instances.json config show receiver-a
 ```
 
-A missing implicit file uses labeled built-in defaults without writing anything.
+A missing implicit file uses the selected system's labeled defaults (empty without
+a system) without writing anything.
 `config init` explicitly saves them and never overwrites an existing file. A
 missing explicit path or existing invalid file is an error, never a fallback.
 JSON contains `version: 1` and an `instances` array; records use name/model,
@@ -359,34 +358,31 @@ the global loader.
 
 The common code handles **how messages travel**; each model defines **what the
 simulated apparatus does**. Models do not import the CLI, inventory, runtime, or
-registry. The registry is where the application explicitly selects a model.
+registry. The selected control system explicitly registers its model definitions.
 
 ```text
 src/synqaro/
-  cli.py, __main__.py      Application entry point: synqaro gui
-  web/                    Common hardware/simulator GUI, sessions and jobs
-    static/               Browser HTML, JavaScript and CSS
+  cli.py, __main__.py      Application entry point
+  control_system.py       Explicit system association and initialization
+  installation.py         Local-source control-system installation
+  web/                    Common hardware-console HTTP backend
 src/synqaro_protocol/
-  codec.py, errors.py      Shared ASCII codec and diagnostic rendering
-  transport.py, clock.py   Shared TCP transport and bounded deadlines
-  client.py               Managed production client, no simulator dependency
-  profiles/               Hardware-family contract validation and error catalogs
+  codec.py, errors.py      Shared codec and diagnostics
+  transport.py, clock.py   Shared TCP transport and deadlines
+  client.py               Managed client, no simulator dependency
 src/simquaro/
-  faults.py               Finite fault scheduling and TCP delivery effects
-  model.py                Small model interface and reply type
-  config.py               Instance identity, endpoint, and record validation
-  registry.py             Explicit table of available model implementations
-  instances.py            Configured instances, not model implementations
-  server.py, session.py   TCP connections, IDs, deadlines, and delivery
-  runtime.py, worker.py   Process ownership and startup
-  cli.py, control.py      Operator commands and separate test control
-  models/
-    fictitious_receiver/
-      config.py           Supported receiver settings and their validation
-      validation.py       Exact frequency range/grid handling
-      faults.py           Receiver physical-fault catalog
-      model.py            Receiver state and request behavior
-      procedures.py       Calibration, scan, and cancellation behavior
+  faults.py, model.py      Fault scheduling and model interface
+  config.py, instances.py  Configuration and registered defaults
+  registry.py              Generic model registration and lookup
+  server.py, session.py    TCP connections, IDs and delivery
+  runtime.py, worker.py    Process ownership and startup
+  cli.py, control.py      Operator and test commands
+systems/dummy/src/synqaro_dummy/
+  registration.py         Explicit registration of the demonstration system
+  configuration.py        Example inventory
+  hardware/fictitious_receiver/  Model, settings, procedures, faults and checks
+  profiles/               Receiver-specific profile and generated data
+  web/static/             Existing receiver frontend
 ```
 
 The GUI reuses the current inventory, checks and simulator lifecycle services
@@ -403,22 +399,21 @@ defines when frequency verification has actually happened.
 
 To add another hardware model implementing this protocol:
 
-1. Add its directory under `models/`, with a validated settings dataclass, model,
+1. Add its directory in the control system package, with a validated settings dataclass, model,
    and any specific procedures, errors, and fault causes.
 2. Implement the small interface in
    [`model.py`](../src/simquaro/model.py): handle requests, expose diagnostic
    snapshots, supply boot identity and UTC availability, and support lifecycle
    cleanup/reboot. Replies explicitly declare any model-specific delivery events.
-3. Add one `ModelDefinition` entry in
-   [`registry.py`](../src/simquaro/registry.py), selecting the settings type, model
+3. Register a `ModelDefinition` in the system initializer using
+   [`register_model`](../src/simquaro/registry.py), selecting the settings type, model
    factory, fault-controller factory, error catalog, and serialized settings key.
 4. Declare an instance in the inventory to run it, and supply its behavior tests.
 
 No changes to the parser, TCP session, worker, or CLI should be needed merely to
 select that model. No directories are created per instance: two receiver
 instances can use the same model with different settings and independent state.
-There is no automatic model discovery, plugin installation system, or new
-production model in this step. A tiny non-receiver fixture exists only in tests
+There is no automatic model discovery or general plugin manager. A tiny non-receiver fixture exists only in tests
 to verify this boundary; it is not an available simulator.
 
 The shared fault controller receives the model's finite catalog explicitly.
@@ -611,15 +606,15 @@ Run the full suite or selected simulator tests from the repository root:
 bash install.sh --dev
 source .venv/bin/activate
 pytest
-pytest tests/simquaro/test_recovery.py tests/simquaro/test_conformance.py -v
-pytest tests/simquaro/test_smoke.py -v
+pytest systems/dummy/tests/dummy_tests/simquaro/test_recovery.py systems/dummy/tests/dummy_tests/simquaro/test_conformance.py -v
+pytest systems/dummy/tests/dummy_tests/simquaro/test_smoke.py -v
 ```
 
 The real-clock smoke sets/reads frequency, completes an ordinary calibration
 (1/8/1 second phases), and completes a ten-point scan. Deadline tests normally
 advance an injected monotonic clock, preserving the advertised firmware limits.
 
-[`ConformanceClient`](../tests/simquaro/support/client.py) is test support, not
+[`ConformanceClient`](../systems/dummy/tests/dummy_tests/simquaro/support/client.py) is test support, not
 a production communication library. Its interface is
 `ConformanceClient(host, port, *, clock=None, expected_hardware_id="example-receiver-01")`,
 with async `connect()`, `request(verb, fields=None)`, and `close()`.
@@ -711,10 +706,10 @@ behavior of this simulator and test client only.
 
 ## Receiver contract application (issue #38)
 
-The [approved receiver contract](../contracts/models/fictitious_receiver.yaml)
-and shared protocol are normative. The [generated reference](fictitious_receiver_reference.md)
+The [approved receiver contract](../systems/dummy/contracts/models/fictitious_receiver.yaml)
+and shared protocol are normative. The [generated reference](../systems/dummy/docs/fictitious_receiver_reference.md)
 lists structured definitions used by the simulator, managed client and browser.
-See the [application and verification record](fictitious_receiver_contract_application.md)
+See the [application and verification record](../systems/dummy/docs/fictitious_receiver_contract_application.md)
 for exact scope, traceability and current results rather than interpreting earlier
 verification logs as evidence for this revision.
 
