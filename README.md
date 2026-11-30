@@ -25,6 +25,14 @@ Synqaro’s development approach is **bottom-up and AI-driven**: it starts with 
 
 Existing firmware does not have to adopt Synqaro’s [proposed communication protocol](docs/hardware_protocol.md). When it uses another protocol, a dedicated adapter handles communication, and the simulator reproduces that existing interface. The Device still exposes a consistent interface to the rest of Synqaro, keeping hardware-specific protocols out of higher-level coordination logic.
 
+## Framework and control systems
+
+The [approved control-system separation design](docs/control_system_separation.md)
+(issue #51) distinguishes Synqaro from the independently installable `dummy`
+demonstration system. The design is the target for the next reorganization;
+the installation instructions below describe the current implementation until
+that work has been completed and verified.
+
 ## Installation
 
 ### Download and install

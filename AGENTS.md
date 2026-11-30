@@ -1,5 +1,13 @@
 # Repository instructions
 
+## Framework and control-system boundaries
+
+Read the approved [control-system separation decisions](docs/control_system_separation.md)
+(issue #51) before moving application components or changing installation,
+registration, or package boundaries. Keep the framework independent of specific
+control systems. Treat the agreed target as pending implementation until verified;
+do not reintroduce deferred installation features or speculative abstractions.
+
 ## Hardware development and integration
 
 When asked to develop or integrate hardware, or change its contract or externally
