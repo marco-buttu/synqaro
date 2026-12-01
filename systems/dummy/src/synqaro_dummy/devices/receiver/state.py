@@ -39,6 +39,8 @@ class StatusValue(BaseModel):
 
 
 class Snapshot(BaseModel):
+    session_id: str
+    configuration_revision: int
     frequency: Observation[Frequency]
     status: Observation[StatusValue]
 
@@ -119,7 +121,7 @@ class Sample:
 class ReceiverState:
     """A single-process receiver owner; no hardware I/O in passive endpoints."""
 
-    def __init__(self, store, entry, *, clock=None, factory=client_factory):
+    def __init__(self, store, entry, *, clock=None, factory=client_factory, broker_connector=None):
         if entry.kind != "simulator" or entry.config.model != "fictitious_receiver":
             raise ValueError("The receiver Device requires a fictitious_receiver simulator target")
         self.store = store
@@ -138,25 +140,30 @@ class ReceiverState:
         self._failed = False
         from .operations import ReceiverOperations
         self.operations = ReceiverOperations(self)
+        from .publication import ReceiverPublisher
+        self.publisher = ReceiverPublisher(self, **({"connector": broker_connector} if broker_connector else {}))
 
     def snapshot(self):
         now = self.clock.monotonic()
         settings = self.store.settings
-        return Snapshot(frequency=self.frequency.current(now, settings.frequency),
+        return Snapshot(session_id=self.session_id, configuration_revision=self.store.revision,
+                        frequency=self.frequency.current(now, settings.frequency),
                         status=self.status.current(now, settings.status))
 
     def health(self):
         connected = bool(self.client and self.client.ready)
         known = self.snapshot().status.quality == "valid"
-        # Publication is intentionally not implemented in this increment.
-        return Health(device=DeviceHealth(health="unhealthy" if self._failed else "degraded",
+        broker_connected = self.publisher.connected
+        software_health = ("unhealthy" if self._failed else
+                           "healthy" if broker_connected and connected and known else "degraded")
+        return Health(device=DeviceHealth(health=software_health,
                                           ready=bool(not self._failed and not self._closing and connected and known
                                                      and self.client.writes_enabled
                                                      and not (self.operations.active and
                                                          self.operations.active.operation.status == "unknown"))),
                       hardware=HardwareHealth(connected=connected,
                                               health=self.hardware_health if connected and known else "unknown"),
-                      nats=BrokerHealth(status="disconnected"))
+                      nats=BrokerHealth(status="connected" if broker_connected else "disconnected"))
 
     def description(self):
         return Description(name=self.store.name, session_id=self.session_id)
@@ -194,6 +201,7 @@ class ReceiverState:
             record = self.operations.active
             if record is not None and record.operation.status in ("running", "cancelling"):
                 self.operations._unknown(record, "CONNECTION_LOST")
+            self.publisher.health_changed()
 
     def _apply_boot(self, boot_id):
         if self.boot_id is not None and boot_id != self.boot_id:
@@ -259,6 +267,8 @@ class ReceiverState:
             else:
                 sample.invalidate(reason)
             self._log(logging.WARNING, "acquisition_failed", group=group, code=reason)
+        finally:
+            self.publisher.health_changed()
 
     async def acquire(self, group, *, fresh=True):
         async with self._io:
@@ -291,6 +301,7 @@ class ReceiverState:
             self._failed = True
             self._invalidate_connection("INTERNAL_ACQUISITION_FAILURE")
             self._log(logging.ERROR, "acquisition_task_failed", group=group)
+            self.publisher.health_changed()
 
     async def _track_operations(self):
         try:
@@ -302,6 +313,7 @@ class ReceiverState:
         except Exception:
             self._failed = True
             self._log(logging.ERROR, "operation_tracking_failed")
+            self.publisher.health_changed()
 
     async def start(self):
         if self._tasks:
@@ -309,6 +321,7 @@ class ReceiverState:
         self._tasks = [asyncio.create_task(self._periodic(group), name=f"receiver-{group}")
                        for group in ("status", "frequency")]
         self._tasks.append(asyncio.create_task(self._track_operations(), name="receiver-operations"))
+        self.publisher.start()
 
     async def close(self):
         self._closing = True
@@ -317,6 +330,7 @@ class ReceiverState:
         await asyncio.gather(*self._tasks, return_exceptions=True)
         self._tasks.clear()
         await self.operations.close()
+        await self.publisher.close()
         if self.client is not None:
             await self.client.close()
             self.client = None

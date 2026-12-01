@@ -18,7 +18,7 @@ synqaro gui
 
 `bash install.sh` installs the `synqaro` distribution and web dependencies into
 its managed environment. `synqaro install DIRECTORY` accepts a local Python
-package source directory (including `pyproject.toml`). The second command builds
+package source directory (including `pyproject.toml`). The `synqaro install` command builds
 and installs a wheel into the current environment and registers that system.
 The source checkout is not required after installation. No simulator or GUI is
 started by installation. Use the existing `simquaro start receiver-a` foreground
@@ -27,9 +27,13 @@ command to start the example simulator.
 The installer is deliberately restricted to the managed environment created by
 `install.sh`. It uses ordinary pip packaging, checks the built distribution name,
 requires a version-constrained Synqaro dependency, and runs `pip check` before
-activation. It installs the system wheel without modifying other dependencies;
-additional runtime dependencies must already be satisfied in this initial
-workflow. Building a package can require access to its build dependencies.
+activation. The resolver installs missing direct and transitive runtime dependencies
+from the wheel metadata and pins the versions of all installed distributions.
+Incompatible requirements fail instead of upgrading or downgrading Synqaro or
+its installed dependencies. Dummy declares `nats-py`; it is installed automatically
+with Dummy, not with the framework. The server
+(`nats-server`) is a separate external prerequisite for live publication,
+not for HTTP operation. Building a package can require access to its build dependencies.
 No untrusted package sandbox is provided; install only reviewed, trusted code.
 
 One associated control system is supported. A second install is refused, including
@@ -42,8 +46,8 @@ remote-repository installation, independent updates, automatic migrations,
 selective removal, and process supervision are not implemented here.
 
 Installation validates the initializer and inventory before publishing the system
-association. It attempts to uninstall the newly installed package if activation
-fails. A failed installation is not an active system. After interruption or cleanup
+association. It attempts to remove only newly installed distributions if installation or activation
+fails, and checks that pre-existing versions are preserved. A failed installation is not an active system. After interruption or cleanup
 failure, an unassociated package may remain; remove and reinstall the framework
 rather than assuming an automatic rollback. Do not launch application processes
 concurrently with installation or removal. Existing configuration is preserved.
@@ -128,7 +132,10 @@ There is no runtime reload or system switching.
 
 ## Checkout development
 
-The development installer still installs dependencies only, in `.venv`:
+The development installer installs framework development and test requirements
+and the runtime requirements declared by Dummy (when its source is present),
+excluding its dependency on the framework distribution. It installs dependencies
+only, in `.venv`:
 
 ```sh
 bash install.sh --dev

@@ -51,6 +51,8 @@ implementation details and limitations.
    ```
 
    This is the same local-source installation mechanism used for any control system.
+   It installs missing Python dependencies without changing existing package versions.
+   The NATS server itself is provisioned separately.
    It does not start processes or overwrite saved configuration. See the
    [installation guide](docs/control_system_installation.md) for replacement and configuration.
 
@@ -68,7 +70,7 @@ pytest tests
 pytest systems/dummy/tests
 ```
 
-`--dev` installs development and test dependencies in the checkout's `.venv`,
+`--dev` installs development, test and Dummy runtime dependencies in the checkout's `.venv`,
 without installing the application or changing the user-local installation.
 See [developer verification](systems/dummy/docs/getting_started.md#scope-and-developer-verification)
 for test selection, browser prerequisites and contract checks.

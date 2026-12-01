@@ -38,7 +38,7 @@ def create_app(device):
             await device.close()
 
     app = FastAPI(title="Fictitious receiver Device", version="0.1.0",
-                  description="Simulator-only. Core NATS publication is not implemented in this increment.",
+                  description="Simulator-only. Core NATS live publication is best-effort and independent of HTTP operation.",
                   lifespan=lifespan)
 
     @app.middleware("http")
@@ -144,6 +144,7 @@ def create_app(device):
         if previous != result.configuration_revision:
             device._log(logging.INFO, "configuration_changed", configuration_revision=result.configuration_revision,
                         correlation_id=request.state.correlation_id)
+            device.publisher.configuration_changed(result)
         return result
 
     return app

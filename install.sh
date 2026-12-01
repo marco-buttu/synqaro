@@ -95,6 +95,7 @@ PYTHON
     env -u PYTHONHOME -u PYTHONPATH -u PIP_TARGET -u PIP_PREFIX -u PIP_ROOT -u PIP_PYTHON \
         -u PIP_USER PIP_CONFIG_FILE=/dev/null "$environment/bin/python" -I - "$source_dir/pyproject.toml" <<'PYTHON'
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tomllib
@@ -103,6 +104,16 @@ with Path(sys.argv[1]).open('rb') as stream:
     project = tomllib.load(stream)['project']
 extras = project['optional-dependencies']
 requirements = project['dependencies'] + extras['web'] + extras['dev']
+# The demonstration system is optional in a framework-only source checkout.
+# Read its declared dependencies, but never install either source distribution.
+dummy = Path(sys.argv[1]).parent / 'systems/dummy/pyproject.toml'
+if dummy.is_file():
+    with dummy.open('rb') as stream:
+        system = tomllib.load(stream)['project']
+    for requirement in system['dependencies']:
+        name = re.split(r'[\s\[<>=!~;@()]', requirement, maxsplit=1)[0]
+        if re.sub(r'[-_.]+', '-', name).lower() != 'synqaro':
+            requirements.append(requirement)
 subprocess.run([sys.executable, '-I', '-m', 'pip', '--disable-pip-version-check',
                 'install', *requirements], check=True)
 PYTHON

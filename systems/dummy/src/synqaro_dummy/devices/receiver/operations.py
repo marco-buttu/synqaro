@@ -174,6 +174,8 @@ class ReceiverOperations:
         if previous != record.operation:
             self.device._log(logging.INFO, 'operation_changed', operation_id=str(previous.operation_id),
                              correlation_id=record.correlation, status=record.operation.status)
+            self.device.publisher.offer("operations", record.operation)
+            self.device.publisher.health_changed()
 
     def _error(self, record, category, code, **details):
         return OperationError(category=category, code=code,
@@ -187,6 +189,7 @@ class ReceiverOperations:
         if self.active is record:
             self.active = None
         self._prune()
+        self.device.publisher.health_changed()
 
     def _unknown(self, record, code, *, category='COMMUNICATION', **details):
         if record.uncertainty_at is None:
@@ -194,6 +197,7 @@ class ReceiverOperations:
         self._update(record, status='unknown', cancellable=False,
                      error=self._error(record, category, code, **details))
         self.device._invalidate_connection(code)
+        self.device.publisher.health_changed()
 
     def hardware_restarted(self, boot):
         record = self.active
@@ -247,8 +251,10 @@ class ReceiverOperations:
                 self.records[oid] = self.active = record
                 self.device._log(logging.INFO, 'operation_changed', operation_id=str(oid),
                                  correlation_id=correlation, status='accepted')
+                self.device.publisher.offer("operations", op)
                 self.device.frequency.invalidate('OPERATION_PENDING')
                 self.device.status.invalidate('OPERATION_PENDING')
+                self.device.publisher.health_changed()
                 record.task = self._spawn(self._execute(record, fields, rounded))
         finally:
             self.admitting = False

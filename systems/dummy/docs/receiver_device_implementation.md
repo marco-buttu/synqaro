@@ -1,7 +1,7 @@
 # Fictitious receiver Device — implementation progress
 
-**Status:** second implementation increment for issue #47; not a completed Device
-or a claim of full conformance. The [approved design](receiver_device_design.md)
+**Status:** third implementation increment for issue #47; Core NATS publication
+is implemented. Final integration and acceptance verification are pending. The [approved design](receiver_device_design.md)
 and [public interface](../../../docs/device_public_interface.md) remain the target.
 
 ## Startup and configuration
@@ -11,9 +11,20 @@ its existing explicit initialization. `synqaro device` delegates its remaining
 arguments and selected hardware inventory path to that handler. Synqaro does not
 import Dummy, discover arbitrary packages or provide a generic Device runtime.
 Dummy's handler lazily imports the receiver implementation. The package explicitly
-declares its FastAPI, Pydantic v2 and Uvicorn dependencies; the managed installer
-continues to require dependencies to be satisfied before association (the existing
-web extra supplies these libraries in a normal current installation).
+declares its FastAPI, Pydantic v2, Uvicorn and `nats-py>=2.9,<3` dependencies;
+the managed installer installs missing dependencies while preserving existing
+package versions. The existing web extra supplies the HTTP libraries. Install
+Dummy using the generic control-system installation command:
+
+```sh
+bash install.sh
+synqaro install ./systems/dummy
+```
+
+This uses the normal #51 remove-and-reinstall procedure for an existing
+installation; stop application processes and run `bash uninstall.sh` first
+(without `--purge`). No NATS dependency is added to the framework and the system association mechanism
+is unchanged. The broker is a separate service.
 
 After installing the updated framework and Dummy using the existing remove-and-
 reinstall workflow, provision a new instance:
@@ -98,8 +109,7 @@ Public HTTP configuration excludes private endpoints, target and hash metadata.
 Acquisition periods and stale thresholds are positive integer milliseconds, TTL
 may be zero. The implementation bounds timing values to one day to avoid
 unbounded scheduler inputs; this is a receiver implementation choice, not a
-framework-wide limit. Publication settings are validated and persisted in preparation for the NATS
-increment. Retention settings now control the in-memory operation register. Structured JSON logs go to stdout.
+framework-wide limit. Publication settings are applied by the publisher on subsequent cycles. Retention settings now control the in-memory operation register. Structured JSON logs go to stdout.
 
 ## Hardware-modifying operations (second increment)
 
@@ -187,18 +197,79 @@ framework or a new hardware contract. The simulator-only target restriction
 and trusted-local-client boundary remain unchanged. No new runtime dependency
 was introduced in this increment.
 
-## Remaining issue #47 work
+## Core NATS (third increment)
 
-The Device now exposes the modifying operations as well as the read-side API.
-It reports `degraded` (or `unhealthy` on an internal task failure) because NATS
-publication is not yet implemented, with `ready` reflecting compatible,
-verified hardware communication and the absence of unresolved execution rather
-than broker availability. NATS reports `disconnected`; this does not assert
-that a connection was attempted. Broker connection/reconnection, periodic state
-and health publication, operation and configuration notifications, sequence and
-session behavior, and their integration verification remain required. The
-approved scope and deferred alarm-management architecture remain unchanged.
-Do not close #47 on the basis of this increment.
+The default private `nats_url` is `nats://127.0.0.1:4222`. Change the
+Device file while stopped to select another server; no migration is needed
+for an existing configuration. The Device attempts connection in its own
+asyncio task, independently of hardware acquisition and the HTTP server.
+It uses the official nats.py Core NATS client (the v2 asyncio API).
+It never starts the broker or the simulator automatically.
+
+| Subject (example Device `pippo`) | Payload |
+| --- | --- |
+| `state.receiver.pippo.frequency` | Frequency observation, including `configuration_revision` |
+| `state.receiver.pippo.status` | Coherent status observation, including `configuration_revision` |
+| `health.receiver.pippo` | Same health object as HTTP |
+| `operations.receiver.pippo` | Entire changed operation record |
+| `configuration.receiver.pippo` | Entire changed public configuration |
+
+Each JSON message carries `device_name`, `category`, `session_id`,
+`schema_version`, `sequence` and UTC `published_at` in addition to these
+fields. Frequency and status carry original observation timestamps and quality;
+frequency values use GHz. Operation and configuration payload fields are the
+same typed models exposed through HTTP/OpenAPI. No private endpoints or hash
+metadata are published. `GET /state` now includes `session_id` and
+`configuration_revision` for resynchronization; exact race-free snapshot and
+subscription synchronization remains outside this increment.
+
+Periodic publications use independent configured intervals, including health.
+The publisher samples the current memory state, never requests hardware, and
+skips missed publication ticks rather than accumulating them. Health changes
+are offered without waiting for the periodic interval, including changes
+from acquisition and command execution; a 50 ms check detects time-based
+changes such as staleness. Health reports `healthy` when hardware status is
+current and the broker is connected, `degraded` otherwise, or `unhealthy`
+when an internal Device task fails. Hardware health is separately reported;
+readiness is independent of NATS. Publication is best-effort, not a real-time
+or reliable delivery guarantee.
+
+A single publication task and a bounded queue (256 transient notifications
+while connected only) keep all broker I/O off the control path. On saturation,
+new notifications are dropped and the condition is logged; the application
+must recover via HTTP. No notification is buffered during an outage; queued
+notifications from the old connection are discarded on disconnection. A new
+client is created for each connection attempt (library auto-reconnect disabled)
+with a one-second retry delay and bounded connect/send timeouts. Each send
+uses a bounded transport flush, not a subscriber delivery acknowledgment.
+Counters are local to each subject and Device session, preserved across
+broker reconnects and reset on process restart. A number reserved for an
+uncertain send or dropped notification is not reused. When the broker returns,
+current periodic state and health publication resume; missed configuration and
+operation events are never replayed. HTTP remains the recovery interface.
+
+## Verification before closing #47
+
+Install the server separately, for example on Ubuntu 24.04 / Linux Mint 22
+using the `nats-server` distribution package. Use a trusted local broker; do not
+expose an unauthenticated development broker to an untrusted network.
+
+```sh
+bash install.sh --dev
+.venv/bin/pytest systems/dummy/tests/dummy_tests/devices/test_receiver_publication.py -v -rs
+.venv/bin/pytest -rs
+```
+
+The real-broker test starts and restarts an isolated loopback server on a
+private port and verifies two independent subscribers and continued hardware
+operation during a broker outage. It skips explicitly if the client or server
+is missing. The controlled-connection tests verify notification semantics and
+failure isolation against the real TCP simulator, but do not substitute for
+testing the nats.py transport. Complete the real-broker test before closing #47.
+Run the installed Device with the external broker listening at the configured
+URL, check `GET /health` reports NATS connected, and verify HTTP control and
+publication across broker stop/restart. The alarm system, durable history and
+other deferred architecture remain outside the scope of this issue.
 
 ## Verification
 
@@ -208,6 +279,7 @@ rounding, UUID admission and overlap, calibration/scan completion, rejection in
 finalization, repeated cancellation, unconfirmed stop, retention, lost replies,
 spontaneous and requested reboot, and HTTP waiter cancellation. Framework
 registration tests remain independent. Real NATS and Google Chrome are not
-installed in the development verification environment. The maintainer reported
+installed in the development verification environment. The controlled NATS
+connection tests passed; the real-broker test must run locally. The maintainer reported
 that the first-increment test and installation checks passed locally. Run the
 full regression suite after applying the second-increment patch.

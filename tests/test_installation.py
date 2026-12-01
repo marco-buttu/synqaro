@@ -330,6 +330,9 @@ class Scripts(unittest.TestCase):
         (source / 'src/simquaro').mkdir()
         for name in ('install.sh', 'pyproject.toml'):
             shutil.copy(REPO / name, source)
+        dummy = source / 'systems/dummy'
+        dummy.mkdir(parents=True)
+        shutil.copy(REPO / 'systems/dummy/pyproject.toml', dummy)
         return source
 
     def test_dev_rejects_prefix_without_writes(self):
@@ -366,9 +369,9 @@ class Scripts(unittest.TestCase):
         # Explicit expectations catch accidental changes to the dependency groups.
         expected = {'fastapi': '0.115.0', 'uvicorn': '0.30.0', 'httpx': '0.27.0',
                     'playwright': '1.48.0', 'PyYAML': '6.0.0', 'jsonschema': '4.18.0',
-                    'pytest': '8.3.0'}
+                    'pytest': '8.3.0', 'pydantic': '2.10.0', 'nats-py': '2.9.0'}
         for name, version in expected.items():
-            stem = f'{name}-{version}'
+            stem = f'{name.replace("-", "_")}-{version}'
             info = f'{stem}.dist-info'
             with zipfile.ZipFile(wheels / f'{stem}-py3-none-any.whl', 'w') as wheel:
                 wheel.writestr(f'{info}/METADATA',
@@ -541,9 +544,16 @@ class Scripts(unittest.TestCase):
         shutil.copytree(REPO / 'systems/dummy', system_source,
                         ignore=shutil.ignore_patterns('__pycache__', '*.egg-info', 'build', 'dist'))
         gui_config = self.home / 'gui-config.json'
+        result = subprocess.run([str(python), '-I', '-c',
+                                 'import importlib.util; assert importlib.util.find_spec("nats") is None'],
+                                env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
         args = [str(self.gui_launcher), '--config', str(gui_config), 'install', str(system_source)]
         result = subprocess.run(args, env=unsafe_pip, capture_output=True, text=True, timeout=180)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = subprocess.run([str(python), '-I', '-c', 'import nats'], env=self.env,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(escaped_target.exists())
         self.assertEqual(self.config.read_text(), 'existing user settings')
         self.assertEqual(json.loads(gui_config.read_text())['instances'][0]['name'], 'receiver-a')
