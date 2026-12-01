@@ -14,7 +14,8 @@ synqaro install ./systems/dummy
 ```
 
 The first command installs only the framework. The second installs the separate
-Dummy package and initializes the inventory when no saved file exists. Keep
+Dummy package and its missing Python dependencies (including the NATS client),
+then initializes the inventory when no saved file exists. Keep
 existing user configuration; if it describes another system, select an appropriate
 inventory explicitly using `synqaro --config PATH install ./systems/dummy` and
 use the same `--config PATH` with subsequent commands. No processes start during

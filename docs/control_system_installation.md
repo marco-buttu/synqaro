@@ -18,7 +18,7 @@ synqaro gui
 
 `bash install.sh` installs the `synqaro` distribution and web dependencies into
 its managed environment. `synqaro install DIRECTORY` accepts a local Python
-package source directory (including `pyproject.toml`). The second command builds
+package source directory (including `pyproject.toml`). The `synqaro install` command builds
 and installs a wheel into the current environment and registers that system.
 The source checkout is not required after installation. No simulator or GUI is
 started by installation. Use the existing `simquaro start receiver-a` foreground
@@ -27,23 +27,27 @@ command to start the example simulator.
 The installer is deliberately restricted to the managed environment created by
 `install.sh`. It uses ordinary pip packaging, checks the built distribution name,
 requires a version-constrained Synqaro dependency, and runs `pip check` before
-activation. It installs the system wheel without modifying other dependencies;
-additional runtime dependencies must already be satisfied in this initial
-workflow. Building a package can require access to its build dependencies.
+activation. The resolver installs missing direct and transitive runtime dependencies
+from the wheel metadata and pins the versions of all installed distributions.
+Incompatible requirements fail instead of upgrading or downgrading Synqaro or
+its installed dependencies. Dummy declares `nats-py`; it is installed automatically
+with Dummy, not with the framework. The server
+(`nats-server`) is a separate external prerequisite for live publication,
+not for HTTP operation. Building a package can require access to its build dependencies.
 No untrusted package sandbox is provided; install only reviewed, trusted code.
 
 One associated control system is supported. A second install is refused, including
 reinstallation of the same system. To change package versions or replace a
 system, stop affected processes, run `bash uninstall.sh`, then install the
-framework and desired system again. The uninstaller preserves the user inventory
+framework and desired system again. The uninstaller preserves the user inventory and Device configurations
 by default; `--purge` remains an explicit destructive option. `install.sh` refuses
 to replace an environment with an associated system. Named installations,
 remote-repository installation, independent updates, automatic migrations,
 selective removal, and process supervision are not implemented here.
 
 Installation validates the initializer and inventory before publishing the system
-association. It attempts to uninstall the newly installed package if activation
-fails. A failed installation is not an active system. After interruption or cleanup
+association. It attempts to remove only newly installed distributions if installation or activation
+fails, and checks that pre-existing versions are preserved. A failed installation is not an active system. After interruption or cleanup
 failure, an unassociated package may remain; remove and reinstall the framework
 rather than assuming an automatic rollback. Do not launch application processes
 concurrently with installation or removal. Existing configuration is preserved.
@@ -58,6 +62,29 @@ remains `$XDG_CONFIG_HOME/simquaro/instances.json` (when absolute) or
 `~/.config/simquaro/instances.json`; the existing `--config PATH` selects another
 file. Runtime paths remain managed by Simquaro. Package defaults belong to the
 system, not the framework.
+
+Device configuration files are stored separately, in
+`$XDG_CONFIG_HOME/synqaro/devices/` (or `~/.config/synqaro/devices/` when
+XDG_CONFIG_HOME is unset or not absolute). Ordinary removal and reinstallation
+leave these JSON files, their revisions and their lock files untouched. Stop
+all affected Devices, GUI and simulators before removal. Installation and removal
+reject application directories overlapping the default configuration namespaces,
+including resolved symbolic-link paths. The existing v1 installation marker is
+unchanged. Keep custom configuration paths outside the application directory.
+
+With `--purge`, the uninstaller lists the managed simulator inventory and lock,
+plus default Device files named `NAME.json` or `NAME.json.lock` in the
+reserved Device directory. Names follow the initial Device naming rules (1–48
+lowercase ASCII letters, digits, hyphens or underscores, excluding `all`). These
+names are reserved for Device settings and locks, not unrelated documents.
+Removal requires confirmation unless `--yes` is explicitly supplied. It does
+not recursively delete the configuration directories, follow Device configuration
+symlinks or remove external custom configuration files. A selected Device lock
+held by a running process prevents purge. Do not start or edit configurations
+concurrently with installation or removal. When an installation marker exists,
+purge uses its recorded configuration root (including the sibling Device
+directory); otherwise it uses the current XDG configuration root. If you move
+configuration to another location, manage those files explicitly.
 
 Installation initializes the default inventory only if no saved file exists.
 A valid existing receiver inventory keeps its original JSON representation and
@@ -105,7 +132,10 @@ There is no runtime reload or system switching.
 
 ## Checkout development
 
-The development installer still installs dependencies only, in `.venv`:
+The development installer installs framework development and test requirements
+and the runtime requirements declared by Dummy (when its source is present),
+excluding its dependency on the framework distribution. It installs dependencies
+only, in `.venv`:
 
 ```sh
 bash install.sh --dev
@@ -155,5 +185,8 @@ The combined suite exposed an outdated configuration-path diagnostic and a
 Playwright resource leak when Chrome was unavailable. The diagnostic regression
 and the four affected receiver-contract tests passed on targeted reruns after
 correction. The 18 browser tests still require an installed Google Chrome.
-The opt-in full shell-installer integration test was not run. A complete local
-regression run remains necessary before closing the issue.
+The opt-in full shell-installer integration test was not run during development.
+On 2026-11-30 the maintainer reported that the local test suite passed; PR #52
+was merged and #51 closed. The exact final counts, skips, browser execution
+and opt-in installer test outcome were not provided separately and are not
+independently verified here.

@@ -64,7 +64,9 @@ def _maintenance():
 def _environment():
     env = os.environ.copy()
     for key in ("PYTHONHOME", "PYTHONPATH", "PIP_TARGET", "PIP_PREFIX", "PIP_ROOT",
-                "PIP_PYTHON", "PIP_USER", "SYNQARO_SYSTEM_FILE"):
+                "PIP_PYTHON", "PIP_USER", "PIP_UPGRADE", "PIP_FORCE_REINSTALL",
+                "PIP_IGNORE_INSTALLED", "PIP_NO_DEPS", "PIP_DRY_RUN",
+                "PIP_EDITABLE", "PIP_REQUIREMENT", "SYNQARO_SYSTEM_FILE"):
         env.pop(key, None)
     env["PIP_CONFIG_FILE"] = os.devnull
     return env
@@ -98,14 +100,33 @@ def _source_association(source):
         raise SystemError(f"Invalid local control-system package: {exc}") from exc
 
 
-def _verify_dependency(distribution):
-    # pip check validates actual installed PEP 508 requirements and versions.
-    # Require an unconditional, version-constrained Synqaro dependency; no
-    # framework update or dependency replacement is performed by this command.
-    requires = distribution.requires or []
+def _require_framework_dependency(requires):
+    # Inspect the built wheel before pip can modify the environment.
     if not any(re.match(r"^synqaro\s*\(?\s*(?:~=|==|!=|<=|>=|<|>|===)", item, re.I)
                and ";" not in item and "@" not in item for item in requires):
         raise SystemError("The system must declare a version-constrained Synqaro dependency")
+
+
+def _installed_versions():
+    return {_distribution_key(dist.metadata["Name"]): dist.version
+            for dist in metadata.distributions()}
+
+
+def _check_preserved_versions(before):
+    after = _installed_versions()
+    if any(after.get(name) != version for name, version in before.items()):
+        raise SystemError("Installed package versions changed unexpectedly; remove and reinstall Synqaro")
+    return after
+
+
+def _cleanup_new_packages(before):
+    # A failed activation must not remove any pre-existing distribution.
+    after = _check_preserved_versions(before)
+    added = sorted(after.keys() - before.keys())
+    if added:
+        _pip("uninstall", "--yes", *added)
+    if _check_preserved_versions(before) != before:
+        raise SystemError("New packages remain after cleanup")
     _pip("check")
 
 
@@ -128,7 +149,14 @@ def install_system(source, *, config_path=None):
             staging = Path(directory)
             provisional = staging / "system.json"
             provisional.write_text(json.dumps(data) + "\n")
-            installed = False
+            # Pin all existing runtime distributions, including Synqaro. Pip
+            # resolves missing direct and transitive requirements, but refuses
+            # conflicts rather than upgrading or downgrading installed packages.
+            before = _installed_versions()
+            _pip("check")
+            constraints = staging / "installed-constraints.txt"
+            constraints.write_text("".join(f"{name}=={version}\n" for name, version in sorted(before.items())))
+            installation_attempted = False
             try:
                 _pip("wheel", "--no-deps", "--wheel-dir", str(staging), str(source))
                 wheels = list(staging.glob("*.whl"))
@@ -147,10 +175,11 @@ def install_system(source, *, config_path=None):
                         raise SystemError("Built package name does not match the declared distribution")
                     if any(name.split("/", 1)[0] in {"synqaro", "simquaro", "synqaro_protocol"} for name in names):
                         raise SystemError("A control system must not provide framework packages")
-                _pip("install", "--no-deps", "--no-index", str(wheels[0]))
-                installed = True
-                # Query fresh metadata, avoiding a previously cached distribution search.
-                _verify_dependency(metadata.distribution(data["distribution"]))
+                    _require_framework_dependency(package.get_all("Requires-Dist", []))
+                installation_attempted = True
+                _pip("install", "--constraint", str(constraints), str(wheels[0]))
+                _check_preserved_versions(before)
+                _pip("check")
                 # Initialize and validate inventory in an isolated interpreter.
                 # Existing user configuration is never overwritten. If present but
                 # incompatible, refuse activation and let the user choose a file.
@@ -174,10 +203,10 @@ def install_system(source, *, config_path=None):
             except BaseException:
                 # Once the association is published, the installation is committed.
                 # An interrupt after publication must not uninstall its package.
-                if installed and not association.exists():
+                if installation_attempted and not association.exists():
                     try:
-                        _pip("uninstall", "--yes", data["distribution"])
+                        _cleanup_new_packages(before)
                     except SystemError as exc:
-                        raise SystemError("System activation failed and package cleanup failed; remove and reinstall Synqaro") from exc
+                        raise SystemError("System installation failed and package cleanup failed; remove and reinstall Synqaro") from exc
                 raise
         return data

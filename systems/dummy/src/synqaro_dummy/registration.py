@@ -3,13 +3,18 @@
 from pathlib import Path
 from simquaro.registry import ModelDefinition, register_model
 from simquaro.instances import register_inventory
-from synqaro.control_system import register_frontend
+from synqaro.control_system import register_frontend, register_device_command
 from synqaro_dummy.configuration import builtin_inventory
 from synqaro_dummy.hardware.fictitious_receiver.config import ReceiverConfig
 from synqaro_dummy.profiles.fictitious_receiver import ERROR_CATALOG
 from synqaro_dummy.hardware.fictitious_receiver.faults import receiver_faults
 from synqaro_dummy.hardware.fictitious_receiver.model import FictitiousReceiverSimulator
 from synqaro_dummy.hardware.fictitious_receiver.checks import CHECKS, client_factory
+
+
+def _device_command(arguments, *, inventory_path=None):
+    from synqaro_dummy.devices.receiver.cli import main
+    return main(arguments, inventory_path=inventory_path)
 
 
 def initialize():
@@ -22,3 +27,5 @@ def initialize():
 
     register_inventory(builtin_inventory)
     register_frontend(Path(__file__).parent / "web" / "static")
+
+    register_device_command(_device_command)

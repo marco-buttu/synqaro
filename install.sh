@@ -95,6 +95,7 @@ PYTHON
     env -u PYTHONHOME -u PYTHONPATH -u PIP_TARGET -u PIP_PREFIX -u PIP_ROOT -u PIP_PYTHON \
         -u PIP_USER PIP_CONFIG_FILE=/dev/null "$environment/bin/python" -I - "$source_dir/pyproject.toml" <<'PYTHON'
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tomllib
@@ -103,6 +104,16 @@ with Path(sys.argv[1]).open('rb') as stream:
     project = tomllib.load(stream)['project']
 extras = project['optional-dependencies']
 requirements = project['dependencies'] + extras['web'] + extras['dev']
+# The demonstration system is optional in a framework-only source checkout.
+# Read its declared dependencies, but never install either source distribution.
+dummy = Path(sys.argv[1]).parent / 'systems/dummy/pyproject.toml'
+if dummy.is_file():
+    with dummy.open('rb') as stream:
+        system = tomllib.load(stream)['project']
+    for requirement in system['dependencies']:
+        name = re.split(r'[\s\[<>=!~;@()]', requirement, maxsplit=1)[0]
+        if re.sub(r'[-_.]+', '-', name).lower() != 'synqaro':
+            requirements.append(requirement)
 subprocess.run([sys.executable, '-I', '-m', 'pip', '--disable-pip-version-check',
                 'install', *requirements], check=True)
 PYTHON
@@ -127,6 +138,20 @@ for protected in "$user_home" "$source_dir" "$(dirname -- "$launcher")" "$config
     [[ "$protected" != "$prefix" && "$protected" != "$prefix/"* && "$prefix" != / ]] ||
         fail 'Unsafe installation directory; choose a dedicated application directory with --prefix.'
 done
+# Keep installation payload separate from both configuration namespaces,
+# including paths that resolve through symbolic links.
+protect_configuration() {
+    local path protected resolved
+    for path in "$1" "${1%/simquaro}/synqaro" "${1%/simquaro}/synqaro/devices"; do
+        resolved=$(realpath -m -- "$path") || fail "Cannot resolve configuration path: $path"
+        for protected in "$path" "$resolved"; do
+            [[ "$protected" != / && "$prefix" != "$protected" &&
+               "$prefix" != "$protected/"* && "$protected" != "$prefix/"* ]] ||
+                fail 'Unsafe installation directory; keep it separate from user configuration.'
+        done
+    done
+}
+protect_configuration "$config_dir"
 [[ "$prefix" != "$source_dir/"* ]] || fail 'Choose an installation directory outside the downloaded source with --prefix.'
 
 # Refuse to overwrite another program, even if it happens to use our name.
