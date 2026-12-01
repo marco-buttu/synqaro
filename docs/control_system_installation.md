@@ -155,5 +155,8 @@ The combined suite exposed an outdated configuration-path diagnostic and a
 Playwright resource leak when Chrome was unavailable. The diagnostic regression
 and the four affected receiver-contract tests passed on targeted reruns after
 correction. The 18 browser tests still require an installed Google Chrome.
-The opt-in full shell-installer integration test was not run. A complete local
-regression run remains necessary before closing the issue.
+The opt-in full shell-installer integration test was not run during development.
+On 2026-11-30 the maintainer reported that the local test suite passed; PR #52
+was merged and #51 closed. The exact final counts, skips, browser execution
+and opt-in installer test outcome were not provided separately and are not
+independently verified here.

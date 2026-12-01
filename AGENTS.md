@@ -41,6 +41,11 @@ requirements, change shared interfaces without approval, or invent hardware
 capabilities. Keep the common interface minimal and model-specific behavior typed
 and discoverable; verify it with independent tests.
 
+For issue #47, also read the approved [receiver Device implementation decisions](systems/dummy/docs/receiver_device_design.md)
+before implementation. These refine the prototype decisions for Dummy and record
+explicitly deferred features; do not promote receiver-specific defaults to framework
+requirements.
+
 ## Development tests
 
 From the repository root, run `bash install.sh --dev` to prepare the local
