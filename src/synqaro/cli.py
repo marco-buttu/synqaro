@@ -50,6 +50,8 @@ def main(argv=None, *, runtime_root=None):
     gui.add_argument('--no-browser', action='store_true', help='print the URL without opening a browser')
     install = commands.add_parser('install', help='install one local control-system package', allow_abbrev=False)
     install.add_argument('source', type=Path, metavar='DIRECTORY')
+    device = commands.add_parser('device', help='run Device commands supplied by the installed system', allow_abbrev=False)
+    device.add_argument('arguments', nargs=argparse.REMAINDER)
     try:
         args = parser.parse_args(arguments)
         config_path = args.config
@@ -58,6 +60,10 @@ def main(argv=None, *, runtime_root=None):
             result = install_system(args.source, config_path=config_path)
             emit('install.completed', result={**result, 'message': f"Installed control system: {result['name']}"})
             return 0
+        if args.command == 'device':
+            from synqaro.control_system import initialize_system, device_command
+            initialize_system()
+            return device_command(args.arguments, inventory_path=config_path)
         if not 1 <= args.port <= 65535:
             raise _Usage('GUI port must be an integer from 1 to 65535')
         # Reuse the current inventory service without migrating user files.

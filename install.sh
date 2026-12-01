@@ -127,6 +127,20 @@ for protected in "$user_home" "$source_dir" "$(dirname -- "$launcher")" "$config
     [[ "$protected" != "$prefix" && "$protected" != "$prefix/"* && "$prefix" != / ]] ||
         fail 'Unsafe installation directory; choose a dedicated application directory with --prefix.'
 done
+# Keep installation payload separate from both configuration namespaces,
+# including paths that resolve through symbolic links.
+protect_configuration() {
+    local path protected resolved
+    for path in "$1" "${1%/simquaro}/synqaro" "${1%/simquaro}/synqaro/devices"; do
+        resolved=$(realpath -m -- "$path") || fail "Cannot resolve configuration path: $path"
+        for protected in "$path" "$resolved"; do
+            [[ "$protected" != / && "$prefix" != "$protected" &&
+               "$prefix" != "$protected/"* && "$protected" != "$prefix/"* ]] ||
+                fail 'Unsafe installation directory; keep it separate from user configuration.'
+        done
+    done
+}
+protect_configuration "$config_dir"
 [[ "$prefix" != "$source_dir/"* ]] || fail 'Choose an installation directory outside the downloaded source with --prefix.'
 
 # Refuse to overwrite another program, even if it happens to use our name.

@@ -33,6 +33,7 @@ data_home=${XDG_DATA_HOME:-"$user_home/.local/share"}
 config_home=${XDG_CONFIG_HOME:-"$user_home/.config"}
 [[ "$config_home" == /* ]] || config_home="$user_home/.config"
 config_dir="$(realpath -m -- "$config_home")/simquaro"
+device_config_dir="${config_dir%/simquaro}/synqaro/devices"
 launcher="$(realpath -m -- "$user_home/.local/bin")/simquaro"
 gui_launcher="$(dirname -- "$launcher")/synqaro"
 prefix_arg=${prefix_arg:-"$data_home/synqaro"}
@@ -45,6 +46,20 @@ for protected in "$user_home" "$source_dir" "$(dirname -- "$launcher")" "$config
     [[ "$protected" != "$prefix" && "$protected" != "$prefix/"* && "$prefix" != / ]] ||
         fail 'Unsafe installation directory; select the dedicated application directory with --prefix.'
 done
+# Keep installation payload separate from both configuration namespaces,
+# including paths that resolve through symbolic links.
+protect_configuration() {
+    local path protected resolved
+    for path in "$1" "${1%/simquaro}/synqaro" "${1%/simquaro}/synqaro/devices"; do
+        resolved=$(realpath -m -- "$path") || fail "Cannot resolve configuration path: $path"
+        for protected in "$path" "$resolved"; do
+            [[ "$protected" != / && "$prefix" != "$protected" &&
+               "$prefix" != "$protected/"* && "$protected" != "$prefix/"* ]] ||
+                fail 'Unsafe installation directory; keep it separate from user configuration.'
+        done
+    done
+}
+protect_configuration "$config_dir"
 marker="$prefix/.synqaro-installation"
 managed=false
 # A removal interrupted after deleting its final marker can leave only an
@@ -59,6 +74,8 @@ if [[ -e "$prefix" && "$empty_prefix" == false ]]; then
        ${metadata[1]} == "$prefix" && ${metadata[2]} == "$launcher" &&
        ${metadata[3]} == /*/simquaro ]] || fail 'Invalid installation marker; nothing was removed.'
     config_dir=${metadata[3]}
+    device_config_dir="${config_dir%/simquaro}/synqaro/devices"
+    protect_configuration "$config_dir"
     managed=true
     [[ ! -L "$prefix/.maintenance.lock" ]] || fail 'Unsafe installation lock; nothing was removed.'
     if [[ -e "$prefix/.maintenance.lock" ]]; then
@@ -72,7 +89,7 @@ if [[ -e "$prefix" && "$empty_prefix" == false ]]; then
         executable=''
         if IFS= read -r -d '' executable < "$command_line" 2>/dev/null; then
             [[ "$executable" != "$prefix/"* ]] ||
-                fail 'The application is still running. Close its GUI (Ctrl+C in its terminal), run simquaro stop all, close any consoles, and retry removal.'
+                fail 'The application is still running. Stop its Devices and GUI (Ctrl+C in their terminals), run simquaro stop all, close any consoles, and retry removal.'
         fi
     done
 fi
@@ -83,8 +100,35 @@ if [[ "$purge" == true ]]; then
     [[ ! -L "$config_dir" ]] || fail 'The configuration directory is a symbolic link; nothing was removed. Inspect it before retrying.'
     [[ ! -e "$config_dir" || ( -d "$config_dir" && -O "$config_dir" ) ]] ||
         fail 'The configuration directory must belong to your user; nothing was removed.'
-    printf 'Configuration files selected for removal:\n  %s\n  %s\n' \
-        "$config_dir/instances.json" "$config_dir/instances.json.lock"
+    # Only the reserved default Device filenames are managed here. Never
+    # traverse a symlinked configuration directory or recursively purge it.
+    for directory in "${device_config_dir%/devices}" "$device_config_dir"; do
+        [[ $(realpath -m -- "$directory") == "$directory" && ! -L "$directory" ]] ||
+            fail 'Unsafe Device configuration directory; nothing was removed.'
+        [[ ! -e "$directory" || ( -d "$directory" && -O "$directory" ) ]] ||
+            fail 'The Device configuration directory must belong to your user; nothing was removed.'
+    done
+    device_files=()
+    for file in "$device_config_dir"/*.json "$device_config_dir"/*.json.lock; do
+        [[ -e "$file" || -L "$file" ]] || continue
+        filename=${file##*/}
+        [[ "$filename" =~ ^[a-z0-9_-]{1,48}\.json(\.lock)?$ ]] || continue
+        [[ "$filename" != all.json && "$filename" != all.json.lock ]] || continue
+        [[ -f "$file" && ! -L "$file" && -O "$file" ]] ||
+            fail "Unsafe Device configuration file: $file; nothing was removed."
+        if [[ "$filename" == *.lock ]]; then
+            # A checkout Device can hold this lock even without an installation.
+            # Keep the lock descriptor open until removal has finished.
+            [[ $(stat -c %h -- "$file") == 1 ]] ||
+                fail "Unsafe Device configuration lock: $file; nothing was removed."
+            exec {device_lock}<"$file"
+            flock -n "$device_lock" ||
+                fail "Device configuration is in use: $file; stop the Device before removal."
+        fi
+        device_files+=("$file")
+    done
+    printf 'Configuration files selected for removal:\n  %s\n' \
+        "$config_dir/instances.json" "$config_dir/instances.json.lock" "${device_files[@]}"
     if [[ "$yes" == false ]]; then
         [[ -t 0 ]] || fail 'Configuration removal needs confirmation. Use --purge --yes only if you intend to delete the listed configuration files.'
         read -r -p 'Remove the application and these configuration files? [y/N] ' answer || answer=''
@@ -118,7 +162,8 @@ else
     printf '%s\n' 'The application is already uninstalled.'
 fi
 if [[ "$purge" == true ]]; then
-    rm -f -- "$config_dir/instances.json" "$config_dir/instances.json.lock"
+    rm -f -- "$config_dir/instances.json" "$config_dir/instances.json.lock" "${device_files[@]}"
+    if [[ -d "$device_config_dir" ]]; then rmdir -- "$device_config_dir" 2>/dev/null || true; fi
     if [[ -d "$config_dir" ]]; then rmdir -- "$config_dir" 2>/dev/null || true; fi
     printf '%s\n' 'Managed configuration removed. Unrelated files and external configuration files were left untouched.'
 else

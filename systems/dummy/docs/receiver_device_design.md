@@ -2,6 +2,8 @@
 
 **Status:** approved design decisions for [issue #47](https://github.com/marco-buttu/synqaro/issues/47), recorded before implementation. These are requirements for the first Device, not claims of implemented or verified behavior.
 
+Implementation progress is tracked separately in the [receiver Device implementation record](receiver_device_implementation.md).
+
 **Scope:** the `dummy` control system. Shared conventions below refine the prototype public interface where explicitly indicated; receiver-specific choices are not framework-wide defaults.
 
 ## 1. Authority and scope

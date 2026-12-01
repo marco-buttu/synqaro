@@ -8,6 +8,7 @@ Run the opt-in network test with SYNQARO_REAL_INSTALL_TEST=1 and
 python -m unittest tests.test_installation -v.
 """
 
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -47,6 +48,7 @@ class Scripts(unittest.TestCase):
         self.launcher = self.home / '.local/bin/simquaro'
         self.gui_launcher = self.home / '.local/bin/synqaro'
         self.config = self.home / '.config/simquaro/instances.json'
+        self.device_config = self.home / '.config/synqaro/devices/pippo.json'
 
     def run_script(self, script, *args, env=None, source=REPO):
         return subprocess.run(['bash', str(source / script), *map(str, args)],
@@ -117,6 +119,142 @@ class Scripts(unittest.TestCase):
             result = self.run_script('uninstall.sh')
             self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.config.read_text(), 'user settings')
+
+    def test_ordinary_removal_preserves_device_configuration_and_lock(self):
+        self.fixture_installation()
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text('inventory settings')
+        self.device_config.parent.mkdir(parents=True)
+        self.device_config.write_bytes(b'{"configuration_revision": 7}\n')
+        lock = self.device_config.with_suffix('.json.lock')
+        lock.write_bytes(b'')
+        before = self.device_config.stat()
+        result = self.run_script('uninstall.sh')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.prefix.exists())
+        self.assertEqual(self.config.read_text(), 'inventory settings')
+        self.assertEqual(self.device_config.read_bytes(), b'{"configuration_revision": 7}\n')
+        self.assertEqual(self.device_config.stat().st_ino, before.st_ino)
+        self.assertEqual(self.device_config.stat().st_mtime_ns, before.st_mtime_ns)
+        self.assertTrue(lock.is_file())
+        # A subsequent failed installation must also leave configuration alone.
+        result = self.run_script('install.sh', '--python', '/missing/python')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.device_config.read_bytes(), b'{"configuration_revision": 7}\n')
+        self.assertTrue(lock.is_file())
+
+    def test_installation_prefix_cannot_overlap_configuration(self):
+        self.device_config.parent.mkdir(parents=True)
+        self.device_config.write_text('keep me')
+        for prefix in (self.device_config.parent.parent, self.device_config.parent,
+                       self.device_config.parent / 'application', self.config.parent / 'application'):
+            for script in ('install.sh', 'uninstall.sh'):
+                with self.subTest(prefix=prefix, script=script):
+                    result = self.run_script(script, '--prefix', prefix)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('Unsafe installation directory', result.stderr)
+                    self.assertEqual(self.device_config.read_text(), 'keep me')
+        self.assertFalse((self.device_config.parent / 'application').exists())
+
+    def test_removal_protects_recorded_configuration_after_xdg_change(self):
+        self.prefix = self.device_config.parent
+        self.fixture_installation()
+        self.device_config.write_text('keep me')
+        result = self.run_script('uninstall.sh', '--prefix', self.prefix,
+                                 env={**self.env, 'XDG_CONFIG_HOME': str(self.home / 'new config')})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Unsafe installation directory', result.stderr)
+        self.assertEqual(self.device_config.read_text(), 'keep me')
+
+    def test_installation_prefix_cannot_overlap_resolved_device_directory(self):
+        self.fixture_installation()
+        self.device_config.parent.parent.mkdir(parents=True)
+        self.device_config.parent.symlink_to(self.prefix, target_is_directory=True)
+        precious = self.prefix / 'pippo.json'
+        precious.write_text('keep me')
+        for script in ('install.sh', 'uninstall.sh'):
+            result = self.run_script(script)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Unsafe installation directory', result.stderr)
+            self.assertEqual(precious.read_text(), 'keep me')
+
+    def test_purge_removes_reserved_device_files_only(self):
+        self.fixture_installation()
+        self.device_config.parent.mkdir(parents=True)
+        self.device_config.write_text('settings')
+        lock = self.device_config.with_suffix('.json.lock')
+        lock.touch()
+        other = self.device_config.parent / 'baudo.json'
+        other.write_text('settings')
+        unrelated = self.device_config.parent / 'notes.txt'
+        unrelated.write_text('keep')
+        invalid_name = self.device_config.parent / 'Not-a-device.json'
+        invalid_name.write_text('keep')
+        outside = self.home / 'custom.json'
+        outside.write_text('keep')
+        result = self.run_script('uninstall.sh', '--purge', '--yes')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for file in (self.device_config, lock, other):
+            self.assertIn(str(file), result.stdout)
+            self.assertFalse(file.exists())
+        for file in (unrelated, invalid_name, outside):
+            self.assertEqual(file.read_text(), 'keep')
+
+    def test_purge_refuses_symlinked_device_directory(self):
+        self.fixture_installation()
+        external = self.home / 'external devices'
+        external.mkdir()
+        precious = external / 'pippo.json'
+        precious.write_text('keep')
+        self.device_config.parent.parent.mkdir(parents=True)
+        self.device_config.parent.symlink_to(external, target_is_directory=True)
+        result = self.run_script('uninstall.sh', '--purge', '--yes')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(precious.read_text(), 'keep')
+        self.assertTrue(self.prefix.exists())
+
+    def test_purge_refuses_symlinked_device_file(self):
+        self.fixture_installation()
+        self.device_config.parent.mkdir(parents=True)
+        precious = self.home / 'external.json'
+        precious.write_text('keep')
+        self.device_config.symlink_to(precious)
+        result = self.run_script('uninstall.sh', '--purge', '--yes')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(precious.read_text(), 'keep')
+        self.assertTrue(self.device_config.is_symlink())
+        self.assertTrue(self.prefix.exists())
+
+    def test_purge_refuses_device_configuration_in_use(self):
+        self.fixture_installation()
+        self.device_config.parent.mkdir(parents=True)
+        self.device_config.write_text('keep')
+        lock = self.device_config.with_suffix('.json.lock')
+        with lock.open('w') as stream:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            result = self.run_script('uninstall.sh', '--purge', '--yes')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('in use', result.stderr)
+        self.assertTrue(lock.exists())
+        self.assertEqual(self.device_config.read_text(), 'keep')
+        self.assertTrue(self.prefix.exists())
+
+    def test_purge_uses_recorded_xdg_configuration_location(self):
+        original = self.home / 'original config'
+        self.config = original / 'simquaro/instances.json'
+        self.device_config = original / 'synqaro/devices/pippo.json'
+        self.fixture_installation()
+        self.device_config.parent.mkdir(parents=True)
+        self.device_config.write_text('old settings')
+        current = self.home / 'current config'
+        other = current / 'synqaro/devices/pippo.json'
+        other.parent.mkdir(parents=True)
+        other.write_text('keep')
+        result = self.run_script('uninstall.sh', '--purge', '--yes',
+                                 env={**self.env, 'XDG_CONFIG_HOME': str(current)})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.device_config.exists())
+        self.assertEqual(other.read_text(), 'keep')
 
     def test_foreign_synqaro_launcher_is_not_replaced(self):
         self.gui_launcher.parent.mkdir(parents=True)
@@ -321,6 +459,8 @@ class Scripts(unittest.TestCase):
         self.fixture_installation()
         self.config.parent.mkdir(parents=True)
         self.config.write_text('user settings')
+        self.device_config.parent.mkdir(parents=True)
+        self.device_config.write_text('device settings')
         for answer in (b'no\n', b'yes\n'):
             master, slave = pty.openpty()
             try:
@@ -332,6 +472,8 @@ class Scripts(unittest.TestCase):
                 os.write(master, answer)
                 stdout, stderr = process.communicate(timeout=10)
                 self.assertEqual(process.returncode, 0, stdout + stderr)
+                self.assertIn(str(self.device_config), stdout)
+                self.assertEqual(self.device_config.exists(), answer == b'no\n')
                 self.assertEqual(self.config.exists(), answer == b'no\n')
                 self.assertEqual(self.prefix.exists(), answer == b'no\n')
             finally:
@@ -405,6 +547,12 @@ class Scripts(unittest.TestCase):
         self.assertFalse(escaped_target.exists())
         self.assertEqual(self.config.read_text(), 'existing user settings')
         self.assertEqual(json.loads(gui_config.read_text())['instances'][0]['name'], 'receiver-a')
+        init_args = [str(self.gui_launcher), '--config', str(gui_config),
+                     'device', 'init', 'pippo', '--target', 'receiver-a']
+        result = subprocess.run(init_args, env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        device_bytes = self.device_config.read_bytes()
+        self.assertEqual(json.loads(device_bytes)['configuration_revision'], 1)
         repeat = subprocess.run(args, env=self.env, capture_output=True, text=True, timeout=10)
         self.assertNotEqual(repeat.returncode, 0)
         shutil.rmtree(system_source)
@@ -460,9 +608,21 @@ class Scripts(unittest.TestCase):
         self.assertFalse(self.launcher.is_symlink())
         self.assertFalse(self.gui_launcher.is_symlink())
         self.assertEqual(self.config.read_text(), 'existing user settings')
+        self.assertEqual(self.device_config.read_bytes(), device_bytes)
+        # Reinstall both independently packaged components without provisioning
+        # the Device again. Its configuration and revision must survive.
+        result = self.run_script('install.sh', '--python', PYTHON)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = subprocess.run([str(self.gui_launcher), '--config', str(gui_config),
+                                 'install', str(REPO / 'systems/dummy')],
+                                env=self.env, capture_output=True, text=True, timeout=180)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.device_config.read_bytes(), device_bytes)
         result = self.run_script('uninstall.sh', '--purge', '--yes')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(self.config.exists())
+        self.assertFalse(self.device_config.exists())
+        self.assertFalse(self.device_config.with_suffix('.json.lock').exists())
 
 
 if __name__ == '__main__':

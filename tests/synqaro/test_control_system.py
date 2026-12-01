@@ -105,3 +105,36 @@ class AssociationTests(unittest.TestCase):
         result = self.cli("simquaro", "--json", "list")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(json.loads(result.stdout)["error"]["code"], "CONTROL_SYSTEM_ERROR")
+
+    def test_device_command_requires_a_registered_handler(self):
+        result = self.cli("synqaro", "--json", "device", "run", "pippo")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["error"]["code"], "CONTROL_SYSTEM_ERROR")
+
+    def test_device_command_is_delegated_to_system(self):
+        self.declare()
+        (self.root / "sample_system.py").write_text(
+            "from synqaro.control_system import register_device_command\n"
+            "def run(arguments, *, inventory_path):\n"
+            "    assert arguments == ['run', 'pippo']\n"
+            "    assert inventory_path is None\n"
+            "    print('delegated')\n"
+            "    return 0\n"
+            "def initialize():\n"
+            "    register_device_command(run)\n")
+        result = self.cli("synqaro", "device", "run", "pippo")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "delegated")
+
+    def test_failed_initialization_rolls_back_device_command(self):
+        self.declare()
+        (self.root / "sample_system.py").write_text(
+            "from synqaro.control_system import register_device_command\n"
+            "def initialize():\n"
+            "    register_device_command(lambda *args, **kwargs: 0)\n"
+            "    raise ValueError('broken')\n")
+        result = self.python("from synqaro import control_system as c\n"
+                             "try:\n    c.initialize_system()\nexcept c.SystemError:\n    pass\n"
+                             "else:\n    raise AssertionError('Initialization did not fail')\n"
+                             "assert c._device_command is None\n")
+        self.assertEqual(result.returncode, 0, result.stderr)

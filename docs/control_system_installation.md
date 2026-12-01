@@ -35,7 +35,7 @@ No untrusted package sandbox is provided; install only reviewed, trusted code.
 One associated control system is supported. A second install is refused, including
 reinstallation of the same system. To change package versions or replace a
 system, stop affected processes, run `bash uninstall.sh`, then install the
-framework and desired system again. The uninstaller preserves the user inventory
+framework and desired system again. The uninstaller preserves the user inventory and Device configurations
 by default; `--purge` remains an explicit destructive option. `install.sh` refuses
 to replace an environment with an associated system. Named installations,
 remote-repository installation, independent updates, automatic migrations,
@@ -58,6 +58,29 @@ remains `$XDG_CONFIG_HOME/simquaro/instances.json` (when absolute) or
 `~/.config/simquaro/instances.json`; the existing `--config PATH` selects another
 file. Runtime paths remain managed by Simquaro. Package defaults belong to the
 system, not the framework.
+
+Device configuration files are stored separately, in
+`$XDG_CONFIG_HOME/synqaro/devices/` (or `~/.config/synqaro/devices/` when
+XDG_CONFIG_HOME is unset or not absolute). Ordinary removal and reinstallation
+leave these JSON files, their revisions and their lock files untouched. Stop
+all affected Devices, GUI and simulators before removal. Installation and removal
+reject application directories overlapping the default configuration namespaces,
+including resolved symbolic-link paths. The existing v1 installation marker is
+unchanged. Keep custom configuration paths outside the application directory.
+
+With `--purge`, the uninstaller lists the managed simulator inventory and lock,
+plus default Device files named `NAME.json` or `NAME.json.lock` in the
+reserved Device directory. Names follow the initial Device naming rules (1–48
+lowercase ASCII letters, digits, hyphens or underscores, excluding `all`). These
+names are reserved for Device settings and locks, not unrelated documents.
+Removal requires confirmation unless `--yes` is explicitly supplied. It does
+not recursively delete the configuration directories, follow Device configuration
+symlinks or remove external custom configuration files. A selected Device lock
+held by a running process prevents purge. Do not start or edit configurations
+concurrently with installation or removal. When an installation marker exists,
+purge uses its recorded configuration root (including the sibling Device
+directory); otherwise it uses the current XDG configuration root. If you move
+configuration to another location, manage those files explicitly.
 
 Installation initializes the default inventory only if no saved file exists.
 A valid existing receiver inventory keeps its original JSON representation and

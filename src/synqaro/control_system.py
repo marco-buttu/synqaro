@@ -14,6 +14,7 @@ class SystemError(ValueError):
 
 _loaded = None
 _frontend = None
+_device_command = None
 
 
 def association_path():
@@ -67,9 +68,23 @@ def frontend_directory():
     return _frontend
 
 
+def register_device_command(handler):
+    """Register the installed system's Device CLI, not a Device runtime."""
+    global _device_command
+    if _device_command is not None or not callable(handler):
+        raise SystemError("Invalid or duplicate Device command registration")
+    _device_command = handler
+
+
+def device_command(arguments, *, inventory_path=None):
+    if _device_command is None:
+        raise SystemError("The installed control system does not provide Device commands")
+    return _device_command(arguments, inventory_path=inventory_path)
+
+
 def initialize_system(path=None):
     """Load the selected initializer once per process; roll back failed registration."""
-    global _loaded, _frontend
+    global _loaded, _frontend, _device_command
     from simquaro import instances, registry
 
     path = association_path() if path is None else Path(path).absolute()
@@ -83,6 +98,7 @@ def initialize_system(path=None):
     before_models = dict(registry.MODELS)
     before_inventory = instances._default_inventory
     before_frontend = _frontend
+    before_device_command = _device_command
     try:
         module, function = data["initializer"].split(":")
         initializer = getattr(importlib.import_module(module), function)
@@ -96,6 +112,7 @@ def initialize_system(path=None):
         registry.MODELS.update(before_models)
         instances._default_inventory = before_inventory
         _frontend = before_frontend
+        _device_command = before_device_command
         raise SystemError(f"Cannot initialize control system {data['name']!r}: {exc}") from exc
     _loaded = (path, data["name"])
     return data["name"]

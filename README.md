@@ -81,13 +81,17 @@ Open a terminal in the same extracted folder and run:
 bash uninstall.sh
 ```
 
-Your configuration is preserved. To remove it as well, run:
+Your simulator inventory and Device configurations are preserved. To remove
+managed default configuration files as well, run:
 
 ```sh
 bash uninstall.sh --purge
 ```
 
-The script asks for confirmation before deleting configuration files.
+The script lists the selected files and asks for confirmation before deleting
+them. Keep custom configuration files outside the installation directory and
+the reserved default configuration filenames. See the
+[configuration and removal policy](docs/control_system_installation.md#configuration-and-paths).
 
 ## Getting Started
 

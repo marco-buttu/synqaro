@@ -32,6 +32,7 @@ def associated_system(tmp_path_factory):
         patch.setenv("PYTHONPATH", os.pathsep.join(pythonpath))
         patch.setattr(control_system, "_loaded", None)
         patch.setattr(control_system, "_frontend", None)
+        patch.setattr(control_system, "_device_command", None)
         patch.setattr(instances, "_default_inventory", None)
         patch.setattr(registry, "MODELS", {})
         control_system.initialize_system()
