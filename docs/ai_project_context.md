@@ -10,7 +10,7 @@
 
 **Current Device architecture:** [Synqaro Device Architecture](device.md) and [Device public interface](device_public_interface.md) (issue #45; agreed conventions and explicit remaining questions).
 
-**Approved framework/control-system separation:** [Control-system separation](control_system_separation.md) (issue #51; approved target pending implementation, including the deliberately limited installation scope).
+**Approved framework/control-system separation:** [Control-system separation](control_system_separation.md) (issue #51; implemented, with deliberately limited installation scope).
 
 ## 1. How to use this document
 
@@ -244,8 +244,9 @@ The initial implementation follows this sequence:
 5. [Evaluate the need for a common Device framework](https://github.com/marco-buttu/synqaro/issues/50).
 
 The initial fictitious hardware and Device implementations belong to the `dummy`
-control system rather than the framework. Complete the separation in #51 before
-starting #47. Preserve the existing receiver GUI frontend in Dummy and evaluate
+control system rather than the framework. The separation in #51 and the receiver
+Device implementation in #47 have been completed and verified against simulators.
+Preserve the existing receiver GUI frontend in Dummy and evaluate
 its generalization in #48 after implementing the second hardware model. Keep the
 initial installation workflow simple, as specified in the approved
 [control-system separation decisions](control_system_separation.md); named
@@ -254,6 +255,22 @@ The [implementation and installation guide](control_system_installation.md) reco
 the concrete package association, explicit registration and initial lifecycle.
 Keep the independently installable package boundary; do not reintroduce the
 advanced installation features that were explicitly deferred.
+The installer resolves missing direct and transitive Python dependencies of the
+selected control system while preserving installed package versions; incompatible
+requirements fail instead of implicitly upgrading the framework. NATS is an
+external infrastructure service, not installed or started by Synqaro.
+
+The receiver prototype is documented in its
+[approved design](../systems/dummy/docs/receiver_device_design.md) and
+[implementation and verification record](../systems/dummy/docs/receiver_device_implementation.md).
+It runs independently in the foreground, with local persistent configuration,
+typed HTTP interfaces, evidence-based in-memory operation tracking, and best-effort
+Core NATS publication. HTTP control and hardware acquisition remain independent
+of broker availability. Reconnection resumes current periodic state without
+replaying missed events or hardware commands. These are verified receiver-specific
+choices, not requirements for a generic Device runtime. No physical hardware
+conformance is claimed. Use the receiver as a reference for #49, not as an
+unapproved common base class.
 
 Implement both Devices before evaluating the need for a common Device framework.
 
@@ -450,7 +467,7 @@ The project owner expects the following working style:
 
 ## 15. Recommended next step
 
-First complete #51 according to the approved [control-system separation decisions](control_system_separation.md). The following architecture slice describes the broader prototype goal, not the scope of #51 or the next individual issue. Follow the implementation roadmap in section 8.
+After merging the verified receiver implementation (#47), proceed with the fictitious backend hardware (#48), then its Device (#49), then evaluate common Device infrastructure (#50). Follow the implementation roadmap in section 8. The following architecture slice describes the broader prototype goal, not the scope of the next individual issue.
 
 Use the [Synqaro Device Architecture](device.md) to build the first measurable architecture slice: separate receiver, backend, and mount Device processes; their protocol-compatible simulators; NATS; one small Core process; and PostgreSQL only when history is introduced.
 

@@ -1,8 +1,9 @@
-# Fictitious receiver Device — implementation progress
+# Fictitious receiver Device — implementation and verification
 
-**Status:** third implementation increment for issue #47; Core NATS publication
-is implemented. Final integration and acceptance verification are pending. The [approved design](receiver_device_design.md)
-and [public interface](../../../docs/device_public_interface.md) remain the target.
+**Status:** implementation for issue #47 complete; maintainer reports the final
+local regression suite passed. Merge and issue closure remain separate repository
+actions. The [approved design](receiver_device_design.md) and
+[public interface](../../../docs/device_public_interface.md) remain the references.
 
 ## Startup and configuration
 
@@ -248,7 +249,7 @@ uncertain send or dropped notification is not reused. When the broker returns,
 current periodic state and health publication resume; missed configuration and
 operation events are never replayed. HTTP remains the recovery interface.
 
-## Verification before closing #47
+## Reproducing verification
 
 Install the server separately, for example on Ubuntu 24.04 / Linux Mint 22
 using the `nats-server` distribution package. Use a trusted local broker; do not
@@ -258,6 +259,7 @@ expose an unauthenticated development broker to an untrusted network.
 bash install.sh --dev
 .venv/bin/pytest systems/dummy/tests/dummy_tests/devices/test_receiver_publication.py -v -rs
 .venv/bin/pytest -rs
+SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -rs
 ```
 
 The real-broker test starts and restarts an isolated loopback server on a
@@ -265,21 +267,50 @@ private port and verifies two independent subscribers and continued hardware
 operation during a broker outage. It skips explicitly if the client or server
 is missing. The controlled-connection tests verify notification semantics and
 failure isolation against the real TCP simulator, but do not substitute for
-testing the nats.py transport. Complete the real-broker test before closing #47.
+testing the nats.py transport. Require the real-broker test for acceptance.
 Run the installed Device with the external broker listening at the configured
 URL, check `GET /health` reports NATS connected, and verify HTTP control and
 publication across broker stop/restart. The alarm system, durable history and
 other deferred architecture remain outside the scope of this issue.
 
-## Verification
+## Acceptance verification record
 
-The focused tests in `systems/dummy/tests/dummy_tests/devices` cover the first
-increment and real TCP simulator operations, including decimal bounds and
-rounding, UUID admission and overlap, calibration/scan completion, rejection in
-finalization, repeated cancellation, unconfirmed stop, retention, lost replies,
-spontaneous and requested reboot, and HTTP waiter cancellation. Framework
-registration tests remain independent. Real NATS and Google Chrome are not
-installed in the development verification environment. The controlled NATS
-connection tests passed; the real-broker test must run locally. The maintainer reported
-that the first-increment test and installation checks passed locally. Run the
-full regression suite after applying the second-increment patch.
+On 2026-12-01, the maintainer ran the full suite with the real-installation
+option enabled (`SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -rs`), using
+Linux, Python 3.12.12 and pytest 9.2.0. The run collected 434 tests and
+reported 432 passed, 2 failed, with no skips. All three NATS publication tests
+(including the real broker restart test), receiver operation tests, hardware
+contract checks, dependency installation tests and browser tests passed.
+The failures concerned test isolation:
+
+- The installer integration test's temporary home could be group-writable;
+  create it with restrictive permissions, preserving the application's safety
+  checks.
+- The foreground Device test used the default inventory and could connect to
+  an already running simulator; use an isolated inventory and reserved inactive
+  endpoints instead.
+
+After applying the test-only corrections, the maintainer reported that the
+suite passed. The final raw pytest summary was not separately supplied; the
+434-test count above is from the recorded first run. The maintainer also
+confirmed normal installation with automatic Python dependency resolution,
+Device startup and NATS connectivity. No application behavior was changed by
+the test-isolation corrections.
+
+The tests cover independent process lifecycle, HTTP/OpenAPI interfaces,
+configuration revision and persistence, cache and quality, command admission,
+frequency rounding and bounds, calibration/scan, cancellation, retention,
+uncertain outcomes and reboot recovery. The real-broker test exercises two
+subscribers, broker interruption and reconnection, and hardware operations
+while the broker is unavailable. This is simulator-based verification, not
+physical hardware conformance or a production readiness claim.
+
+## Remaining scope boundaries
+
+Keep the receiver implementation in Dummy. A shared Device framework is not
+part of #47: implement the backend hardware (#48) and its Device (#49) first,
+then evaluate demonstrated common responsibilities in #50. Registry,
+orchestration, durable history, reliable event replay, alarm infrastructure,
+production authentication/TLS and coordinated snapshot/subscription recovery
+remain deferred. Do not infer a verified outcome from a lost command reply or
+from restarting the Device. See the approved design for detailed limitations.

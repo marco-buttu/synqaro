@@ -38,7 +38,7 @@ class Scripts(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix='case-', dir=ROOT)
         self.addCleanup(self.temporary.cleanup)
         self.home = Path(self.temporary.name) / 'user home'
-        self.home.mkdir()
+        self.home.mkdir(mode=0o700)
         self.env = os.environ.copy()
         # Scoped to subprocesses only: never change the actual session home.
         self.env.update(HOME=str(self.home), XDG_DATA_HOME='', XDG_CONFIG_HOME='')

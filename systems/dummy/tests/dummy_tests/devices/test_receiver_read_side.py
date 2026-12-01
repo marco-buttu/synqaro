@@ -12,7 +12,7 @@ import httpx
 import pytest
 
 from simquaro.config import InstanceConfig
-from simquaro.configuration import InventoryEntry
+from simquaro.configuration import ConfigStore, InventoryEntry
 from simquaro.server import HardwareServer
 from synqaro_dummy.devices.receiver.api import create_app
 from synqaro_dummy.devices.receiver.config import (
@@ -218,15 +218,20 @@ def test_cli_provisioning(tmp_path):
 
 
 def test_foreground_device_process_starts_and_stops_without_hardware(tmp_path):
-    async def scenario():
+    async def scenario(hardware_port, broker_port):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
+        inventory = ConfigStore(tmp_path / "inventory.json")
+        snapshot = inventory.initialize()
+        entry = InventoryEntry(InstanceConfig("receiver-a", "fictitious_receiver", "127.0.0.1", hardware_port))
+        inventory.save({"receiver-a": entry}, expected_revision=snapshot.revision)
         store = initialized(tmp_path)
         with store.locked():
-            store.initialize(Settings(name="pippo", target="receiver-a", http_port=port))
+            store.initialize(Settings(name="pippo", target="receiver-a", http_port=port,
+                                      nats_url=f"nats://127.0.0.1:{broker_port}"))
         process = await asyncio.create_subprocess_exec(
-            sys.executable, "-m", "synqaro", "device", "run", "pippo",
+            sys.executable, "-m", "synqaro", "--config", str(inventory.path), "device", "run", "pippo",
             "--device-config", str(store.path), stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE)
         try:
@@ -244,7 +249,10 @@ def test_foreground_device_process_starts_and_stops_without_hardware(tmp_path):
                 else:
                     raise AssertionError("Device API did not start")
                 assert response.json()["name"] == "pippo"
-                assert (await http.get("/health")).json()["device"]["ready"] is False
+                health = (await http.get("/health")).json()
+                assert health["device"]["ready"] is False
+                assert health["hardware"]["connected"] is False
+                assert health["nats"]["status"] == "disconnected"
             process.send_signal(signal.SIGTERM)
             stdout, stderr = await asyncio.wait_for(process.communicate(), 10)
             assert process.returncode in (0, -signal.SIGTERM), (stdout, stderr)
@@ -257,7 +265,12 @@ def test_foreground_device_process_starts_and_stops_without_hardware(tmp_path):
             if process.returncode is None:
                 process.kill()
                 await process.communicate()
-    asyncio.run(scenario())
+    # Keep both ports reserved but not listening throughout the test.
+    # Never connect to the user's simulator or broker.
+    with socket.socket() as hardware, socket.socket() as broker:
+        hardware.bind(("127.0.0.1", 0))
+        broker.bind(("127.0.0.1", 0))
+        asyncio.run(scenario(hardware.getsockname()[1], broker.getsockname()[1]))
 
 
 def test_periodic_acquisition_skips_missed_ticks(tmp_path):
