@@ -55,3 +55,73 @@ regenerated locally and matched the branch blob; it is not part of this patch.
 A complete repository regression run, installed-system checks and backend
 simulator conformance are not claimed. Re-run the targeted checks in the
 actual checkout before committing this phase.
+
+## Phase 2: control-plane simulator and spectrum producer
+
+The registered `fictitious_backend` model uses the existing `SimulatorModel`,
+`HardwareServer` and simulator-only fault controller. All backend behavior is
+owned by Dummy; no framework, shared protocol or receiver source was changed.
+The model applies settings atomically, owns acquisition tasks independently of
+control sessions, retains the latest attempt for each procedure, and implements
+controlled stop, execution deadlines, clock diagnostics and explicit reboot.
+The control descriptor and operating defaults come from the phase-1 projection.
+
+Complete spectra are immutable records with big-endian binary32 payloads in a
+100-entry deque. Commit, sequence assignment and eviction counters are atomic
+on the simulator event loop. A nominal Gaussian line at 65 percent of the band
+and a random positive noise floor are simulator implementation choices, not
+calibrated power or physical signal-processing guarantees. The simulator checks
+integration and stop state every 10 ms; its actual scheduling is not hard
+real-time. UTC backward movement is detected at clock observations and trust
+recovers when UTC reaches the prior observed high-water mark. Fault activation
+identities invalidate an affected integration even if the simulated clock fault
+is cleared before the next observation. Arbitrarily brief external host clock
+jumps between observations cannot be guaranteed detectable by this simulator.
+
+The model-specific fault catalog already supports acquisition/configuration
+failure, stalled acquisition, unconfirmed stop and UTC distrust. Shared control
+wire effects use the existing `response_ready` hook. SQDP wire faults and full
+fault/conformance coverage are deferred to the appropriate later phases.
+The simulator has no Device, client factory or GUI controls yet.
+
+**Intermediate integration limit:** the backend model is registered so that
+its configuration and control server can be exercised through the existing
+registry. It is deliberately not added to the default inventory until the SQDP
+listener works. The advertised `data_port` is not listening in phase 2;
+`data_clients` is always zero. The current worker's control-listener readiness
+must not be interpreted as complete backend readiness. Distinct control/data
+endpoints, startup bind failures, data listener lifetime, reboot cleanup and
+subscriber counts must be verified in phase 3. If this requires a shared runtime
+change, obtain separate maintainer approval. Do not claim complete hardware
+simulator conformance or deploy this intermediate model for scientific use.
+
+### Verification evidence
+
+The independent phase-2 tests use literal control requests, a controllable
+monotonic/UTC clock, independent binary32 decoding, and a real loopback TCP
+control session. They check settings and conflicts, identity, timing and state
+transitions, committed spectra and ring eviction, stop races and late stop
+confirmation, original failure retention, UTC distrust and backward movement,
+reboot/reset, registration and disconnection. The test for a stop after actual
+single success expects NOT_RUNNING and retains the successful outcome.
+These checks exercise portions of `scope_descriptor`, `setting_boundaries`,
+`single`, `continuous`, `stop_and_race`, `execution_failure`, `restart`, `utc`
+and `control_uncertainty`. They do not complete the scenarios that depend on
+SQDP, the client library or additional fault coverage.
+
+Targeted local execution in the reconstructed checkout: 112 tests and 252
+subtests passed (60 backend tests, including 8 new phase-2 cases). The authoring
+validator and generated-definition check passed. A broader selection including
+receiver server/runtime tests exceeded the local execution time limit and is
+not counted as passed. No full regression or installed-system verification is
+claimed. The baseline registration, approved contract, phase-1 profile and
+implementation record, model registry/interface, control server/session and
+fault controller match the corresponding GitHub branch blob hashes checked for
+this work. The reconstructed checkout is not a full verified branch clone.
+Re-run these checks in the actual checkout:
+
+```sh
+.venv/bin/python tools/validate_contracts.py systems/dummy/contracts/models/fictitious_backend.yaml
+.venv/bin/python systems/dummy/tools/generate_backend_contract.py --check
+.venv/bin/pytest -q systems/dummy/tests/test_backend_profile.py systems/dummy/tests/test_backend_simulator.py systems/dummy/tests/test_receiver_contract.py tests/test_contracts.py tests/simquaro/test_model_boundaries.py systems/dummy/tests/dummy_tests/simquaro/test_config.py systems/dummy/tests/dummy_tests/simquaro/test_configuration.py
+```
