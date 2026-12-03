@@ -1,7 +1,7 @@
 """Backend control-plane model and bounded in-memory spectrum production.
 
 All state changes occur on one event loop. No network operation is awaited by
-an acquisition. The future SQDP listener can read immutable ring entries.
+an acquisition. The SQDP listener reads immutable ring entries.
 """
 
 import asyncio
@@ -23,6 +23,7 @@ from synqaro_dummy.profiles._backend_contract_data import DATA
 from synqaro_dummy.profiles.fictitious_backend import SETTINGS, descriptor_fields, validate_setting
 from .config import BackendConfig
 from .faults import backend_faults
+from .data_server import DataServer
 
 
 LIMITS = DATA["descriptor"]
@@ -75,6 +76,7 @@ class FictitiousBackendSimulator:
         self._rng = random.Random()
         self._task = None
         self._incidents = deque(maxlen=32)
+        self._data_server = None
         self._reset(restarted=False)
 
     def _reset(self, *, restarted):
@@ -133,6 +135,23 @@ class FictitiousBackendSimulator:
         """Immutable snapshot of retained entries, independent of consumers."""
         return tuple(self._ring)
 
+    @property
+    def next_sequence(self):
+        return self._produced + 1
+
+    async def start_data(self, host, control_port):
+        """Bind the model-owned data endpoint before reporting service readiness."""
+        self.config.validate_control_port(control_port)
+        if self._closed or self._reboot_pending:
+            raise RuntimeError("Cannot start SQDP on a closing backend")
+        if self._data_server is None:
+            server = DataServer(self, host, self.config.data_port)
+            await server.start()
+            self._data_server = server
+        elif self._data_server.host != host:
+            raise ValueError("SQDP is already bound to a different host")
+        return self._data_server
+
     def _general(self):
         self._diagnose()
         activity = "idle" if self._active is None else {
@@ -182,7 +201,8 @@ class FictitiousBackendSimulator:
             value, unit = Decimal(self._settings["bandwidth"]) / self._settings["channels"], "MHz"
         else:
             value, unit = {"spectra_produced": self._produced, "spectra_evicted": self._evicted,
-                           "buffer_occupancy": len(self._ring), "data_clients": 0}[name], None
+                           "buffer_occupancy": len(self._ring),
+                           "data_clients": self._data_server.data_clients if self._data_server else 0}[name], None
         result = {"name": name, "value": number(value)}
         if unit is not None:
             result["unit"] = unit
@@ -232,6 +252,8 @@ class FictitiousBackendSimulator:
         self._ring.append(spectrum)
         self._produced += 1
         attempt.completed += 1
+        if self._data_server is not None:
+            self._data_server.notify_spectrum()
 
     async def _acquire(self, attempt, clock_token, failure_token, clock_epoch):
         started = attempt.started_at
@@ -378,11 +400,19 @@ class FictitiousBackendSimulator:
 
     async def close(self):
         self._closed = True
+        server, self._data_server = self._data_server, None
+        if server is not None:
+            await server.close()
         if self._task is not None:
             self._task.cancel()
             await asyncio.gather(self._task, return_exceptions=True)
             self._task = None
 
     async def reboot(self):
+        server = self._data_server
         await self.close()
         self._reset(restarted=True)
+        if server is not None:
+            # The control server reopens only after this method returns.
+            await server.start()
+            self._data_server = server
