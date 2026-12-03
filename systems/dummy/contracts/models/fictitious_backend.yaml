@@ -1,0 +1,1191 @@
+# Approved contract for issue #48, revision 0.2. Implementation conformance not yet verified.
+schema_version: 1
+id: fictitious_backend
+revision: '0.2'
+status: approved
+hardware:
+  model: fictitious_backend
+  description: Fictitious single-input, single-spectrum power spectrometer. Simulator only; no verified physical
+    hardware or firmware release.
+  firmware_versions: []
+protocol:
+  name: Synqaro Hardware Protocol
+  version: '1'
+  specification:
+    document: docs/hardware_protocol.md
+    revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+sources:
+  protocol:
+    document: docs/hardware_protocol.md
+    revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  receiver:
+    document: systems/dummy/contracts/models/fictitious_receiver.yaml
+    revision: 0.2; blob fe8cc157058c53c01fe353d37055979655704628
+  issue:
+    document: https://github.com/marco-buttu/synqaro/issues/48
+    revision: scope retrieved 2026-12-02
+  decisions:
+    document: systems/dummy/docs/fictitious_backend_contract_review.md
+    revision: '0.2'
+  sqdp:
+    document: systems/dummy/docs/fictitious_backend_data_protocol.md
+    revision: 1; contract revision 0.2
+  separation:
+    document: docs/control_system_separation.md
+    revision: 9f99cd7a4ae84300237b965934b00d0f96434f61
+  workflow:
+    document: docs/hardware_integration_workflow.md
+    revision: 967b992a9555c41d2d4acca4510b4d1116f3f30a
+properties:
+  bandwidth:
+    description: Analyzed bandwidth.
+    access: readwrite
+    value:
+      type: integer
+      unit: MHz
+      description: Bandwidth; default 500 MHz.
+      minimum: 100
+      maximum: 1000
+      resolution: 100
+      representation: Exact multiples of 100; reject off-grid.
+    availability: Available while control communication is usable.
+    requirements:
+    - configuration_values
+    - configuration_access
+    - configuration_wire
+    errors:
+    - INVALID_TYPE
+    - OUT_OF_RANGE
+    - INVALID_PARAMETER
+    - BUSY
+    - HARDWARE_FAULT
+    - CONFIGURATION_FAILED
+    - UNSUPPORTED_UNIT
+    write_effect: Only idle and eligible hardware; verify before ok; reject invalid or conflicting input without
+      change; failure preserves prior verified value.
+  channels:
+    description: Number of spectral channels.
+    access: readwrite
+    value:
+      type: integer
+      unit: null
+      description: Default 1024.
+      minimum: 128
+      maximum: 4096
+      enum:
+      - 128
+      - 256
+      - 512
+      - 1024
+      - 2048
+      - 4096
+    availability: Available while control communication is usable.
+    requirements:
+    - configuration_values
+    - configuration_access
+    - configuration_wire
+    errors:
+    - INVALID_TYPE
+    - OUT_OF_RANGE
+    - INVALID_PARAMETER
+    - BUSY
+    - HARDWARE_FAULT
+    - CONFIGURATION_FAILED
+    write_effect: Only idle and eligible hardware; verify before ok; reject invalid or conflicting input without
+      change; failure preserves prior verified value.
+  integration_time:
+    description: Integration duration.
+    access: readwrite
+    value:
+      type: integer
+      unit: ms
+      description: Default 1000 ms.
+      minimum: 100
+      maximum: 10000
+      resolution: 1
+      representation: Exact integer; no rounding.
+    availability: Available while control communication is usable.
+    requirements:
+    - configuration_values
+    - configuration_access
+    - configuration_wire
+    errors:
+    - INVALID_TYPE
+    - OUT_OF_RANGE
+    - INVALID_PARAMETER
+    - BUSY
+    - HARDWARE_FAULT
+    - CONFIGURATION_FAILED
+    - UNSUPPORTED_UNIT
+    write_effect: Only idle and eligible hardware; verify before ok; reject invalid or conflicting input without
+      change; failure preserves prior verified value.
+  spectral_resolution:
+    description: Nominal channel width, not measured physical resolving power.
+    access: readonly
+    value:
+      type: number
+      unit: MHz
+      description: Bandwidth divided by channels.
+    availability: Available while control communication is usable.
+    requirements:
+    - configuration_values
+    - configuration_wire
+    - channel_centers
+    errors:
+    - READ_ONLY_PROPERTY
+  spectra_produced:
+    description: Complete spectra committed this boot.
+    access: readonly
+    value:
+      type: integer
+      unit: null
+      description: Complete spectra committed this boot.
+      minimum: 0
+    availability: Available while control communication is usable.
+    requirements:
+    - diagnostics
+    - buffer
+    errors:
+    - READ_ONLY_PROPERTY
+  spectra_evicted:
+    description: Spectra evicted for capacity this boot.
+    access: readonly
+    value:
+      type: integer
+      unit: null
+      description: Spectra evicted for capacity this boot.
+      minimum: 0
+    availability: Available while control communication is usable.
+    requirements:
+    - diagnostics
+    - buffer
+    errors:
+    - READ_ONLY_PROPERTY
+  buffer_occupancy:
+    description: Number of complete retained spectra.
+    access: readonly
+    value:
+      type: integer
+      unit: null
+      description: Number of complete retained spectra.
+      minimum: 0
+      maximum: 100
+    availability: Available while control communication is usable.
+    requirements:
+    - diagnostics
+    - buffer
+    errors:
+    - READ_ONLY_PROPERTY
+  data_clients:
+    description: Number of accepted subscribed data connections.
+    access: readonly
+    value:
+      type: integer
+      unit: null
+      description: Number of accepted subscribed data connections.
+      minimum: 0
+      maximum: 4
+    availability: Available while control communication is usable.
+    requirements:
+    - diagnostics
+    - buffer
+    errors:
+    - READ_ONLY_PROPERTY
+  acquisition_id:
+    description: Current acquisition UUID.
+    access: readonly
+    value:
+      type: string
+      unit: null
+      description: Hardware-generated identifier.
+    availability: Available only while the current acquisition identity is known; otherwise VALUE_UNAVAILABLE.
+    requirements:
+    - identity
+    - diagnostics
+    - status_wire
+    errors:
+    - VALUE_UNAVAILABLE
+    - READ_ONLY_PROPERTY
+  configuration:
+    description: Read-only flat control descriptor.
+    access: readonly
+    value:
+      type: object
+      unit: null
+      description: Logical required fields, not nested wire JSON.
+      fields:
+        hardware_id:
+          type: string
+          unit: null
+          description: Apparatus identity.
+          minLength: 1
+        firmware_version:
+          type: string
+          unit: null
+          description: Release label; not proof of compatibility.
+          minLength: 1
+        firmware_build:
+          type: string
+          unit: null
+          description: Unique build identity.
+          minLength: 1
+        name:
+          type: string
+          unit: null
+          description: Fixed descriptor field.
+          enum:
+          - configuration
+        hardware_model:
+          type: string
+          unit: null
+          description: Fixed descriptor field.
+          enum:
+          - fictitious_backend
+        bandwidth_unit:
+          type: string
+          unit: null
+          description: Fixed descriptor field.
+          enum:
+          - MHz
+        integration_time_unit:
+          type: string
+          unit: null
+          description: Fixed descriptor field.
+          enum:
+          - ms
+        spectral_resolution_unit:
+          type: string
+          unit: null
+          description: Fixed descriptor field.
+          enum:
+          - MHz
+        readonly_properties:
+          type: array
+          unit: null
+          description: Exact set; order immaterial; no duplicates.
+          items:
+            type: string
+            unit: null
+            description: Capability name.
+            enum:
+            - configuration
+            - spectral_resolution
+            - spectra_produced
+            - spectra_evicted
+            - buffer_occupancy
+            - data_clients
+            - acquisition_id
+          minItems: 7
+          maxItems: 7
+        readwrite_properties:
+          type: array
+          unit: null
+          description: Exact set; order immaterial; no duplicates.
+          items:
+            type: string
+            unit: null
+            description: Capability name.
+            enum:
+            - bandwidth
+            - channels
+            - integration_time
+          minItems: 3
+          maxItems: 3
+        supported_procedures:
+          type: array
+          unit: null
+          description: Exact set; order immaterial; no duplicates.
+          items:
+            type: string
+            unit: null
+            description: Capability name.
+            enum:
+            - acquire_single
+            - acquire_continuous
+          minItems: 2
+          maxItems: 2
+        sampled_at_properties:
+          type: array
+          unit: null
+          description: 'Empty: configuration and counters are current state, not timestamped measurements.'
+          items:
+            type: string
+            unit: null
+            description: Property name.
+          maxItems: 0
+        utc_clock_supported:
+          type: boolean
+          unit: null
+          description: UTC capability.
+          enum:
+          - true
+        protocol_version:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 1
+        data_protocol_version:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 1
+        spectrum_buffer_capacity:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 100
+        max_data_clients:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 4
+        max_message_bytes:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 4096
+        incomplete_message_timeout_ms:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 2000
+        max_pending_requests:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 4
+        max_read_ms:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 100
+        max_set_ms:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 500
+        acquisition_completion_margin_ms:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 500
+        procedure_stop_timeout_ms:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 5000
+        bandwidth_min:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 100
+        bandwidth_max:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 1000
+        bandwidth_resolution:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 100
+        bandwidth_default:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 500
+        channels_default:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 1024
+        integration_time_min:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 100
+        integration_time_max:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 10000
+        integration_time_resolution:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 1
+        integration_time_default:
+          type: integer
+          unit: null
+          description: Fixed descriptor field; units where applicable are declared separately or in field name.
+          enum:
+          - 1000
+        channels_allowed:
+          type: array
+          unit: null
+          description: Exact allowed channel counts, ascending.
+          items:
+            type: integer
+            unit: null
+            description: Allowed count.
+            enum:
+            - 128
+            - 256
+            - 512
+            - 1024
+            - 2048
+            - 4096
+          minItems: 6
+          maxItems: 6
+        data_port:
+          type: integer
+          unit: null
+          description: Instance-specific separate TCP port.
+          minimum: 1
+          maximum: 65535
+    availability: Available while control communication is usable.
+    requirements:
+    - descriptor
+    - configuration_wire
+    - control_recovery
+    errors:
+    - READ_ONLY_PROPERTY
+procedures:
+  acquire_single:
+    description: Acquire one complete spectrum.
+    parameters: {}
+    preconditions:
+    - Idle, ready, no incompatible operation or unconfirmed stop.
+    - Effective settings verified; clock distrust does not prevent start.
+    effects: Register attempt and new acquisition UUID; use fixed settings; publish only complete spectra.
+    states:
+      running: Acquisition active.
+      cancelling: Stop requested or failure-triggered stop awaiting confirmation.
+      failed: Execution ended with error, stop confirmed.
+      cancelled: Cancellation confirmed.
+      succeeded: One spectrum committed and execution ended.
+    initial_state: running
+    terminal_states:
+    - failed
+    - cancelled
+    - succeeded
+    transitions:
+    - to: cancelling
+      condition: Cancellation accepted or failure/timeout requires controlled stop.
+      from: running
+    - to: failed
+      condition: Failure and cessation verified.
+      from: running
+    - to: failed
+      condition: Failure-triggered stop or genuine acquisition failure; cessation verified.
+      from: cancelling
+    - to: cancelled
+      condition: Cancellation completed with verified cessation.
+      from: cancelling
+    - to: succeeded
+      condition: One spectrum committed and cessation confirmed.
+      from: running
+    - to: succeeded
+      condition: Actual single completion wins cancellation race.
+      from: cancelling
+    outcomes:
+      failed: Failure code retained.
+      cancelled: No partial spectrum; completed spectra preserved.
+      succeeded: One complete spectrum committed.
+    cancellation:
+      supported: true
+      allowed_states:
+      - running
+      - cancelling
+      semantics: Request controlled stop once; repeats do not extend deadline; retain completed spectra; do
+        not fabricate terminal state.
+    timing:
+      completion: Each integration completes by integration_time + 500 ms; stop budget 5000 ms; no guaranteed
+        terminal deadline if stop unconfirmed.
+    requirements:
+    - acquisition
+    - identity
+    - history
+    - timing
+    - stop
+    - stop_detail
+    - spectra
+    - buffer
+    - faults
+    - status_wire
+    errors:
+    - BUSY
+    - HARDWARE_FAULT
+    - NOT_RUNNING
+    - ACQUISITION_FAILED
+    - ACQUISITION_TIMEOUT
+    - STOP_TIMEOUT
+  acquire_continuous:
+    description: Acquire spectra continuously until stopped.
+    parameters: {}
+    preconditions:
+    - Idle, ready, no incompatible operation or unconfirmed stop.
+    - Effective settings verified; clock distrust does not prevent start.
+    effects: Register attempt and new acquisition UUID; use fixed settings; publish only complete spectra.
+    states:
+      running: Acquisition active.
+      cancelling: Stop requested or failure-triggered stop awaiting confirmation.
+      failed: Execution ended with error, stop confirmed.
+      cancelled: Cancellation confirmed.
+    initial_state: running
+    terminal_states:
+    - failed
+    - cancelled
+    transitions:
+    - to: cancelling
+      condition: Cancellation accepted or failure/timeout requires controlled stop.
+      from: running
+    - to: failed
+      condition: Failure and cessation verified.
+      from: running
+    - to: failed
+      condition: Failure-triggered stop or genuine acquisition failure; cessation verified.
+      from: cancelling
+    - to: cancelled
+      condition: Cancellation completed with verified cessation.
+      from: cancelling
+    outcomes:
+      failed: Failure code retained.
+      cancelled: No partial spectrum; completed spectra preserved.
+    cancellation:
+      supported: true
+      allowed_states:
+      - running
+      - cancelling
+      semantics: Request controlled stop once; repeats do not extend deadline; retain completed spectra; do
+        not fabricate terminal state.
+    timing:
+      completion: No total deadline; each spectrum by integration_time + 500 ms; stop budget 5000 ms.
+    requirements:
+    - acquisition
+    - identity
+    - history
+    - timing
+    - stop
+    - stop_detail
+    - spectra
+    - buffer
+    - faults
+    - status_wire
+    errors:
+    - BUSY
+    - HARDWARE_FAULT
+    - NOT_RUNNING
+    - ACQUISITION_FAILED
+    - ACQUISITION_TIMEOUT
+    - STOP_TIMEOUT
+errors:
+  INVALID_TYPE:
+    description: Incorrect value type.
+    consequence: Rejected before effects.
+    recovery: Correct input.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  OUT_OF_RANGE:
+    description: Outside permitted bounds.
+    consequence: No change.
+    recovery: Use a permitted value.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  INVALID_PARAMETER:
+    description: Grid, enumeration or other constraint violation.
+    consequence: No change.
+    recovery: Correct input.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  UNSUPPORTED_UNIT:
+    description: Unexpected or unsupported unit.
+    consequence: No change.
+    recovery: Use declared unit.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  READ_ONLY_PROPERTY:
+    description: Write to read-only property.
+    consequence: No change.
+    recovery: Read only.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  BUSY:
+    description: Conflicting operation active.
+    consequence: No queue or change.
+    recovery: Wait for verified idle.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  HARDWARE_FAULT:
+    description: Confirmed fault prevents requested operation.
+    consequence: No new incompatible work.
+    recovery: Resolve fault; retry explicitly.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  VALUE_UNAVAILABLE:
+    description: No valid current value.
+    consequence: No fabricated value.
+    recovery: Query again when available.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  NOT_RUNNING:
+    description: Selected procedure not active.
+    consequence: No effect.
+    recovery: Inspect retained state.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  ACQUISITION_FAILED:
+    description: Acquisition execution failed.
+    consequence: Discard partial data; preserve committed spectra; terminal failed after verified stop.
+    recovery: Resolve active fault; start explicitly.
+  ACQUISITION_TIMEOUT:
+    description: Per-spectrum completion deadline exceeded.
+    consequence: Controlled stop; terminal failed only after verified stop.
+    recovery: Inspect outcome and resolve cause.
+  CONFIGURATION_FAILED:
+    description: Setting could not be applied and verified.
+    consequence: Prior verified setting preserved.
+    recovery: Resolve fault; retry explicitly.
+  STOP_TIMEOUT:
+    description: Cessation not verified within 5000 ms.
+    consequence: Active fault; incompatible work blocked; outcome nonterminal.
+    recovery: Confirm late stop or explicitly reboot.
+  CLOCK_UNTRUSTED:
+    description: UTC not trustworthy.
+    consequence: Null spectrum timestamps; control omits unreliable timestamps; acquisition continues.
+    recovery: Restore clock trust.
+requirements:
+  scope:
+    statement: The fictitious_backend generates simulated single-input power spectra independently of the receiver.
+      No physical signal processing, frequency conversion, calibration, polarization, multi-input processing,
+      storage, or physical-hardware claim.
+    sources:
+    - decisions
+    - issue
+    status: confirmed
+    dependencies: []
+  boundary:
+    statement: Use shared control protocol v1 unchanged. SQDP v1 and its library/profile are owned by Dummy;
+      no data-plane NATS, framework generalization, backend Device, orchestration, or GUI architectural change.
+      Evaluate GUI fit after implementation and seek separate approval for architectural changes.
+    sources:
+    - decisions
+    - issue
+    - separation
+    - protocol
+    status: confirmed
+    dependencies: []
+    rationale: Only concrete common needs justify reusable abstractions.
+  configuration_values:
+    statement: 'Bandwidth: 100 through 1000 MHz, multiples of 100, default 500. Channels: 128, 256, 512, 1024,
+      2048, 4096, default 1024. Integration time: integer 100 through 10000 ms, default 1000. Reject out-of-range,
+      off-grid and invalid values without rounding or implicit unit conversion. Derived nominal channel width
+      is bandwidth divided by channels, read-only. No claim about physical resolving power.'
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  configuration_access:
+    statement: Read current verified settings during any activity; read deadline 100 ms. Only idle and eligible
+      hardware permits setting. Validate before effects; apply and verify in 500 ms before ok. Configuration
+      failure leaves previous verified value unchanged; no partially applied setting. Reject overlapping incompatible
+      operations with BUSY, not queued. No configuration change within an acquisition.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  configuration_wire:
+    statement: Use explicit MHz and ms units on numeric settings; omit unit for channel count and dimensionless
+      values. Use MHz for derived spectral_resolution. Use shared INVALID_PARAMETER with reason OFF_GRID or
+      UNSUPPORTED_VALUE for in-range grid or enumeration violations; use OUT_OF_RANGE for bounds. Descriptor
+      and property/status wire fields follow the review document. The sampled_at_properties list is empty;
+      setting and diagnostic reads do not include sampled_at.
+    sources:
+    - protocol
+    - receiver
+    - decisions
+    status: confirmed
+    dependencies: []
+  descriptor:
+    statement: 'Read-only flat configuration descriptor identifies model, apparatus, firmware release/build,
+      capabilities, limits and data endpoint: data_protocol_version=1, data_port, spectrum_buffer_capacity=100,
+      max_data_clients=4. Data endpoint uses the control peer host. Ports are per-instance and distinct. No
+      claim of verified compatible firmware versions.'
+    sources:
+    - decisions
+    - protocol
+    status: confirmed
+    dependencies: []
+  acquisition:
+    statement: Fieldless acquire_single and acquire_continuous use an immutable snapshot of the three effective
+      settings. Only one acquisition at a time, no ownership by connection. Single completes after one committed
+      spectrum; continuous produces one spectrum per integration until cancelled or failed. No new starts during
+      pending stop or incompatible setting. Register accepted attempt before replying; no rejected attempt
+      replaces history.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  identity:
+    statement: Hardware generates a fresh UUID acquisition_id for each accepted acquisition, independent of
+      control request id and future Device operation_id. It remains in every associated spectrum and current/last
+      procedure status. Boot ID is a fresh opaque 32-character lowercase hexadecimal token for every restart;
+      global sequence starts at 1 per boot; spectrum_index starts at 1 per acquisition.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  history:
+    statement: General activity is idle, acquiring_single, acquiring_continuous, or unknown. Only report idle
+      after confirmed cessation. Procedure state is running, cancelling, succeeded, failed, cancelled, never_started
+      or unknown as applicable. Retain latest attempt per procedure in RAM until replacement or reboot. Never_started
+      requires positive knowledge; unknown when history lost. Single progress is integration percentage; continuous
+      uses completed-spectrum count, not percentage. Status reads have no effects. Control disconnection does
+      not interrupt work; any admitted client can query/cancel.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  status_wire:
+    statement: General status uses health, activity, fault_codes, boot_id and optional booted_at; omit untrustworthy
+      control timestamps. Named status uses state, acquisition_id, optional started_at/finished_at, error_code
+      on failure, and progress for single or spectra_completed for continuous. Acquisition_id property reports
+      VALUE_UNAVAILABLE with reason NO_ACTIVE_ACQUISITION when no acquisition is active. Retained history after
+      reboot is unknown until a new attempt establishes state; initial simulator start with positive knowledge
+      may report never_started.
+    sources:
+    - decisions
+    - receiver
+    - protocol
+    status: confirmed
+    dependencies: []
+  timing:
+    statement: Use monotonic integration and deadlines. Each spectrum must complete within integration_time
+      + 500 ms, including single and each continuous integration. No total continuous deadline. Exceeding the
+      bound initiates controlled stop with ACQUISITION_TIMEOUT; report failed only after stop is confirmed.
+      Stop confirmation deadline is 5000 ms from initial accepted stop or execution failure; repeats do not
+      extend it.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  stop:
+    statement: Allow cancellation throughout acquisition, discard any incomplete spectrum, preserve committed
+      spectra. No terminal cancellation before verified stop; actual single success may win the race. If stop
+      is unconfirmed after 5000 ms expose STOP_TIMEOUT and keep known activity or unknown; block starts and
+      writes until verified cessation or explicit recovery reboot. Late confirmed stop establishes outcome
+      and clears STOP_TIMEOUT. No automatic reboot.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  stop_detail:
+    statement: A failure-triggered stop retains its original failure code; a cancellation-triggered stop normally
+      ends cancelled. If a genuine acquisition failure occurs before cancellation completes, report failed
+      after verified stop. During failure-triggered stop use cancelling as a nonterminal stopping state; further
+      cancel is accepted idempotently without resetting deadline. Cancel after terminal outcome returns NOT_RUNNING.
+      STOP_TIMEOUT is active fault, not a fabricated terminal result.
+    sources:
+    - decisions
+    - protocol
+    - receiver
+    status: confirmed
+    dependencies: []
+  reboot:
+    statement: Explicit fieldless reboot permitted when idle or STOP_TIMEOUT is active; reject ordinary active
+      acquisition or cancellation with BUSY. Stop accepting new work, send accepted reply before restart where
+      possible per shared lifecycle conventions. Clear ring, counters, histories and settings; restore defaults,
+      create new boot ID, verify startup readiness; no automatic acquisition. Prior outcomes unknown. Reconnect
+      and check descriptor/status; do not replay.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  spectra:
+    statement: Each complete spectrum includes acquisition_id, spectrum_index, boot_id, sequence, started_at,
+      finished_at, bandwidth, channels, integration_time and float32 power values. Values finite, nonnegative,
+      arbitrary uncalibrated units; simulated noise floor plus artificial spectral line. Channel order increasing
+      relative frequency, uniform bins centered on zero band center. No absolute sky-frequency association
+      or receiver communication.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  channel_centers:
+    statement: For zero-based channel index i and bandwidth B in MHz with N channels, channel center is -B/2+(i+0.5)*B/N
+      MHz. This is a nominal bin center, not a physical resolution guarantee.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  clock:
+    statement: Spectrum timestamps express integration start and end in UTC with six fractional digits when
+      trustworthy; both null when UTC cannot be trusted. Integration and timeouts use monotonic time. CLOCK_UNTRUSTED
+      visible in status, does not prevent acquisition. No synchronization or physical timestamp accuracy guarantee.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  clock_detail:
+    statement: If clock trust is lost at any point during integration or UTC moves backward, do not claim trustworthy
+      endpoints for that spectrum; publish both null and record CLOCK_UNTRUSTED while condition is active.
+      Keep previously trustworthy timestamps unchanged. Do not synthesize backlogged spectra to catch up after
+      scheduling delays.
+    sources:
+    - decisions
+    - protocol
+    status: confirmed
+    dependencies: []
+  buffer:
+    statement: Fixed 100-spectrum non-destructive RAM ring, shared across acquisitions and cleared only at
+      reboot. Acquisition independent of connections and slow readers. Atomically publish complete spectra,
+      assign contiguous global sequence, evict oldest on capacity. Never block acquisition on network output;
+      no disk, acknowledgement or guaranteed delivery.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  subscriptions:
+    statement: Up to four simultaneous data connections, refuse excess. Independent per-client cursors. Initial
+      subscribe mode live (next sequence at acceptance), earliest (oldest retained or next when empty), resume
+      (matching boot_id plus inclusive sequence). Replay retained then live. Resume too old emits explicit
+      gap; next sequence waits; beyond next rejects; wrong boot rejects and requires caller decision. Gap also
+      emitted if slow reader falls behind ring. No further client requests on that connection.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  framing:
+    statement: SQDP uses a 16-byte header with ASCII SQDP, uint16 version and message type, uint32 JSON metadata
+      length and binary payload length; big-endian. UTF-8 JSON max 4096 bytes; spectrum payload max 16384 bytes,
+      big-endian IEEE754 float32; other types no payload. Five message types subscribe, subscribed, spectrum,
+      gap, error. No application checksum, compression or fragmentation. TCP segmentation is not message fragmentation.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  data_limits:
+    statement: Invalid magic or oversized length closes connection immediately; unsupported version/type and
+      invalid JSON send error if safe then close. Incomplete frame deadline 2000 ms; subscription deadline
+      2000 ms; blocked send deadline 5000 ms. No idle timeout after subscription. No resynchronization; faults
+      isolated to affected connection.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  data_wire:
+    statement: Exact type numbers, strict JSON schema, sequence domains, payload validation, subscription/gap
+      order, bounded handshake admission and timeout semantics are in the companion SQDP specification. These
+      formalizations follow decisions 39–41; the exact specification remains subject to contract approval.
+    sources:
+    - decisions
+    - sqdp
+    status: confirmed
+    dependencies: []
+  diagnostics:
+    statement: Read-only spectra_produced, spectra_evicted, buffer_occupancy, data_clients (subscribed connections
+      only) and current acquisition_id. Counters per boot, reset on reboot; no global spectra_lost without
+      acknowledgements. Reads do not consume spectra.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  data_recovery:
+    statement: Data library reconnects automatically while subscription requested, independently of control
+      recovery. Resume from next sequence after last delivered spectrum; explicitly report gaps; no duplicate
+      delivery in same logical subscription. Subscribed includes hardware_id and boot_id; validate against
+      control-discovered identity. On boot change or identity mismatch stop recovery and notify caller; no
+      implicit new subscription. No unbounded client buffer.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  recovery_detail:
+    statement: Use 2000 ms connection attempt, 5000 ms pause after failed attempts, first retry immediate,
+      one retry in flight, cancellable by caller. Advance cursor after delivery of a validated spectrum or
+      explicit gap; retain cursor initialized from subscribed even if no spectrum has arrived. If disconnected
+      before first valid subscribed, initial subscription outcome is unknown and retry the original mode; disclose
+      possible initial live loss. Transport interruptions, timeouts and MAX_DATA_CLIENTS are retryable. Invalid
+      server frames, other SQDP error responses and identity/boot mismatch terminate automatic recovery;
+      malformed data are not delivered. No heartbeat or idle read deadline is required.
+    sources:
+    - decisions
+    - sqdp
+    - protocol
+    status: confirmed
+    dependencies: []
+  faults:
+    statement: Simulate acquisition failure, configuration failure, unconfirmed stop, untrusted clock, control
+      response delay/loss, control/data disconnection, partial/malformed data. Acquisition failure discards
+      incomplete spectrum and preserves complete data; no restart. Configuration failure preserves old verified
+      setting. Fault clears only after confirmed resolution; read/status remain usable when communication permits.
+      Saturation and slow clients are normal reproducible conditions. Active acquisition/configuration failures
+      block affected new work until resolved; clock distrust does not block acquisition.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  fault_codes:
+    statement: Use model codes ACQUISITION_FAILED, CONFIGURATION_FAILED, ACQUISITION_TIMEOUT, STOP_TIMEOUT,
+      CLOCK_UNTRUSTED; distinguish terminal attempt error from active fault. A failed attempt alone is not
+      proof of an ongoing fault. Control HARDWARE_FAULT for restrictions caused by confirmed blocking faults.
+      No operational fault injection verb; reuse existing simulator-only mechanisms when suitable.
+    sources:
+    - decisions
+    - protocol
+    - receiver
+    status: confirmed
+    dependencies: []
+  control_recovery:
+    statement: Use existing control framing, correlation and staged recovery unchanged. Reuse receiver profile
+      control limits (4096 bytes including LF, 2000 ms incomplete frame, 4 pending per connection), response/connect
+      defaults 2000 ms, retry pause 5000 ms, polling 500 ms. No automatic replay of modifying commands; verify
+      relevant state and identity on recovery. No Device-level cache or new generic protocol verbs.
+    sources:
+    - protocol
+    - receiver
+    - decisions
+    status: confirmed
+    dependencies: []
+  verification:
+    statement: Verify using simulator and independent wire and behavioral oracles. Include invalid, concurrent,
+      deadline, stop, reboot, clock, buffer, gap, reconnect, identity and data framing cases. Record evidence
+      and limitations. No physical firmware certification.
+    sources:
+    - issue
+    - workflow
+    - decisions
+    status: confirmed
+    dependencies: []
+scenarios:
+  scope_descriptor:
+    requirements:
+    - scope
+    - boundary
+    - descriptor
+    - configuration_wire
+    - control_recovery
+    given: Independent Dummy backend and raw control client.
+    when: Bootstrap; compare capability and limit fields, try wrong identity, read-only writes, unsupported
+      commands and invalid descriptor.
+    then: Exact model and flat capabilities; incompatible descriptors block writes; no receiver dependency,
+      no new generic commands, no physical compatibility claim.
+    level: simulator
+  setting_boundaries:
+    requirements:
+    - configuration_values
+    - configuration_access
+    - configuration_wire
+    - channel_centers
+    given: Idle with startup defaults.
+    when: Exercise all channel choices, bounds, off-grid, fractional, wrong type/unit, unknown/duplicate fields;
+      read derived width; inject apply failure.
+    then: Valid settings verified before ok within limit; invalid values rejected without effects; failed apply
+      preserves prior value; nominal bin width correct.
+    level: simulator
+  single:
+    requirements:
+    - acquisition
+    - identity
+    - history
+    - timing
+    - spectra
+    - channel_centers
+    - status_wire
+    given: Healthy idle with known settings.
+    when: Start single; query progress and general status; attempt writes and second start; read spectrum and
+      terminal result.
+    then: One valid complete spectrum, matching snapshot and identity, ordered bins, correct sequence, success
+      and idle only after completion; conflicts BUSY.
+    level: simulator
+  continuous:
+    requirements:
+    - acquisition
+    - history
+    - identity
+    - timing
+    - spectra
+    - buffer
+    - diagnostics
+    given: Healthy idle, no subscriber.
+    when: Start continuous; produce many spectra; query count and progress; attach and detach multiple clients.
+    then: No total deadline or percent; one complete spectrum per integration; acquisition not coupled to client;
+      bounded ring and counters correct.
+    level: simulator
+  stop_and_race:
+    requirements:
+    - stop
+    - stop_detail
+    - timing
+    - history
+    - faults
+    given: Active single/continuous with retained completed spectra.
+    when: Cancel early/late; repeat; race completion; inject unconfirmed stop and later confirmation; try start
+      and write.
+    then: Partial discarded, complete retained, actual completion wins where applicable; one stop budget; STOP_TIMEOUT
+      active without false idle or terminal; late verified outcome; no auto restart.
+    level: simulator
+  execution_failure:
+    requirements:
+    - faults
+    - fault_codes
+    - timing
+    - stop_detail
+    - configuration_access
+    given: Active acquisition and controlled fault injection.
+    when: Inject acquisition error and per-spectrum timeout; exercise overlapping stop fault, configuration
+      failure and subsequent explicit retry.
+    then: Original failure preserved; no fabricated terminal state, no automatic retry; recovery only on verified
+      resolution; usable reads and old config.
+    level: simulator
+  restart:
+    requirements:
+    - reboot
+    - identity
+    - history
+    - status_wire
+    - buffer
+    - diagnostics
+    given: Known boot and retained data.
+    when: Reboot idle; reject active and cancelling reboot; allow recovery reboot after STOP_TIMEOUT; reconnect.
+    then: Accepted reboot and changed boot token; default config, empty buffer, reset counters, unknown previous
+      history, verified idle; no replay.
+    level: simulator
+  utc:
+    requirements:
+    - clock
+    - clock_detail
+    - faults
+    - spectra
+    given: Trustworthy clock and active acquisition.
+    when: Inject clock distrust during integration, clock reversal, restore trust.
+    then: Monotonic integration/deadlines; both timestamp endpoints null for affected spectrum, visible fault;
+      previously valid timestamps unchanged; acquisition continues.
+    level: simulator
+  buffer_modes:
+    requirements:
+    - buffer
+    - subscriptions
+    - diagnostics
+    - data_wire
+    given: More than 100 spectra across acquisitions.
+    when: Subscribe live, earliest, resume at retained, too old, next, too far and wrong boot; compare independent
+      cursors; exceed four clients.
+    then: Correct replay/live boundaries and exact inclusive gap; invalid resume refused; admission bounded;
+      no destructive reads.
+    level: simulator
+  wire_frames:
+    requirements:
+    - framing
+    - data_limits
+    - data_wire
+    - verification
+    given: Raw peer with controllable TCP.
+    when: Split/coalesce frames; invalid magic/version/type/JSON/length/float count/value, extra request, incomplete
+      frame and blocked send.
+    then: Strict bounds/deadlines, no partial delivery or resync; only affected connection closed; other clients
+      and acquisition unaffected.
+    level: simulator
+  data_reconnect:
+    requirements:
+    - data_recovery
+    - recovery_detail
+    - subscriptions
+    - identity
+    given: Active logical subscription, independent control connection.
+    when: Disconnect after a spectrum and after a gap, overflow buffer, reconnect; inject wrong hardware_id
+      or new boot_id; stop subscription.
+    then: Resume at next cursor without duplicates, explicit gaps, no control dependency, stop on identity/reboot,
+      cancel retry promptly.
+    level: simulator
+  data_retry_policy:
+    requirements:
+    - data_wire
+    - recovery_detail
+    - data_limits
+    given: A logical subscription with an independently tracked cursor and controllable transport.
+    when: Inject EOF, incomplete-frame timeout, capacity refusal, malformed complete frames, unsupported version,
+      invalid subscription, sequence ahead, and unknown error codes; leave a valid subscription idle.
+    then: Retry transient transport failures and capacity refusal using bounded attempts and pauses; stop on
+      protocol errors and incompatible subscriptions, preserving diagnostics and cursor. No heartbeat or idle
+      timeout; no malformed frame delivered and no duplicate data.
+    level: simulator
+  control_uncertainty:
+    requirements:
+    - control_recovery
+    - history
+    - configuration_access
+    - reboot
+    - faults
+    given: Two clients and observable hardware activity.
+    when: Lose set/run/cancel/reboot replies; disconnect initiator; query and cancel from second client; reconnect.
+    then: Staged recovery and no replay; accepted work survives connection loss; uncertain reply not false
+      failure; compatible identity and fresh evidence required.
+    level: simulator
+dependencies: {}
+open_items:
+  physical_hardware:
+    question: Physical electronics, firmware releases, clock accuracy, physical interlocks and signal verification.
+    impact: Fictitious model only; no physical device or production firmware.
+    owner: Project maintainer / hardware team
+    requirements: []
+    disposition: excluded
+    exclusion_reason: Fictitious model only; no physical device or production firmware.
+  science_association:
+    question: Absolute sky frequencies, coordination with receiver, synchronization and physical calibration.
+    impact: Deferred to future integration; independent backend only.
+    owner: Project maintainer / hardware team
+    requirements: []
+    disposition: excluded
+    exclusion_reason: Deferred to future integration; independent backend only.
+  higher_layers:
+    question: Backend Device, NATS publication, orchestration, generic framework and GUI architecture.
+    impact: 'Outside issue #48 implementation scope; GUI evaluation is required but architectural changes need
+      separate approval.'
+    owner: Project maintainer / hardware team
+    requirements: []
+    disposition: excluded
+    exclusion_reason: 'Outside issue #48 implementation scope; GUI evaluation is required but architectural
+      changes need separate approval.'
+  persistent_delivery:
+    question: Disk storage, lossless delivery, authentication, external watchdog and cross-boot replay.
+    impact: Trusted test network and bounded transient spectra only; no independent safety claims.
+    owner: Project maintainer / hardware team
+    requirements: []
+    disposition: excluded
+    exclusion_reason: Trusted test network and bounded transient spectra only; no independent safety claims.
+approval:
+  by: Marco Buttu (project maintainer / hardware-team approver)
+  at: '2026-12-03'
+  revision: '0.2'
+  evidence:
+    document: systems/dummy/docs/fictitious_backend_contract_review.md#formal-approval
+    revision: '0.2'
