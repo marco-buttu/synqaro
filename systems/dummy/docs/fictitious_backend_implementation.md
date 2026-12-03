@@ -202,3 +202,46 @@ checkout:
 .venv/bin/pytest -q systems/dummy/tests/test_backend_control_client.py systems/dummy/tests/test_backend_profile.py
 .venv/bin/pytest
 ```
+
+## Phase 4.2: SQDP connection client
+
+`DataConnection.connect(host, port, *, expected_hardware_id, expected_boot_id,
+mode="live", sequence=None)` opens one data connection, sends one subscription,
+and verifies hardware identity, boot identity and the requested inclusive resume
+cursor before returning. The caller supplies the validated control endpoint and
+identity; automatic endpoint discovery/lifecycle integration is later work.
+The existing SQDP codec validates frames without changing the wire protocol.
+
+`receive()` returns a frozen `ReceivedSpectrum` with decoded float32 values
+(as a tuple of Python floats) or a frozen `Gap` with inclusive bounds. The
+next expected sequence advances only at delivery. No acknowledgement, background
+reader, extra application queue, or control request is introduced. Only one
+receive may be pending. An invalid frame, identity or sequence mismatch, peer
+error, transport failure or cancelled receive closes the connection. Explicit
+`close()` is synchronous, idempotent and interrupts pending reception; the last
+cursor is retained. Local SQDP errors, peer error codes/metadata, and transport
+exceptions remain distinct for the subsequent retry layer. Connect and handshake
+deadlines are 2000 ms; the existing codec enforces the send and incomplete-frame
+deadlines. A subscribed idle connection has no application read timeout.
+Automatic recovery, retry policy and initial subscription uncertainty reporting
+are deferred to phase 4.3. The backend Device, GUI, and framework are unchanged.
+
+### Verification evidence
+
+Source baseline: branch `fix-issue-48`, commit
+`dbf7709b454955d18662a7af42262f970b924171`. The approved YAML and SQDP spec
+are unchanged. The reconstructed profile, generated definitions and SQDP codec
+match the published Git blob hashes; the archived shared control client and
+error-catalog files are older revisions, used only as import dependencies for
+this data-plane-only test run. No shared control behavior is verified here.
+Local Python 3.13.5 execution passed 48 independent tests with raw loopback
+TCP peers and bounded timeout test doubles. These cover subscription modes,
+identity, framing, payload values, gaps, sequence validation, error diagnostics,
+idle reception, EOF, cancellation, and connection/handshake/frame deadlines.
+No full checkout, simulator integration, regression suite, or hardware
+conformance run is claimed. Re-run in the complete checkout:
+
+```sh
+.venv/bin/pytest -q systems/dummy/tests/test_backend_data_client.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_control_client.py
+.venv/bin/pytest
+```
