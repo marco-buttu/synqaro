@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from synqaro_protocol.client import LocalFailure
-from synqaro_protocol.codec import NumericToken, Response, encode_response, parse_response
+from synqaro_protocol.codec import NumericToken, Response, encode_response, parse_request, parse_response
 from synqaro_protocol.errors import ProtocolError
 from synqaro_dummy.hardware.fictitious_backend.config import BackendConfig
 from synqaro_dummy.profiles.fictitious_backend import (
@@ -32,8 +32,8 @@ def test_defaults_and_limits():
 
 
 @pytest.mark.parametrize("name,token,unit,expected", [
-    ("bandwidth", "100", "MHz", 100), ("bandwidth", "1e3", "MHz", 1000),
-    ("bandwidth", "500.000", "MHz", 500),
+    ("bandwidth", "100", "MHz", 100), ("bandwidth", "1000", "MHz", 1000),
+    ("bandwidth", "00500", "MHz", 500),
     *( ("channels", str(n), None, n) for n in (128, 256, 512, 1024, 2048, 4096)),
     ("integration_time", "100", "ms", 100), ("integration_time", "10000", "ms", 10000),
     ("integration_time", "101", "ms", 101),
@@ -47,6 +47,8 @@ def test_valid_settings(name, token, unit, expected):
     ("bandwidth", NumericToken("1001"), "MHz", "OUT_OF_RANGE", None),
     ("bandwidth", NumericToken("101"), "MHz", "INVALID_PARAMETER", "OFF_GRID"),
     ("bandwidth", NumericToken("500.1"), "MHz", "INVALID_TYPE", None),
+    ("bandwidth", NumericToken("0"), "MHz", "OUT_OF_RANGE", None),
+    ("bandwidth", NumericToken("9" * 3900), "MHz", "OUT_OF_RANGE", None),
     ("bandwidth", "500", "MHz", "INVALID_TYPE", None),
     ("bandwidth", True, "MHz", "INVALID_TYPE", None),
     ("bandwidth", NumericToken("500"), "GHz", "UNSUPPORTED_UNIT", None),
@@ -65,6 +67,25 @@ def test_rejected_settings(name, value, unit, code, reason):
     assert exc.value.code == code
     if reason:
         assert exc.value.fields["reason"] == reason
+
+
+@pytest.mark.parametrize("name,value,unit", [
+    ("bandwidth", "500.000", "MHz"),
+    ("bandwidth", "1e3", "MHz"),
+    ("bandwidth", "+500", "MHz"),
+    ("bandwidth", "-500", "MHz"),
+    ("channels", "128.0", None),
+    ("channels", "128e0", None),
+    ("integration_time", "100.00", "ms"),
+    ("integration_time", "1E2", "ms"),
+])
+def test_reject_noninteger_wire_tokens(name, value, unit):
+    unit_field = f", unit={unit}" if unit is not None else ""
+    request = parse_request(f"#set <id=1>: name={name}, value={value}{unit_field}\n".encode("ascii"))
+    with pytest.raises(ProtocolError) as exc:
+        validate_setting(name, request.fields["value"], request.fields.get("unit"))
+    assert exc.value.code == "INVALID_TYPE"
+    assert exc.value.fields == {"parameter": "value", "expected": "integer"}
 
 
 # Literal fixture, not derived from the generator or encoder under test.
@@ -98,6 +119,12 @@ def test_descriptor_matches_independent_fixture():
 @pytest.mark.parametrize("old,new", [
     (b"data_port=9003", b"data_port=0"), (b"data_port=9003", b"data_port=65536"),
     (b"data_port=9003", b'data_port="9003"'), (b"data_protocol_version=1", b"data_protocol_version=2"),
+    (b"data_port=9003", b"data_port=9003.0"), (b"data_port=9003", b"data_port=9003e0"),
+    (b"data_port=9003", b"data_port=+9003"),
+    (b"protocol_version=1,", b"protocol_version=1.0,"),
+    (b"max_set_ms=500", b"max_set_ms=5e2"),
+    (b"[128,256,512,1024,2048,4096]", b"[128.0,256,512,1024,2048,4096]"),
+    (b"[128,256,512,1024,2048,4096]", b"[128e0,256,512,1024,2048,4096]"),
     (b"max_data_clients=4", b"max_data_clients=5"), (b'"backend-a"', b'"other"'),
     (b"[128,256,512,1024,2048,4096]", b"[256,128,512,1024,2048,4096]"),
     (b"[bandwidth,channels,integration_time]", b"[bandwidth,bandwidth,integration_time]"),

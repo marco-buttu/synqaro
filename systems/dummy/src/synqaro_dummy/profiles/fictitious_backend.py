@@ -2,6 +2,7 @@
 
 from decimal import Decimal, InvalidOperation
 from functools import partial
+import re
 from types import MappingProxyType
 
 from synqaro_protocol.client import ClientLimits, LocalFailure
@@ -25,8 +26,9 @@ CONTROL_LIMITS = ClientLimits(
 )
 
 
-def _number(value):
-    if not isinstance(value, NumericToken):
+def _unsigned_integer(value):
+    """Validate wire syntax before exact numeric conversion; this profile allows no sign."""
+    if not isinstance(value, NumericToken) or re.fullmatch(r"[0-9]+", value.text) is None:
         return None
     try:
         return Decimal(value.text)
@@ -45,8 +47,8 @@ def validate_setting(name, value, unit=None):
             raise ProtocolError("MISSING_PARAMETER", {"parameter": "unit"})
         if unit != expected_unit:
             raise ProtocolError("UNSUPPORTED_UNIT", {"parameter": "unit", "expected": expected_unit})
-    number = _number(value)
-    if number is None or number != number.to_integral_value():
+    number = _unsigned_integer(value)
+    if number is None:
         raise ProtocolError("INVALID_TYPE", {"parameter": "value", "expected": "integer"})
     if not spec["minimum"] <= number <= spec["maximum"]:
         context = {"parameter": "value", "min": NumericToken(str(spec["minimum"])),
@@ -68,7 +70,7 @@ def _identity(value):
 
 def _matches(value, expected):
     if type(expected) is int:
-        number = _number(value)
+        number = _unsigned_integer(value)
         return number is not None and number == expected
     return type(value) is type(expected) and value == expected
 
@@ -104,8 +106,8 @@ def validate_descriptor(response, expected_id):
                 valid &= all(sum(_matches(a, e) for a in actual) == 1 for e in expected)
         else:
             valid &= _matches(actual, expected)
-    port = _number(fields.get("data_port"))
-    valid &= (port is not None and port == port.to_integral_value()
+    port = _unsigned_integer(fields.get("data_port"))
+    valid &= (port is not None
               and DATA["data_port_bounds"][0] <= port <= DATA["data_port_bounds"][1])
     valid &= (_identity(fields.get("hardware_id")) and fields.get("hardware_id") == expected_id
               and _identity(fields.get("firmware_version")) and _identity(fields.get("firmware_build")))
