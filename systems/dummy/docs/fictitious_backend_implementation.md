@@ -158,3 +158,47 @@ Verification on 2026-12-03 using Python 3.13.5: authoring validator and generate
 .venv/bin/pytest -q systems/dummy/tests/test_backend_runtime.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_simulator.py systems/dummy/tests/test_backend_profile.py systems/dummy/tests/test_receiver_contract.py tests/test_contracts.py tests/simquaro/test_model_boundaries.py systems/dummy/tests/dummy_tests/simquaro/test_config.py systems/dummy/tests/dummy_tests/simquaro/test_configuration.py
 .venv/bin/pytest -q systems/dummy/tests/dummy_tests/simquaro/test_runtime.py -k 'lock_file_existence_does_not_mean_running or readiness_does_not_consume_faults_or_assert_health or concurrent_starts_create_one_child'
 ```
+
+## Phase 4.1: managed control client
+
+The backend profile exposes `create_control_client(host, port, *,
+expected_hardware_id, clock=None, read_only=False, observe=None)`. It uses
+`ProtocolClient` unchanged, with model-specific descriptor, general-status and
+recovery-evidence validation. The expected hardware ID is supplied independently;
+the advertised data port must differ from the control port. Bootstrap retains
+validated descriptor/status for later SQDP identity checks. Current fault codes
+(including unknown symbolic codes) are not confused with transport failure.
+
+Use the shared `request` interface for get/set/status/run/cancel/reboot. Ordinary
+responses retain their original wire fields; use `validate_status` for a fresh
+general snapshot and `refresh_usable` for a setting or named procedure response
+before relying on its model-specific contents. A lost modifying reply remains
+uncertain; the shared recovery logic refreshes evidence and never replays the
+operation. A malformed refresh cannot re-enable writes. Acceptance is not
+completion. The factory does not connect or change hardware state on creation.
+This increment adds no client-side polling, Device state, data subscription,
+registry/GUI change or shared-protocol extension. A typed data endpoint and
+combined-client lifecycle remain later work.
+
+### Verification evidence
+
+Source baseline: branch `fix-issue-48`, commit
+`93d90586ea8797ea839089d3e2845737b6653703`. Required source-document blob hashes
+were checked against this revision; the approved YAML and SQDP specification
+are unchanged. The local profile, generated definitions, profile tests and
+shared client, codec, errors, clock and transport were checked against the
+published Git blob hashes. Local Python 3.13.5 execution in a reconstructed
+partial checkout passed 108 tests (40 new control-client tests and 68 existing
+profile tests). One generator test was deselected because the complete
+repository/generator inputs were not reconstructed. Raw loopback TCP fixtures
+exercise bootstrap, incompatible identity/port/status, read-only access,
+setting and procedure responses, and lost set/run replies with no replay;
+independent response fixtures test invalid recovery evidence. Simulator runtime,
+full regression, installed-system checks and the full control-uncertainty
+scenario are not claimed as verified by this increment. Re-run in the complete
+checkout:
+
+```sh
+.venv/bin/pytest -q systems/dummy/tests/test_backend_control_client.py systems/dummy/tests/test_backend_profile.py
+.venv/bin/pytest
+```
