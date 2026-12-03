@@ -139,7 +139,7 @@ class FictitiousBackendSimulator:
     def next_sequence(self):
         return self._produced + 1
 
-    async def start_data(self, host, control_port):
+    async def start(self, host: str, control_port: int) -> None:
         """Bind the model-owned data endpoint before reporting service readiness."""
         self.config.validate_control_port(control_port)
         if self._closed or self._reboot_pending:
@@ -150,7 +150,6 @@ class FictitiousBackendSimulator:
             self._data_server = server
         elif self._data_server.host != host:
             raise ValueError("SQDP is already bound to a different host")
-        return self._data_server
 
     def _general(self):
         self._diagnose()

@@ -57,8 +57,9 @@ class RunningBackend:
         self.writers = []
         self.identifier = 0
         try:
+            await self.model.start("127.0.0.1", self.control.port)
+            self.server = self.model._data_server
             await self.control.start()
-            self.server = await self.model.start_data("127.0.0.1", self.control.port)
         except BaseException:
             await self.control.close()
             await self.model.close()
@@ -282,14 +283,14 @@ def test_port_collision_and_failed_bind():
         model = FictitiousBackendSimulator(BackendConfig())
         try:
             with pytest.raises(ValueError):
-                await model.start_data("127.0.0.1", model.config.data_port)
+                await model.start("127.0.0.1", model.config.data_port)
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 sock.listen()
                 other = FictitiousBackendSimulator(BackendConfig(data_port=sock.getsockname()[1]))
                 try:
                     with pytest.raises(OSError):
-                        await other.start_data("127.0.0.1", 1)
+                        await other.start("127.0.0.1", 1)
                     assert other._data_server is None
                 finally:
                     await other.close()

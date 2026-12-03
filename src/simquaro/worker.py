@@ -120,6 +120,7 @@ async def serve(config, scenario, run_token, control_socket):
         faults = definition.fault_factory(scenario)
         model = definition.factory(config.settings, faults=faults)
         formatter.model = model
+        await model.start(config.host, config.port)
         hardware = HardwareServer(model, config.host, config.port)
         control = ControlServer(control_socket, model, faults, run_token=run_token,
                                 hardware_server=hardware)
@@ -132,15 +133,21 @@ async def serve(config, scenario, run_token, control_socket):
         logger.exception("Worker startup/runtime failed; correct endpoint/profile configuration and restart %s", config.name)
         return 1
     finally:
-        if control:
-            await control.close()
-        if hardware:
-            await hardware.close()
-        if model:
-            await model.close()
-        control_socket.close()
-        for sig in (signal.SIGINT, signal.SIGTERM):
-            loop.remove_signal_handler(sig)
+        try:
+            try:
+                if control is not None:
+                    await control.close()
+            finally:
+                if hardware is not None:
+                    await hardware.close()
+        finally:
+            try:
+                if model is not None:
+                    await model.close()
+            finally:
+                control_socket.close()
+                for sig in (signal.SIGINT, signal.SIGTERM):
+                    loop.remove_signal_handler(sig)
     return 0
 
 

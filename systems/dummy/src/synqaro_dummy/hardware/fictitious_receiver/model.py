@@ -352,6 +352,9 @@ class FictitiousReceiverSimulator:
                                             for name in DATA["procedures"]}},
                 "incidents": [dict(entry) for entry in self._incidents]}
 
+    async def start(self, host: str, control_port: int) -> None:
+        """The receiver has no additional startup resources."""
+
     async def close(self):
         self._closed = True
         tasks = tuple(self._tasks)
