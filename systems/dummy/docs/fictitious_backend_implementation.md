@@ -407,3 +407,56 @@ were not performed. Re-run in the complete checkout:
 .venv/bin/pytest -q systems/dummy/tests/test_backend_client.py systems/dummy/tests/test_backend_control_client.py systems/dummy/tests/test_backend_data_client.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_simulator.py systems/dummy/tests/test_backend_profile.py
 .venv/bin/pytest
 ```
+
+## Phase 5.1: existing fault controls and verification
+
+The backend already supports five persistent causes (acquisition failure,
+configuration failure, acquisition stall, unconfirmed stop, clock distrust) and
+common control-plane delivery effects through the existing `response_ready`
+hook. There is no operational fault injection verb. The local simulator control
+socket schedules finite effects and activates/clears persistent causes; normal
+hardware clients do not have access to that management interface.
+
+New independent tests use the actual local Unix control server and TCP control
+and data listeners, not private mutation of faults to arrange the scenarios.
+They check a lost set reply with managed recovery and no replay, lost run/cancel
+replies with acquisition owned by hardware and observation from another client,
+lost reboot acceptance with a new boot and empty ring, delayed control response
+with another control client and data subscription still progressing, and a
+persistent configuration fault with preserved value and explicit clear/retry.
+The delayed response uses a controllable delivery clock. These cover portions
+of `faults`, `fault_codes`, `control_recovery` and `control_uncertainty`. Existing
+simulator tests cover the other persistent conditions; independent data-client
+tests already exercise malformed/partial traffic from raw peers. They do not
+provide public SQDP fault injection.
+
+**Pending architectural decision:** the shared fault controller currently admits
+model-specific persistent causes only. The remaining SQDP effects require finite
+per-frame injection, not a persistent cause or a reinterpretation of ASCII
+response corruption. See [model-owned fault delivery effects proposal 0.1](fictitious_backend_fault_delivery_proposal.md).
+No framework or hardware behavior changes are included in this increment.
+The SQDP delivery hooks and controller extension remain blocked pending explicit
+maintainer approval; GUI evaluation and final conformance are also pending.
+
+### Verification evidence
+
+Source baseline: branch `fix-issue-48`, commit
+`0242e7df34f5bb9a55836b09d0364b3f43663e94`. The required document revisions were
+rechecked against the review record; contract 0.2 and SQDP v1 are unchanged.
+Direct Git clone remains unavailable (GitHub DNS resolution failed). The local
+tree is the reconstructed phase-4.4 checkout. The implementation-document
+preimage, shared fault controller/control server/session, shared protocol
+client/errors/codec/clock/transport, backend model/faults/data server/data client/
+codec/composed client/profile/generated definitions, contract and SQDP document,
+and six existing backend test files were checked against published blob hashes.
+No complete checkout or installed-system verification is claimed.
+
+Python 3.13.5: the five new local-control integration tests and the six existing
+backend test modules passed (244 tests total). Full regression, CLI/worker
+end-to-end fault scheduling and complete contract conformance remain pending.
+Re-run in the complete checkout:
+
+```sh
+.venv/bin/pytest -q systems/dummy/tests/test_backend_fault_control.py systems/dummy/tests/test_backend_client.py systems/dummy/tests/test_backend_control_client.py systems/dummy/tests/test_backend_data_client.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_simulator.py systems/dummy/tests/test_backend_profile.py
+.venv/bin/pytest
+```
