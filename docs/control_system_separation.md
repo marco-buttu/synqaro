@@ -100,7 +100,7 @@ The initially supported workflow is a single local installation. Do not implemen
 
 Keep the existing receiver hardware console working. Move its current HTML/JavaScript frontend, including the generated receiver contract data, into Dummy. Retain the reusable Python GUI backend in Synqaro. Provide only the minimal mechanism required for the backend to serve the selected system's frontend. When no system or frontend is installed, report its absence clearly rather than depending on Dummy assets.
 
-Do not redesign or generalize the frontend in #51. Preserve the current controls, exact numeric handling, manual and managed sessions, fault injection, read-only physical-target policy and verification behavior. Do not weaken existing safeguards or change the hardware contract during relocation. Evaluate common frontend requirements only after the second hardware model has been implemented in [#48](https://github.com/marco-buttu/synqaro/issues/48); do not assume that a generic frontend is necessary.
+Do not redesign or generalize the frontend in #51. Preserve the current controls, exact numeric handling, manual and managed sessions, fault injection, read-only physical-target policy and verification behavior. Do not weaken existing safeguards or change the hardware contract during relocation. Evaluate common frontend requirements only after the second hardware model has been implemented; do not assume that a generic frontend is necessary. The original #48 GUI evaluation was deferred by the maintainer on 2026-12-04 to [#54](https://github.com/marco-buttu/synqaro/issues/54), without changing the approved #51 architecture.
 
 ## 6. Device and orchestration scope
 
@@ -123,7 +123,7 @@ Verify at least the following before closing #51:
 - Receiver simulation, communication, GUI operations, fault injection, generated artifacts, and verification retain their existing behavior. Run the existing contract/conformance and integration tests, including real-browser tests where prerequisites are available, and report skipped, failed and unrun tests honestly.
 - Framework-only and Dummy-dependent test paths are independently identifiable and reproducible. Update installation documentation, agent instructions, current architecture references, and the references in dependent issues after moving files. Do not rewrite historical evidence as if it referred to an already verified new layout.
 
-Complete #51 before starting [#47](https://github.com/marco-buttu/synqaro/issues/47). The subsequent sequence is #47 (receiver Device), #48 (backend hardware and GUI assessment), #49 (backend Device), then #50 (evaluation of a common Device framework).
+Complete #51 before starting [#47](https://github.com/marco-buttu/synqaro/issues/47). The subsequent sequence is #47 (receiver Device), #48 (backend hardware), #49 (backend Device), then #50 (evaluation of a common Device framework). GUI assessment is tracked independently in #54 and does not block the Device work.
 
 ## 8. Decisions revised or deferred
 

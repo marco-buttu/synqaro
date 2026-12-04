@@ -92,29 +92,39 @@ local development environment prepared:
     systems/dummy/tests/dummy_tests/simquaro/test_wire_faults.py
 ```
 
-## Remaining verification and closure gates
+## Final verification and closure record (2026-12-04)
 
-- The maintainer reported on 2026-12-04 that all tests passed on the actual
-  checkout after applying phases 7.1/7.2, published as `d494818`. The full-suite
-  report is maintainer evidence; exact counts, skips and optional/browser
-  prerequisite coverage were not provided separately. A prior reconstructed
-  full-suite attempt timed out and is not counted as a pass. Investigate any
-  discrepancy against the approved contract rather than changing expected
-  results to fit the implementation.
-- Complete the opt-in installed-system test from phase 7.3 and record its actual
-  result. A local installed-wheel smoke test passed, but did not exercise
-  dependency resolution or the public installer; see the implementation record.
-  The installed-system test uses an explicit backend inventory. Default
-  inventory and installer behavior have not been changed.
-- The suite tests timing logic under deterministic clocks, selected real TCP
-  exchanges and blocked transport doubles. It does not certify wall-clock
-  read/apply latency under load, hard real-time scheduling, sustained throughput
-  or all operating-system buffering/interleavings. Report actual installed-system
-  observations and distinguish them from guaranteed deadlines.
-- Finalize the verification record with actual results and any accepted remaining
-  limitations before closing #48. Hardware, firmware, calibration, clock
-  synchronization, security, persistent delivery and higher-layer exclusions
-  remain as stated in the approved contract. GUI evaluation remains #54.
+| Verification | Evidence | Outcome |
+| --- | --- | --- |
+| Contract schema/consistency and generated definitions | Development-agent checks in phases 7.1/7.2 | Passed |
+| Selected behavioral suite and 13-scenario matrix | Development-agent run in reconstructed checkout | 322 tests and 37 subtests passed |
+| Full checkout regression | Maintainer report: "Tutti i test passano, fatto tutto" after phases 7.1/7.2, commit `d4948184322d2ac183c976cd66a16727e871279c` | Passed as reported; exact counts, skips and browser/optional coverage not supplied |
+| Installed-wheel smoke check | Development-agent isolated wheel installation; public CLI and TCP, build sources removed | Passed twice; bypassed public installation and dependency resolution |
+| Opt-in public installed-system test | Maintainer report: "Il test passa, tutto fatto" after phase 7.3, commit `2c11951eeb908ab28ab0276d8b04b6299b5ca183` | Passed as reported |
 
-No production code, generated definitions, shared framework, protocol, contract
-revision or approval was changed in phases 7.1/7.2.
+The last check is the [installed backend test](../tests/test_backend_installation.py),
+run with `SYNQARO_REAL_INSTALL_TEST=1`. It verifies public installation and
+registration, explicit inventory, both endpoints, acquisitions, SQDP fault
+injection/recovery, shutdown, released resources and configuration preservation
+on uninstall. The development agent could not run that full path because pip
+could not obtain `setuptools>=68`; the successful maintainer run supplies the
+missing evidence. A prior reconstructed full-suite attempt timed out and is
+not counted as a successful run. These counts are not additive.
+
+All thirteen named simulator scenarios have executable evidence. The evidence
+supports completion of the agreed simulator-only scope of #48; it is not a
+certification of real hardware, firmware, latency under load, hard real-time
+scheduling, sustained throughput, clock synchronization, or all possible
+interleavings. Timing logic uses deterministic clocks, real TCP and controlled
+transport doubles. The approved exclusions for physical hardware, calibration,
+security, persistent delivery and higher layers remain unchanged. The explicit
+backend inventory is intentional; the default receiver inventory is unchanged.
+See the [operating guide](fictitious_backend_reference.md) for reproducible use.
+
+GUI assessment and architectural proposals remain in #54. Backend Device work
+remains in #49; shared Device evaluation remains in #50. Before integrating,
+review this evidence and the final documentation, and verify the final branch
+against main. Re-run the full regression on the final checkout if needed;
+no new regression count is claimed for the documentation-only phase 7.4.
+No production code, generated definitions, protocol, contract revision or
+approval was changed by phases 7.1 through 7.4.

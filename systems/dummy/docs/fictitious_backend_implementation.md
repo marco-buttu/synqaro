@@ -3,7 +3,10 @@
 Issue [#48](https://github.com/marco-buttu/synqaro/issues/48), approved
 [contract revision 0.2](../contracts/models/fictitious_backend.yaml) and
 [SQDP v1](fictitious_backend_data_protocol.md). This is an incremental
-implementation record, not a declaration of hardware conformance.
+implementation record. For the final simulator verification status see the
+[conformance matrix](fictitious_backend_conformance.md#final-verification-and-closure-record-2026-12-04)
+and [operating guide](fictitious_backend_reference.md); no physical hardware
+conformance is claimed.
 
 ## Phase 1: structured definitions and profile
 
@@ -635,3 +638,44 @@ SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -v -ra \
 Record its actual outcome, including any dependency or environment failure,
 before finalizing the verification record in phase 7.4. GUI remains deferred to
 #54. Do not mark skipped or blocked installation checks as passed.
+
+## Phase 7.4: final documentation and verification record
+
+The maintainer reported on 2026-12-04 that the real installed-system test
+passed ("Il test passa, tutto fatto") after applying phase 7.3, published as
+`2c11951eeb908ab28ab0276d8b04b6299b5ca183`. This completes the installed-system
+verification previously blocked in the agent's environment. It is a
+maintainer-reported result, not a new agent-executed test. The earlier report
+of the full-suite pass at `d494818` is recorded separately; exact counts and
+skip details are unavailable. The agent's selected run (322 tests and 37
+subtests), schema/generation checks and installed-wheel results retain their
+original scopes. Neither the timed-out full-suite attempt nor the failed
+local dependency installation is counted as passed.
+
+The [final matrix](fictitious_backend_conformance.md) consolidates all 13
+scenarios and verification limitations. The [backend operating guide](fictitious_backend_reference.md)
+provides explicit inventory, CLI, client and fault-control examples. The project
+handoff and installation/separation guidance now point to #54 for GUI
+assessment. Historical phase evidence and the approved contract and approval
+records remain unchanged; the two shared simulator extensions retain their
+separate approvals. Default inventory stays receiver-only; no production code,
+installer or new architectural behavior is introduced in this phase.
+
+The new operating guide's JSON inventory and Python example were executed
+against the previously built, source-matched wheels installed without dependency
+resolution in an isolated environment with a private manual system association.
+Both the ordinary run and the run with a scheduled partial SQDP frame passed:
+spectrum sequence 1, next cursor 2, rule consumption, successful CLI shutdown
+and both ports released. Free loopback ports were selected for the test instead
+of assuming the example ports were available. This checks the documented example,
+not a new public installer or full regression run.
+
+Source baseline: `fix-issue-48` at
+`2c11951eeb908ab28ab0276d8b04b6299b5ca183`. Mandatory document and approved
+contract revisions were rechecked against the published sources. The edited
+existing documentation files were reconstructed and matched to their Git blob
+hashes. This is a documentation-only closeout; it records the maintainer's
+verification reports and the earlier independent evidence rather than claiming
+a fresh complete regression. After review and merge, #49 may proceed without
+GUI or shared Device-framework work. Do not interpret simulator verification
+as a physical-hardware or firmware compatibility certification.

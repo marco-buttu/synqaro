@@ -2,7 +2,10 @@
 
 Once the [hardware contract](../../../docs/hardware_contract.md) is agreed, the agent implements
 the simulator. This guide uses a fictitious receiver as a working example to show
-how a simulator works and how it is organized.
+how a simulator works and how it is organized. For the second hardware model,
+see the [fictitious backend operating guide](fictitious_backend_reference.md),
+which uses the CLI and the model-specific control/data communication library.
+Backend GUI evaluation is tracked separately in #54.
 
 ## Install the demonstration system
 
