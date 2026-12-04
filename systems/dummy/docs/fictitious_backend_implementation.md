@@ -316,3 +316,94 @@ Re-run in the complete checkout:
 .venv/bin/pytest -q systems/dummy/tests/test_backend_data_client.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_control_client.py
 .venv/bin/pytest
 ```
+
+## Phase 4.4: combined backend communication library
+
+`hardware.fictitious_backend.client.BackendClient` owns the managed control
+client and explicitly created logical data subscriptions. Construct it with
+`await BackendClient.connect(host, control_port, expected_hardware_id=...)`.
+Bootstrap validates the control descriptor and general status before returning;
+failed or cancelled bootstrap closes the partial control connection. The
+`read_only`, `clock`, and `observe` options are forwarded to the control client
+(the clock option does not change SQDP timing). `request` forwards the existing
+control verbs, response fields and failures unchanged; `ready` and
+`writes_enabled` report the control client's existing states, not data-plane
+or hardware health. No new polling, replay, control recovery or Device behavior
+is introduced.
+
+`await discover_data_endpoint()` returns an immutable `DataEndpoint` with the
+control peer host, advertised data port, hardware ID and boot ID. It reads and
+validates a fresh descriptor and general status, checks that the control session
+has not changed during discovery, and rejects a disconnected, incompatible or
+closed control client. It does not infer data readiness from control readiness.
+`await subscribe(mode="live")` (or `"earliest"`) discovers the endpoint and
+returns a pull-driven `DataSubscription`; no data connection is opened until
+`receive()` is called. Explicit resume requires both `boot_id` and `sequence`:
+refuse a previous boot's cursor instead of silently rebinding it to a new boot.
+The SQDP handshake independently validates identity and the inclusive cursor,
+including when a reboot occurs between discovery and first receive. Existing
+subscriptions recover independently of control and keep the identity selected
+at creation. A later control bootstrap never silently changes their identity.
+The caller must explicitly create a new subscription after a terminal error.
+
+Close individual subscriptions with their synchronous `close()`, or close the
+whole library with `await client.close()`; the latter closes all owned data
+subscriptions (including pending receives/retries) and the managed control
+client. Concurrent close calls share the same cleanup task. Closed subscriptions
+are discarded from the ownership set on the next subscription creation. Neither
+kind of close sends cancel or reboot to hardware. The caller remains responsible
+for requesting and stopping acquisition. Example:
+
+```python
+from synqaro_dummy.hardware.fictitious_backend.client import BackendClient
+
+client = await BackendClient.connect(host, control_port,
+                                     expected_hardware_id="backend-a")
+try:
+    subscription = await client.subscribe(mode="earliest")
+    try:
+        event = await subscription.receive()
+        # Handle ReceivedSpectrum or Gap; inspect initial_outcome_uncertain.
+    finally:
+        subscription.close()
+finally:
+    await client.close()
+```
+
+This model-specific composition requires no new framework interface or protocol
+revision. It is not registered as a generic console client or Device. Public
+fault-injection capabilities, default inventory and installed demonstration,
+GUI fit evaluation and complete conformance remain separate work within #48.
+
+### Verification evidence
+
+Source baseline: branch `fix-issue-48`, commit
+`8d145c8aa0aa992ec8e70fd98159aafc539a290d`. The mandatory document revisions,
+contract approval and SQDP specification were rechecked against the earlier
+review record. The approved YAML and SQDP are unchanged. Direct GitHub clone
+was unavailable (DNS resolution blocked); the test tree was reconstructed from
+the section-6 archive and selected issue-51, issue-47 and issue-48 patches.
+The documentation preimage, backend profile and generated definitions, contract,
+SQDP specification, data client/codec/server, simulator model/configuration/
+faults, shared protocol client/errors/codec/clock/transport, simulator server/
+faults, system registration, system association, and existing control/data and
+simulator test fixtures were checked by Git blob hash against the published
+revisions. Unlike earlier data-only increments, the shared control client and
+error catalog now match the published versions. This is still not a full clone.
+
+Python 3.13.5: 239 selected tests passed, including 18 new combined-client tests.
+These use independent raw control peers and the real loopback control/data
+simulator to exercise fresh descriptor/status validation, partial bootstrap
+cleanup, explicit resume identity, multiple subscriptions, close during discovery,
+read-only behavior, cancellation, acquisition independence, data recovery when
+control is unavailable, and explicit subscription after reboot. The existing
+profile, simulator, control-client, SQDP client and SQDP server tests also passed
+in the same run. This verifies portions of `data_recovery`, `recovery_detail`,
+`identity`, `control_recovery`, `data_reconnect` and `data_retry_policy`, not
+complete contract conformance. Full regression and installed-system verification
+were not performed. Re-run in the complete checkout:
+
+```sh
+.venv/bin/pytest -q systems/dummy/tests/test_backend_client.py systems/dummy/tests/test_backend_control_client.py systems/dummy/tests/test_backend_data_client.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_simulator.py systems/dummy/tests/test_backend_profile.py
+.venv/bin/pytest
+```
