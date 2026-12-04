@@ -546,3 +546,23 @@ Re-run in the complete checkout:
 .venv/bin/pytest -q tests/simquaro/test_model_delivery_faults.py tests/simquaro/test_protocol_transport.py systems/dummy/tests/test_backend_client.py systems/dummy/tests/test_backend_control_client.py systems/dummy/tests/test_backend_data_client.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_simulator.py systems/dummy/tests/test_backend_profile.py systems/dummy/tests/test_backend_fault_control.py systems/dummy/tests/test_backend_sqdp_faults.py systems/dummy/tests/dummy_tests/simquaro/test_faults.py systems/dummy/tests/dummy_tests/simquaro/test_wire_faults.py
 .venv/bin/pytest
 ```
+
+## Phases 7.1 and 7.2: independent contract verification
+
+The [contract-conformance matrix](fictitious_backend_conformance.md) maps all
+13 scenarios of approved contract 0.2 to specific executable checks and records
+what those checks establish, including limitations of simulated time, controlled
+transports and reconstructed sources. The six additional cross-plane cases
+assert literal control responses and independently decoded SQDP frames for
+setting boundaries, acquisition identity and retained snapshots, completion
+versus cancellation, monotonic stop deadlines, original failure preservation,
+explicit recovery, UTC trust and no synthetic backlog. They do not use internal
+producer counters or ring contents as their oracle.
+
+Source baseline `1827e1a6d05d22e34fd53c3924d568d185617122` was checked against
+published Git blobs as detailed in the matrix. Python 3.13.5: 322 selected tests
+and 37 subtests passed; the schema validator and backend projection freshness
+check also passed. A full original-checkout regression and installed-system
+verification are still required. No production or contract changes are included.
+The maintainer deferred the GUI evaluation to issue #54 on 2026-12-04; it no
+longer blocks #48. This decision leaves the approved hardware behavior unchanged.
