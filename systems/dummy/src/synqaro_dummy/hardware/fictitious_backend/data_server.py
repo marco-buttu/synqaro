@@ -3,8 +3,12 @@
 import asyncio
 from dataclasses import fields
 import logging
+from uuid import uuid4
 
-from .sqdp import Frame, Kind, SQDPError, send_frame, read_frame, FRAME_TIMEOUT, MAX_METADATA, MAX_PAYLOAD
+from simquaro.faults import FaultContext
+
+from .sqdp import (Frame, Kind, SQDPError, send_frame, read_frame, encode_frame,
+                   HEADER, FRAME_TIMEOUT, SEND_TIMEOUT, MAX_METADATA, MAX_PAYLOAD)
 
 LOG = logging.getLogger(__name__)
 MAX_CLIENTS = 4
@@ -105,7 +109,35 @@ class DataServer:
             raise SQDPError("SEQUENCE_AHEAD", next_sequence=next_sequence)
         return metadata["sequence"]
 
-    async def _stream(self, writer, cursor, boot_id):
+    async def _deliver(self, writer, frame, session_id):
+        event = "sqdp_subscribed_ready" if frame.kind == Kind.SUBSCRIBED else "sqdp_data_ready"
+        effects = self.model.faults.emit(FaultContext(event, session_id,
+                                                      target=frame.kind.name.lower()))
+        if not effects:
+            await send_frame(writer, frame)
+            return
+        # The controller admits at most one custom effect at this event.
+        name = effects[0].name
+        if name == "sqdp_disconnect":
+            writer.transport.abort()
+        elif name in ("sqdp_partial_frame", "sqdp_malformed_frame"):
+            encoded = encode_frame(frame)
+            if name == "sqdp_partial_frame":
+                encoded = encoded[:HEADER.size + 1]
+            else:
+                # Preserve header, lengths and payload. The first metadata byte
+                # cannot start a JSON object after this replacement.
+                encoded = encoded[:HEADER.size] + b"!" + encoded[HEADER.size + 1:]
+            async with asyncio.timeout(SEND_TIMEOUT):
+                writer.write(encoded)
+                await writer.drain()
+            await self._finish_writer(writer)
+        else:
+            raise ValueError("Unexpected SQDP delivery effect")
+        # Deliberate failure is never normal delivery or cursor advancement.
+        raise ConnectionError("Injected SQDP delivery fault")
+
+    async def _stream(self, writer, cursor, boot_id, session_id):
         while True:
             changed = self._changed
             retained, oldest, next_sequence = self._window()
@@ -126,13 +158,14 @@ class DataServer:
                 continue
             # Keep only the selected immutable frame, never a per-client ring copy.
             del retained
-            await send_frame(writer, frame)
+            await self._deliver(writer, frame, session_id)
             cursor = next_cursor
             del frame
             await asyncio.sleep(0)
 
     async def _serve(self, reader, writer, deadline):
         task = asyncio.current_task()
+        session_id = uuid4().hex
         watcher = stream = None
         graceful = False
         try:
@@ -141,10 +174,11 @@ class DataServer:
             cursor = self._accept(frame.metadata)
             boot_id = self.model.boot_id
             self._subscribed.add(task)
-            await send_frame(writer, Frame(Kind.SUBSCRIBED, {"hardware_id": self.model.config.hardware_id,
-                                                            "boot_id": boot_id, "start_sequence": cursor}))
+            await self._deliver(writer, Frame(Kind.SUBSCRIBED, {"hardware_id": self.model.config.hardware_id,
+                                                               "boot_id": boot_id, "start_sequence": cursor}),
+                                session_id)
             watcher = asyncio.create_task(reader.read(1))
-            stream = asyncio.create_task(self._stream(writer, cursor, boot_id))
+            stream = asyncio.create_task(self._stream(writer, cursor, boot_id, session_id))
             done, _ = await asyncio.wait((watcher, stream), return_when=asyncio.FIRST_COMPLETED)
             if watcher in done:
                 extra = watcher.result()

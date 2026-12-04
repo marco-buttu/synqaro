@@ -1,4 +1,4 @@
-"""Backend-specific simulated causes; wire effects remain in the common transport."""
+"""Backend-specific causes and finite SQDP delivery effects."""
 
 from simquaro.faults import FaultController, FaultDefinition, Scenario
 
@@ -12,6 +12,15 @@ DEFINITIONS = tuple(FaultDefinition(name, True, description) for name, descripti
 ))
 
 
+DATA_EVENTS = ("sqdp_subscribed_ready", "sqdp_data_ready")
+DEFINITIONS += tuple(FaultDefinition(name, False, description, DATA_EVENTS)
+                     for name, description in (
+    ("sqdp_disconnect", "Close before sending the selected SQDP frame."),
+    ("sqdp_partial_frame", "Send a nonempty prefix of the selected frame and close."),
+    ("sqdp_malformed_frame", "Send the complete frame with invalid JSON metadata and close."),
+))
+
+
 def backend_faults(scenario: Scenario = Scenario()) -> FaultController:
     return FaultController(scenario, definitions=DEFINITIONS,
-                           events=("response_ready",), delivery_events=("response_ready",))
+                           events=("response_ready", *DATA_EVENTS), delivery_events=("response_ready",))

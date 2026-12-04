@@ -1,6 +1,6 @@
 # Model-owned fault delivery effects (proposal 0.1)
 
-**Status: awaiting separate maintainer approval.** Issue [#48](https://github.com/marco-buttu/synqaro/issues/48), source baseline `0242e7df34f5bb9a55836b09d0364b3f43663e94`. This proposal does not modify the approved hardware contract 0.2 or SQDP v1. No shared implementation is authorized by the hardware approval alone.
+**Status: approved by the maintainer on 2026-12-04 (revision 0.1).** Issue [#48](https://github.com/marco-buttu/synqaro/issues/48), source baseline `0242e7df34f5bb9a55836b09d0364b3f43663e94`. This proposal does not modify the approved hardware contract 0.2 or SQDP v1. No shared implementation is authorized by the hardware approval alone.
 
 ## Operational need and evidence
 
@@ -15,7 +15,7 @@ The current `src/simquaro/faults.py` (blob `9de663ad7d9358c99f8ad64aa4236884f50b
 - Add a second backend-specific scheduling service. This avoids framework changes but duplicates rule admission, accounting, catalog, management access and lifecycle, or requires an additional management interface.
 - Extend the existing controller minimally to accept model-owned finite delivery effects at explicitly declared model-owned delivery events. Reuse rule lifecycle, catalog, management access and evidence. The backend owns all SQDP-specific byte handling. **Recommended.**
 
-## Proposed scope (not yet approved)
+## Approved scope (revision 0.1)
 
 1. Permit explicitly declared, parameterless nonpersistent model-specific definitions. Each declares its allowed delivery events; those events belong to the model event catalog and are separate from the events available to the existing common control effects. Preserve existing common defaults and persistent cause semantics. Reject unknown names, unsupported parameters, activation of one-shot effects, and wrong-event scheduling. Validate the model-specific compatibility of rules on admission; the generic `Scenario` constructor cannot know the model's custom definitions. Preserve the existing conservative compatibility checks for common control effects. Reject competing custom effects that can affect the same frame; custom effects at distinct, mutually exclusive SQDP events and common control effects can coexist. The backend emits only one SQDP delivery event per selected frame. Catalog metadata must reflect the actual admission and compatibility rules. Keep existing common-control effect validation and transport handling unchanged.
 2. In Dummy only, introduce two events, `sqdp_subscribed_ready` (successful acceptance) and `sqdp_data_ready` (selected spectrum or gap). Proposed finite, parameterless effects: `sqdp_disconnect` (close before sending the selected frame), `sqdp_partial_frame` (send a bounded nonempty prefix of the encoded frame, then close), and `sqdp_malformed_frame` (send a complete frame with unchanged length fields and deliberately invalid JSON metadata, then close). All are consumed through `fault.schedule`; not allowed as initial persistent causes. Normal error/capacity responses are not injection targets. The first matching event consumes an occurrence instance-wide, as in the existing rule system; no client-selection syntax is added. Record session identity and frame kind with consumption evidence. Apply the existing send deadline and bounded buffering. Do not mutate the ring, sequence allocation, acquisition or other connections. An injected failure must not generate a false normal delivery or advance that connection's cursor. Reconnection is governed by the approved client policy, including terminal protocol faults.
@@ -29,4 +29,4 @@ The current `src/simquaro/faults.py` (blob `9de663ad7d9358c99f8ad64aa4236884f50b
 
 ## Decision
 
-Pending maintainer approval of this exact revision and scope. The existing control fault verification is independent and can proceed. Do not implement the shared extension or the dependent SQDP injection hooks until approval is recorded.
+Marco Buttu (maintainer) explicitly approved revision 0.1 and authorized continuation on 2026-12-04 in the development conversation: "Inoltre, accetto la tua proposta, per cui puoi proseguire". Approved source: commit `a656c2930e48929be3749e5a14f9e7637694bef5`, proposal blob `44308c96a09710cb14f6c880e74ba21c6dacbf00`. Approval is limited to the scope above; it does not authorize further shared changes. Verification evidence is recorded in the implementation document.

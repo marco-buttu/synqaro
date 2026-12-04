@@ -460,3 +460,89 @@ Re-run in the complete checkout:
 .venv/bin/pytest -q systems/dummy/tests/test_backend_fault_control.py systems/dummy/tests/test_backend_client.py systems/dummy/tests/test_backend_control_client.py systems/dummy/tests/test_backend_data_client.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_simulator.py systems/dummy/tests/test_backend_profile.py
 .venv/bin/pytest
 ```
+
+## Phase 5.2: model-owned delivery effects and public SQDP fault injection
+
+The [model-owned fault delivery effects proposal 0.1](fictitious_backend_fault_delivery_proposal.md)
+was explicitly approved by the maintainer on 2026-12-04 before implementing the
+shared extension. The approved hardware contract 0.2 and SQDP v1 are unchanged.
+
+`FaultDefinition.delivery_events` declares the mutually exclusive model-owned
+frame events for a parameterless nonpersistent effect. The existing controller
+validates admission, consumes finite occurrences atomically, and reports rule
+provenance. Common control delivery events and their conservative compatibility
+checks remain unchanged; model effects cannot use those events. Two custom rules
+at the same event conflict, while rules at distinct model events may coexist.
+Persistent causes retain their previous semantics. Catalog `compatible_with`
+reports unconditional compatibility; the optional
+`compatible_at_distinct_events` field identifies additional model-owned pairs
+that can coexist only at distinct events. The latter is visible in the existing
+JSON catalog (`simquaro --json fault list <instance>`); the ordinary text
+catalog retains the unconditional list. Control transport effect validation
+continues to admit only common control effects.
+
+Dummy declares `sqdp_subscribed_ready` and `sqdp_data_ready`. The latter is
+emitted once for a selected spectrum or gap, not when acquisition produces a
+spectrum. The following finite effects can target either event:
+
+| Effect | Selected frame behavior |
+| --- | --- |
+| `sqdp_disconnect` | Abort the connection before transmitting the frame. |
+| `sqdp_partial_frame` | Send the 16-byte header and one metadata byte, then close. |
+| `sqdp_malformed_frame` | Send the complete frame with its first JSON metadata byte replaced by `!`, then close. |
+
+For example, using the already configured backend simulator instance name:
+
+```sh
+simquaro fault list backend-a
+simquaro fault schedule backend-a sqdp_partial_frame --when sqdp_data_ready --times 1
+simquaro fault status backend-a
+```
+
+The first matching event consumes an occurrence instance-wide. Evidence records
+an opaque per-connection session identity and the frame kind in `target`.
+The existing scheduling, cancellation and management envelope are reused; these
+faults cannot be activated persistently. Capacity rejections and protocol error
+responses do not consume the SQDP rules. Encoding and the bounded send deadline
+remain model-local. A failed injection cannot advance the server cursor, mutate
+retained spectra or stop acquisition. Other connections retain their own cursors.
+A partial frame or disconnect is retryable by the managed data subscription;
+a complete malformed frame is terminal. No extra reader, queue, CLI command,
+operational hardware verb or shared wire format is introduced.
+
+### Verification evidence
+
+Source baseline: `fix-issue-48`, commit
+`a656c2930e48929be3749e5a14f9e7637694bef5`, approved proposal blob
+`44308c96a09710cb14f6c880e74ba21c6dacbf00`. Mandatory document revisions were
+rechecked via GitHub against the prior contract review record. Direct clone
+remains unavailable because GitHub DNS resolution fails in the execution
+container. Tests use the previously reconstructed source tree. The five edited
+file preimages match published blobs, as do the shared session, control, CLI,
+worker and runtime files, receiver fault controller factory and receiver model,
+SQDP codec, backend model and both data clients, and existing fault and wire
+transport test fixtures. The reconstruction is not a complete checkout; no
+full regression or installed-system verification is claimed.
+
+Python 3.13.5: 312 selected tests and 37 subtests passed, including 33 new tests
+(15 framework-only model tests and 18 backend integration tests). The framework
+model verifies admission, invalid definitions, catalog compatibility, finite
+consumption, cancellation and independent common effects without importing
+Dummy. Backend tests use raw wire bytes and real local management and TCP
+connections for all three effects at both events; they cover retry, initial
+uncertainty, terminal diagnostics, exact cursors including gaps, unaffected
+second subscribers and acquisition, rule cancellation, and error/capacity
+response exclusion. One test invokes the existing CLI in a subprocess against
+an actual worker, verifying catalog, invalid admission, scheduling, consumption,
+normal reconnection and worker cleanup. Existing receiver fault and wire-effect
+tests and framework transport tests were included. A larger selection reached
+100% progress but did not exit before the execution timeout; its result is not
+counted as a successful run. Complete contract conformance, GUI evaluation and
+full regression on the actual checkout remain pending.
+
+Re-run in the complete checkout:
+
+```sh
+.venv/bin/pytest -q tests/simquaro/test_model_delivery_faults.py tests/simquaro/test_protocol_transport.py systems/dummy/tests/test_backend_client.py systems/dummy/tests/test_backend_control_client.py systems/dummy/tests/test_backend_data_client.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_simulator.py systems/dummy/tests/test_backend_profile.py systems/dummy/tests/test_backend_fault_control.py systems/dummy/tests/test_backend_sqdp_faults.py systems/dummy/tests/dummy_tests/simquaro/test_faults.py systems/dummy/tests/dummy_tests/simquaro/test_wire_faults.py
+.venv/bin/pytest
+```
