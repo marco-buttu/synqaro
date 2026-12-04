@@ -94,16 +94,18 @@ local development environment prepared:
 
 ## Remaining verification and closure gates
 
-- Repeat the selected checks in the actual checkout; run the full
-  `.venv/bin/pytest` suite. A prior reconstructed full-suite attempt timed out;
-  do not count it as a pass. Record failures, skipped cases and browser or other
-  prerequisites separately. Investigate any discrepancy against the approved
-  contract rather than changing expected results to fit the implementation.
-- Verify the installed Dummy system, including explicit backend instance
-  configuration, both endpoints, communication library and public fault controls,
-  startup/shutdown and cleanup. The subprocess worker tests above do not verify
-  the installed package/system association or default inventory. This phase does
-  not change default inventory or the installer.
+- The maintainer reported on 2026-12-04 that all tests passed on the actual
+  checkout after applying phases 7.1/7.2, published as `d494818`. The full-suite
+  report is maintainer evidence; exact counts, skips and optional/browser
+  prerequisite coverage were not provided separately. A prior reconstructed
+  full-suite attempt timed out and is not counted as a pass. Investigate any
+  discrepancy against the approved contract rather than changing expected
+  results to fit the implementation.
+- Complete the opt-in installed-system test from phase 7.3 and record its actual
+  result. A local installed-wheel smoke test passed, but did not exercise
+  dependency resolution or the public installer; see the implementation record.
+  The installed-system test uses an explicit backend inventory. Default
+  inventory and installer behavior have not been changed.
 - The suite tests timing logic under deterministic clocks, selected real TCP
   exchanges and blocked transport doubles. It does not certify wall-clock
   read/apply latency under load, hard real-time scheduling, sustained throughput

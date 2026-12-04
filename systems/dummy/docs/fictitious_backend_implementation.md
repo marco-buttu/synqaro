@@ -566,3 +566,72 @@ check also passed. A full original-checkout regression and installed-system
 verification are still required. No production or contract changes are included.
 The maintainer deferred the GUI evaluation to issue #54 on 2026-12-04; it no
 longer blocks #48. This decision leaves the approved hardware behavior unchanged.
+
+## Phase 7.3: installed-system smoke test
+
+The maintainer reported on 2026-12-04 that all tests passed after applying
+phases 7.1/7.2; the corresponding branch commit is
+`d4948184322d2ac183c976cd66a16727e871279c`. The actual checkout regression is
+maintainer-reported, not a test run witnessed by the development agent. Exact
+counts, skipped tests and browser/optional installer coverage were not supplied.
+
+The opt-in [installed backend test](../tests/test_backend_installation.py)
+uses the existing `SYNQARO_REAL_INSTALL_TEST=1` convention. It copies both
+packages to a disposable source tree, invokes `install.sh` and `synqaro install`,
+checks dependency consistency and the installed system association, removes
+that source tree, and uses the installed launchers and Python interpreter from
+an unrelated working directory with checkout import paths removed. It uses a
+private temporary home, XDG configuration/runtime directories and dynamically
+selected loopback ports; it verifies the runtime root before launching a worker.
+It does not modify the existing default inventory or start receiver, Device,
+NATS or GUI processes.
+
+The test validates an explicit backend inventory, the public fault catalog,
+foreground CLI startup, both endpoints discovered by `BackendClient`, two
+single acquisitions with independent acquisition IDs and sequences 1 and 2,
+128 finite nonnegative samples with the requested integration time, and
+recovery from one injected partial SQDP spectrum without losing or duplicating
+its sequence. It checks rule consumption and control status in the same boot,
+client closure, worker shutdown, release of both ports and management resources,
+unchanged explicit inventory, and uninstallation preserving the saved default
+inventory. No default backend instance, installer change or production change
+is introduced. This is an installed-system smoke test, not additional exhaustive
+hardware conformance or a throughput measurement.
+
+### Verification evidence (2026-12-04)
+
+Source baseline `d4948184322d2ac183c976cd66a16727e871279c`: mandatory instruction,
+workflow, contract/schema, protocol and architecture document revisions were
+rechecked; approved contract 0.2, SQDP v1 and the approved startup/delivery
+proposals are unchanged. The local reconstructed tree's complete `src` and
+`systems/dummy/src` source-file sets (excluding generated caches/build metadata),
+both packaging declarations, shell installers, and edited documentation
+preimages match the published Git blobs. The local historical handoff differs
+from the current repository; the published handoff was consulted. The complete
+checkout has not been independently reproduced.
+
+Python 3.13.5: the new opt-in test was collected and skipped as intended in the
+ordinary invocation. Explicit full-install attempts failed at the framework
+build-dependency step: pip could not obtain `setuptools>=68` in this environment.
+No successful `install.sh`, `synqaro install`, dependency-consistency check or
+uninstaller run is claimed for this new test. To independently verify the
+installed backend portion, both wheels were built locally without build
+isolation, installed with `--no-deps` in a fresh virtual environment, and a
+private association was written manually. The shared installed-backend exercise
+passed twice, including a repeat after deleting the temporary build source tree.
+It used the actual installed entry points and interpreter, public CLI and real
+TCP endpoints. This establishes the selected installed-package behavior, but
+bypasses dependency resolution and public system installation; it does not
+replace the full opt-in check. Neither result is a new full regression run.
+
+Run the real test in the maintainer's complete checkout (package build/download
+access may be required; no NATS server or browser is required for this test):
+
+```sh
+SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -v -ra \
+    systems/dummy/tests/test_backend_installation.py
+```
+
+Record its actual outcome, including any dependency or environment failure,
+before finalizing the verification record in phase 7.4. GUI remains deferred to
+#54. Do not mark skipped or blocked installation checks as passed.
