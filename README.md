@@ -15,7 +15,7 @@ Synqaro’s development approach is **bottom-up and AI-driven**: it starts with 
 
 1. **[Define the hardware contract](docs/hardware_contract.md).** Hardware developers work with Synqaro’s development agent to define the specifications for hardware to be built, or clarify the behavior of existing hardware. The contract covers commands, measurements, states, timing, errors, and operating constraints.
 
-2. **[Implement and verify hardware communication](systems/dummy/docs/getting_started.md).** At the user’s request, the agent develops the firmware where applicable, a hardware simulator, reusable communication libraries, and automated tests. The user explores the simulator through a GUI, while automated tests systematically exercise the specified behavior and failure scenarios. Tests are checked against the agreed contract; real firmware and hardware are also verified when available and safe to test.
+2. **[Implement and verify hardware communication](systems/dummy/docs/getting_started.md).** At the user’s request, the agent develops the firmware where applicable, a hardware simulator, reusable communication libraries, and automated tests. The user can explore the simulator through the CLI, communication library or an available GUI, while automated tests systematically exercise the specified behavior and failure scenarios. Tests are checked against the agreed contract; real firmware and hardware are also verified when available and safe to test.
 
 3. **Implement the Device.** The agent builds the Device using the communication libraries and the agreed [Device public interface](docs/device_public_interface.md), and verifies its commands, state handling, and error reporting. The Device can be exercised independently against the simulator and, subsequently, the real hardware.
 
@@ -100,7 +100,7 @@ the reserved default configuration filenames. See the
 Start with the first two steps of the development workflow:
 
 1. [Define the hardware contract](docs/hardware_contract.md): describe the hardware and agree on its behavior and communication protocol.
-2. [Implement and verify hardware communication](systems/dummy/docs/getting_started.md): explore a fictitious receiver through the GUI, send requests, inject faults, and run checks.
+2. Implement and verify hardware communication: explore the [fictitious receiver](systems/dummy/docs/getting_started.md) through the GUI or the [fictitious backend](systems/dummy/docs/fictitious_backend_reference.md) through the CLI and communication library, send requests, inject faults, and run checks.
 
 ## Documentation
 
@@ -122,5 +122,7 @@ Start with the first two steps of the development workflow:
 - [Hardware integration workflow](docs/hardware_integration_workflow.md)
 - [Contract format and validation](contracts/README.md)
 - [Fictitious receiver contract application and verification](systems/dummy/docs/fictitious_receiver_contract_application.md)
+- [Fictitious backend operation and communication](systems/dummy/docs/fictitious_backend_reference.md)
+- [Fictitious backend contract-conformance matrix](systems/dummy/docs/fictitious_backend_conformance.md)
 - [Developer verification](systems/dummy/docs/getting_started.md#scope-and-developer-verification)
 - [Simquaro operator guide](docs/simquaro.md)

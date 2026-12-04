@@ -71,6 +71,9 @@ class Meter:
     async def reboot(self):
         self.boot_id = "meter-reboot"
 
+    async def start(self, host: str, control_port: int) -> None:
+        pass
+
     async def close(self):
         pass
 
@@ -161,3 +164,116 @@ class ModelBoundaryTests(unittest.IsolatedAsyncioTestCase):
         writer.write(b"#set <id=3>: name=sample, value=12\n")
         self.assertEqual(await asyncio.wait_for(reader.readline(), 1), b"#ok <id=3>: value=12\n")
         self.assertEqual(await asyncio.wait_for(reader.readline(), 1), b"#ok <id=1>: value=10\n")
+
+    async def test_worker_awaits_model_start_before_constructing_listeners(self):
+        from simquaro import worker
+        import logging
+        import socket
+        from unittest.mock import AsyncMock
+
+        config = InstanceConfig("meter-a", "test_meter", "127.0.0.1", 9012)
+        model = Meter(config.settings)
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        events = []
+
+        async def start(host, control_port):
+            self.assertEqual((host, control_port), (config.host, config.port))
+            events.append("start")
+            entered.set()
+            await release.wait()
+            events.append("started")
+
+        async def close():
+            events.append("model close")
+
+        model.start, model.close = start, close
+        definition = registry.ModelDefinition(MeterSettings, lambda *a, **kw: model,
+                                              lambda _: model.faults, {}, "settings")
+        loop = asyncio.get_running_loop()
+        callbacks = []
+        root = logging.getLogger()
+        previous_level = root.level
+        with socket.socket(socket.AF_UNIX) as sock, \
+                patch.dict(registry.MODELS, {"test_meter": definition}), \
+                patch.object(root, "handlers", []), \
+                patch.object(loop, "add_signal_handler", side_effect=lambda sig, cb: callbacks.append(cb)), \
+                patch.object(loop, "remove_signal_handler"), \
+                patch.object(worker, "HardwareServer") as hardware, \
+                patch.object(worker, "ControlServer") as control:
+            async def hardware_start():
+                events.append("hardware start")
+
+            async def control_start():
+                events.append("control start")
+                callbacks[0]()
+
+            async def hardware_close():
+                events.append("hardware close")
+
+            async def control_close():
+                events.append("control close")
+
+            hardware.return_value.start = AsyncMock(side_effect=hardware_start)
+            hardware.return_value.close = AsyncMock(side_effect=hardware_close)
+            control.return_value.start = AsyncMock(side_effect=control_start)
+            control.return_value.close = AsyncMock(side_effect=control_close)
+            task = asyncio.create_task(worker.serve(config, Scenario(), "test-run", sock))
+            try:
+                await asyncio.wait_for(entered.wait(), 1)
+                hardware.assert_not_called()
+                control.assert_not_called()
+                release.set()
+                self.assertEqual(await asyncio.wait_for(task, 1), 0)
+                self.assertEqual(events, ["start", "started", "hardware start", "control start",
+                                          "control close", "hardware close", "model close"])
+                self.assertEqual(sock.fileno(), -1)
+            finally:
+                if not task.done():
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+                root.setLevel(previous_level)
+
+    async def test_worker_closes_partially_started_model_without_exposing_listeners(self):
+        from simquaro import worker
+        import logging
+        import socket
+
+        config = InstanceConfig("meter-a", "test_meter", "127.0.0.1", 9012)
+        model = Meter(config.settings)
+        events = []
+        resource = socket.socket()
+        self.addCleanup(resource.close)
+
+        async def start(host, control_port):
+            resource.bind((host, 0))
+            resource.listen()
+            events.append("allocated")
+            raise OSError("Model initialization failed after allocating a resource")
+
+        async def close():
+            resource.close()
+            events.append("closed")
+
+        model.start, model.close = start, close
+        definition = registry.ModelDefinition(MeterSettings, lambda *a, **kw: model,
+                                              lambda _: model.faults, {}, "settings")
+        loop = asyncio.get_running_loop()
+        root = logging.getLogger()
+        previous_level = root.level
+        with socket.socket(socket.AF_UNIX) as sock, \
+                patch.dict(registry.MODELS, {"test_meter": definition}), \
+                patch.object(root, "handlers", []), \
+                patch.object(loop, "add_signal_handler"), \
+                patch.object(loop, "remove_signal_handler"), \
+                patch.object(worker, "HardwareServer") as hardware, \
+                patch.object(worker, "ControlServer") as control:
+            try:
+                self.assertEqual(await worker.serve(config, Scenario(), "test-run", sock), 1)
+                hardware.assert_not_called()
+                control.assert_not_called()
+                self.assertEqual(events, ["allocated", "closed"])
+                self.assertEqual(resource.fileno(), -1)
+                self.assertEqual(sock.fileno(), -1)
+            finally:
+                root.setLevel(previous_level)

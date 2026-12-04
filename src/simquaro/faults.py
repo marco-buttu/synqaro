@@ -24,6 +24,9 @@ class FaultDefinition:
     name: str
     persistent: bool
     effect: str
+    # Model-owned delivery events are mutually exclusive per delivered frame.
+    # Common control effects retain their separate controller-wide event set.
+    delivery_events: tuple[str, ...] = ()
 
 
 _DEFINITIONS = tuple(FaultDefinition(name, False, effect) for name, effect in (
@@ -198,8 +201,6 @@ class FaultController:
                 raise ValueError("duplicate fault definition; do not override common wire effects")
             if type(definition.persistent) is not bool or not isinstance(definition.effect, str):
                 raise ValueError("invalid fault definition fields")
-            if definition.name not in _BY_NAME and not definition.persistent:
-                raise ValueError("model faults must be persistent; delivery effects are common transport behavior")
             self._definitions[definition.name] = definition
         self.events, self.delivery_events = tuple(events), tuple(delivery_events)
         for event in self.events:
@@ -207,6 +208,19 @@ class FaultController:
         if ("response_ready" not in self.events
                 or not set(self.delivery_events) <= set(self.events)):
             raise ValueError("invalid fault event catalog; include response_ready and declared delivery events")
+        for definition in self._definitions.values():
+            allowed = definition.delivery_events
+            if not isinstance(allowed, tuple):
+                raise ValueError("model delivery events must be a tuple")
+            for event in allowed:
+                _event(event)
+            if definition.persistent or definition.name in _BY_NAME:
+                if allowed:
+                    raise ValueError("persistent and common effects cannot declare model delivery events")
+            elif (not allowed or len(set(allowed)) != len(allowed)
+                  or not set(allowed) <= set(self.events)
+                  or set(allowed) & (set(self.delivery_events) | {"response_ready"})):
+                raise ValueError("model delivery effects require distinct declared model events")
         for effect in scenario.initial_faults:
             if not self._definition(effect.name).persistent:
                 raise ValueError("initial faults must be persistent causes")
@@ -232,8 +246,26 @@ class FaultController:
         definition = self._definition(rule.name)
         if rule.when not in self.events:
             raise ValueError("unknown fault event; choose an event from this model's fault catalog")
-        if not definition.persistent and rule.when not in self.delivery_events:
+        if rule.when not in self._allowed_events(definition):
             raise ValueError("delivery effect requires a declared delivery event")
+
+    def _allowed_events(self, definition):
+        if definition.persistent:
+            return self.events
+        if definition.name in _BY_NAME:
+            return self.delivery_events
+        return definition.delivery_events
+
+    def _rules_compatible(self, first, second):
+        a, b = self._definition(first.name), self._definition(second.name)
+        if a.persistent or b.persistent:
+            return True
+        common_a, common_b = a.name in _BY_NAME, b.name in _BY_NAME
+        if common_a and common_b:
+            return _compatible(first, second)
+        if common_a or common_b:
+            return True  # Admission keeps the delivery event domains disjoint.
+        return first.when != second.when
 
     def activate(self, name: str, parameters: Mapping[str, int] | None = None) -> None:
         effect = FaultEffect(name, parameters)
@@ -258,7 +290,7 @@ class FaultController:
         with self._lock:
             if len(self._rules) >= MAX_RULES:
                 raise ValueError("scheduled rule capacity reached; cancel or consume a rule before adding another (limit 64)")
-            if any(not _compatible(existing.rule, rule) for existing in self._rules):
+            if any(not self._rules_compatible(existing.rule, rule) for existing in self._rules):
                 raise ValueError("incompatible delivery effects may reach the same reply; cancel the conflicting rule first")
             if self._next_id > 9223372036854775807:
                 raise ValueError("rule identifier space exhausted; restart the simulator process to create new rules")
@@ -347,18 +379,35 @@ class FaultController:
                       if name == "reorder_responses" else {})
             example = {"name": name}
             if not definition.persistent:
-                example["when"] = "response_ready"
+                example["when"] = ("response_ready" if name in _BY_NAME
+                                   else definition.delivery_events[0])
             if parameters:
                 example["parameters"] = {"delay_ms": 2500}
-            compatible = [other.name for other in self._definitions.values()
-                          if other.persistent or definition.persistent
-                          or frozenset((name, other.name)) in _COMPATIBLE_DELIVERY_PAIRS]
-            result.append({"name": name, "persistent": definition.persistent,
-                           "activation_allowed": definition.persistent,
-                           "events": list(self.events if definition.persistent else self.delivery_events),
-                           "parameters": parameters, "effect": definition.effect,
-                           "limits": limits, "compatible_with": compatible,
-                           "example": example})
+            compatible = []
+            conditional = []
+            for other in self._definitions.values():
+                if (other.persistent or definition.persistent
+                        or frozenset((name, other.name)) in _COMPATIBLE_DELIVERY_PAIRS):
+                    compatible.append(other.name)
+                elif (name in _BY_NAME) != (other.name in _BY_NAME):
+                    compatible.append(other.name)
+                elif name not in _BY_NAME:
+                    left, right = set(definition.delivery_events), set(other.delivery_events)
+                    if not left & right:
+                        compatible.append(other.name)
+                    elif len(left | right) > 1:
+                        conditional.append(other.name)
+            entry = {"name": name, "persistent": definition.persistent,
+                     "activation_allowed": definition.persistent,
+                     "events": list(self._allowed_events(definition)),
+                     "parameters": parameters, "effect": definition.effect,
+                     "limits": limits, "compatible_with": compatible,
+                     "example": example}
+            # The existing list means unconditional compatibility. Model-owned
+            # rules may additionally coexist at distinct events only.
+            if conditional:
+                entry["compatible_at_distinct_events"] = conditional
+            result.append(entry)
         return result
 
     def snapshot(self) -> dict:

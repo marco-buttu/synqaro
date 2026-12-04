@@ -159,11 +159,18 @@ From the repository root, set `SYNQARO_SYSTEM_FILE` to that file and set
 managed environments use their own association and ignore this development
 variable. Use temporary inventories and runtime roots when testing.
 
+For the fictitious backend, use the [backend operating guide](../systems/dummy/docs/fictitious_backend_reference.md)
+to create an explicit inventory. The default Dummy inventory remains
+receiver-only; the installed backend test uses a separate inventory and
+isolated installation. No installer or default inventory change is needed.
+
 ## Verification
 
 The hardware contract revision and wire behavior are unchanged. The current
 receiver frontend is supplied by Dummy; its Python backend remains in Synqaro.
-The evaluation of a generic frontend is deferred to #48. Run the independent
+The GUI evaluation and any generalization proposal are now tracked separately in
+[#54](https://github.com/marco-buttu/synqaro/issues/54), following the maintainer
+decision of 2026-12-04 to defer them from #48. Run the independent
 framework suite, Dummy suite, contract validator and generator stale-artifact
 check. Real-browser tests require Google Chrome; the full real shell-installer
 integration test is opt-in (`SYNQARO_REAL_INSTALL_TEST=1`) and may require

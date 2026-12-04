@@ -246,9 +246,11 @@ The initial implementation follows this sequence:
 The initial fictitious hardware and Device implementations belong to the `dummy`
 control system rather than the framework. The separation in #51 and the receiver
 Device implementation in #47 have been completed and verified against simulators.
-Preserve the existing receiver GUI frontend in Dummy and evaluate
-its generalization in #48 after implementing the second hardware model. Keep the
-initial installation workflow simple, as specified in the approved
+Preserve the existing receiver GUI frontend in Dummy. On 2026-12-04 the
+maintainer deferred the GUI evaluation and any generalization proposal from
+#48 to [#54](https://github.com/marco-buttu/synqaro/issues/54). GUI work is
+independent and does not block #49 or #50. Keep the initial installation
+workflow simple, as specified in the approved
 [control-system separation decisions](control_system_separation.md); named
 installations and advanced lifecycle management are deferred.
 The [implementation and installation guide](control_system_installation.md) records
@@ -271,6 +273,25 @@ replaying missed events or hardware commands. These are verified receiver-specif
 choices, not requirements for a generic Device runtime. No physical hardware
 conformance is claimed. Use the receiver as a reference for #49, not as an
 unapproved common base class.
+
+The fictitious backend hardware implementation (#48) is documented in the
+[approved contract 0.2](../systems/dummy/contracts/models/fictitious_backend.yaml),
+[SQDP v1](../systems/dummy/docs/fictitious_backend_data_protocol.md),
+[operating guide](../systems/dummy/docs/fictitious_backend_reference.md),
+[implementation record](../systems/dummy/docs/fictitious_backend_implementation.md)
+and [conformance matrix](../systems/dummy/docs/fictitious_backend_conformance.md).
+The simulator and model-specific `BackendClient` use separate control and
+binary data connections. The simulator owns acquisition and retains complete
+spectra in a bounded ring; subscriptions resume from their last delivered
+cursor, independently of control recovery, within one boot. The only shared
+extensions approved for this work are the simulator model startup lifecycle
+and model-owned finite delivery effects. No backend Device or generic Device
+runtime is implemented here. On 2026-12-04 the maintainer reported that the
+full local regression at `d494818` and the opt-in installed backend test at
+`2c11951` passed. Exact regression counts and skips were not supplied; see the
+verification record for limits. This is simulator evidence only. Complete the
+review and merge of #48 before starting #49; do not change the approved
+hardware behavior or introduce new shared interfaces without approval.
 
 Implement both Devices before evaluating the need for a common Device framework.
 
@@ -467,7 +488,7 @@ The project owner expects the following working style:
 
 ## 15. Recommended next step
 
-After merging the verified receiver implementation (#47), proceed with the fictitious backend hardware (#48), then its Device (#49), then evaluate common Device infrastructure (#50). Follow the implementation roadmap in section 8. The following architecture slice describes the broader prototype goal, not the scope of the next individual issue.
+After reviewing and merging the verified fictitious backend hardware implementation (#48), proceed with the backend Device (#49), then evaluate common Device infrastructure (#50). GUI evaluation is tracked separately in #54 and is not a prerequisite. Follow the implementation roadmap in section 8. The following architecture slice describes the broader prototype goal, not the scope of the next individual issue.
 
 Use the [Synqaro Device Architecture](device.md) to build the first measurable architecture slice: separate receiver, backend, and mount Device processes; their protocol-compatible simulators; NATS; one small Core process; and PostgreSQL only when history is introduced.
 
