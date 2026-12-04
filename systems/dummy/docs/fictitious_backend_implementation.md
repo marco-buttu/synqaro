@@ -245,3 +245,74 @@ conformance run is claimed. Re-run in the complete checkout:
 .venv/bin/pytest -q systems/dummy/tests/test_backend_data_client.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_control_client.py
 .venv/bin/pytest
 ```
+
+## Phase 4.3: logical SQDP subscription and recovery
+
+`DataSubscription(host, port, *, expected_hardware_id, expected_boot_id,
+mode="live", sequence=None)` composes the existing single-connection client.
+Construction does not connect. Each `await receive()` requests one spectrum or
+inclusive gap and drives connection establishment and recovery until that event
+is handed to the caller or the subscription ends. One receive may be pending;
+no background reader, prefetch queue, control requests, or acquisition replay is
+introduced. If no receive is requested, transport failures may remain unnoticed
+until the next receive; there is no application heartbeat or idle timeout.
+
+The logical cursor is initialized only by a validated `subscribed` frame and
+advanced at event handoff, including across inclusive gaps. The first reconnect
+after a transport interruption is immediate; failed connection/handshake attempts
+and `MAX_DATA_CLIENTS` refusals are followed by the five-second retry pause.
+`DataConnection` enforces the existing two-second connect/handshake and frame
+limits. Before the first validated acceptance, retry the original subscription
+mode and sequence. `initial_outcome_uncertain` is a sticky, caller-visible
+indicator of a transient initial failure without confirmed acceptance (it is
+conservative even if the request may never have reached the backend). A definite
+capacity refusal does not by itself set that indicator. A later live acceptance
+cannot establish the amount of any initial data loss.
+
+All local SQDP violations, identity/boot or cursor mismatches and non-capacity
+peer errors terminate the logical subscription and propagate the original error
+and its diagnostics. The cursor remains available for inspection. EOF, connection
+failures and incomplete-frame timeouts are retryable; they never advance it.
+`close()` interrupts a pending connection, retry pause or idle receive promptly;
+cancelling a receive also ends the subscription. Explicit close does not cancel
+the caller's unrelated work. Neither recovery nor close affects hardware
+acquisition. A new subscription requires an explicit caller decision; automatic
+endpoint discovery from the control client and a combined library lifecycle
+remain later work. No contract, shared protocol, framework or Device changes.
+
+### Verification evidence (2026-12-03)
+
+Source baseline: branch `fix-issue-48`, commit
+`e5de7e815b53ada6b09b15bac094db9a8973a7eb`. The required document revisions were
+rechecked via GitHub against the contract review record; the approved YAML and
+SQDP v1 specification are unchanged. The local source tree was reconstructed
+from the earlier section-6 archive and issue-48 patches because the execution
+environment could not resolve GitHub for a full clone. The preimages of all four
+changed files, backend profile and generated definitions, SQDP codec, simulator
+model/configuration/faults/server, existing simulator test fixture, shared
+simulator server/faults, and protocol codec/clock/transport matched the published
+Git blob hashes. Shared control-client and error-catalog import dependencies
+were older archive revisions; these data-plane tests do not verify their behavior.
+
+Python 3.13.5 execution: the 48 existing single-connection tests passed before
+implementation. After implementation the selection below passed 104 tests
+(31 new cases: 30 client recovery tests and one integrated simulator case).
+Independent raw TCP peers verify resumed cursors after spectra and gaps, partial
+EOF and timeout, initial outcome uncertainty, failed connections/handshakes,
+capacity rejection and retry pause, terminal protocol/identity errors and
+preserved diagnostics, idle behavior, concurrent receive rejection, and prompt
+close/cancellation. The integrated test aborts one server-side TCP connection,
+keeps acquisition running, overflows the real 100-spectrum ring, checks the
+exact inclusive gap and subsequent spectra without duplicates, and uses the
+actual control-server reboot path to verify that recovery stops on a new boot.
+The abort is a test injection, not a new public fault-injection capability.
+These tests cover portions of `data_reconnect` and `data_retry_policy`; full
+contract conformance, the public fault-injection suite, combined control/data
+library integration, installed-system checks and full regression remain pending.
+
+Re-run in the complete checkout:
+
+```sh
+.venv/bin/pytest -q systems/dummy/tests/test_backend_data_client.py systems/dummy/tests/test_backend_data_server.py systems/dummy/tests/test_backend_control_client.py
+.venv/bin/pytest
+```

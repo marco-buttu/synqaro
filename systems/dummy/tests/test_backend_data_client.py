@@ -315,3 +315,289 @@ def test_connection_attempt_timeout(monkeypatch):
     monkeypatch.setattr(data_client, "CONNECT_TIMEOUT", .02)
     with pytest.raises(TimeoutError):
         asyncio.run(connect(12345))
+
+
+# Recovery tests use the same independent raw peer, never the production encoder.
+
+
+def subscription(port, **kwargs):
+    return data_client.DataSubscription("127.0.0.1", port,
+                                        expected_hardware_id="backend-a",
+                                        expected_boot_id=BOOT, **kwargs)
+
+
+def resume_at(sequence):
+    return {"mode": "resume", "boot_id": BOOT, "sequence": sequence}
+
+
+def test_recovery_after_spectrum_gap_and_partial_frame(monkeypatch):
+    monkeypatch.setattr(data_client, "RETRY_PAUSE", .02)
+    async def exercise():
+        requests = []
+        times = []
+
+        async def handler(metadata, reader, writer):
+            requests.append(metadata)
+            times.append(asyncio.get_running_loop().time())
+            if len(requests) == 1:
+                writer.write(accepted() + spectrum())
+            elif len(requests) == 2:
+                writer.write(accepted(43) + gap(43, 45) + spectrum(46)[:-2])
+            elif len(requests) == 3:
+                writer.write(wire(5, {"code": "MAX_DATA_CLIENTS", "limit": 4}))
+            else:
+                writer.write(accepted(46) + spectrum(46))
+            await writer.drain()
+
+        async with peer(handler) as port:
+            client = subscription(port)
+            try:
+                assert client.next_sequence is None
+                assert (await client.receive()).sequence == 42
+                assert client.next_sequence == 43
+                assert await client.receive() == Gap(BOOT, 43, 45)
+                assert client.next_sequence == 46
+                assert (await asyncio.wait_for(client.receive(), 1)).sequence == 46
+                assert client.next_sequence == 47 and not client.initial_outcome_uncertain
+                assert requests == [{"mode": "live"}, resume_at(43), resume_at(46), resume_at(46)]
+                assert times[3] - times[2] >= .018
+            finally:
+                client.close()
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("mode,sequence", [("live", None), ("earliest", None), ("resume", 42)])
+def test_unobserved_initial_acceptance_retries_original_mode(monkeypatch, mode, sequence):
+    monkeypatch.setattr(data_client, "RETRY_PAUSE", .01)
+    async def exercise():
+        requests = []
+        async def handler(metadata, reader, writer):
+            requests.append(metadata)
+            if len(requests) == 1:
+                writer.write(accepted()[:12])
+            else:
+                start = sequence if mode == "resume" else 55
+                writer.write(accepted(start) + spectrum(start))
+            await writer.drain()
+        async with peer(handler) as port:
+            client = subscription(port, mode=mode, sequence=sequence)
+            try:
+                event = await asyncio.wait_for(client.receive(), 1)
+                assert event.sequence == (42 if mode == "resume" else 55)
+                assert client.initial_outcome_uncertain
+                expected = resume_at(42) if mode == "resume" else {"mode": mode}
+                assert requests == [expected, expected]
+            finally:
+                client.close()
+    asyncio.run(exercise())
+
+
+def test_initial_capacity_refusal_is_known_and_retryable(monkeypatch):
+    monkeypatch.setattr(data_client, "RETRY_PAUSE", .02)
+    async def exercise():
+        requests = []
+        times = []
+        async def handler(metadata, reader, writer):
+            requests.append(metadata)
+            times.append(asyncio.get_running_loop().time())
+            writer.write(wire(5, {"code": "MAX_DATA_CLIENTS", "limit": 4})
+                         if len(requests) == 1 else accepted() + spectrum())
+            await writer.drain()
+        async with peer(handler) as port:
+            client = subscription(port)
+            try:
+                assert (await asyncio.wait_for(client.receive(), 1)).sequence == 42
+                assert not client.initial_outcome_uncertain
+                assert requests == [{"mode": "live"}] * 2
+                assert times[1] - times[0] >= .018
+            finally:
+                client.close()
+    asyncio.run(exercise())
+
+
+def test_partial_frame_timeout_recovers_without_advancing(monkeypatch):
+    monkeypatch.setattr(sqdp, "FRAME_TIMEOUT", .03)
+    async def exercise():
+        requests = []
+        async def handler(metadata, reader, writer):
+            requests.append(metadata)
+            if len(requests) == 1:
+                writer.write(accepted() + spectrum() + spectrum(43)[:20])
+                await writer.drain()
+                assert await reader.read() == b""
+            else:
+                writer.write(accepted(43) + spectrum(43))
+                await writer.drain()
+        async with peer(handler) as port:
+            client = subscription(port)
+            try:
+                assert (await client.receive()).sequence == 42
+                assert (await asyncio.wait_for(client.receive(), 1)).sequence == 43
+                assert requests == [{"mode": "live"}, resume_at(43)]
+                assert client.next_sequence == 44
+            finally:
+                client.close()
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("reply,exception,code", [
+    (accepted(43, hardware_id="backend-b"), SQDPError, "HARDWARE_ID_MISMATCH"),
+    (accepted(43, boot_id=OTHER_BOOT), SQDPError, "BOOT_MISMATCH"),
+    (accepted(44), SQDPError, "SEQUENCE_MISMATCH"),
+    (wire(5, {"code": "BOOT_MISMATCH", "boot_id": OTHER_BOOT}), PeerError, "BOOT_MISMATCH"),
+    (wire(5, {"code": "SEQUENCE_AHEAD", "next_sequence": 12}), PeerError, "SEQUENCE_AHEAD"),
+    (wire(5, {"code": "INVALID_SUBSCRIPTION"}), PeerError, "INVALID_SUBSCRIPTION"),
+    (wire(5, {"code": "FUTURE_ERROR", "description": "Keep this"}), PeerError, "FUTURE_ERROR"),
+    (wire(2, {"hardware_id": "backend-a", "boot_id": BOOT, "start_sequence": 43}, version=2),
+     SQDPError, "UNSUPPORTED_VERSION"),
+    (b"BAD!" + accepted(43)[4:], SQDPError, None),
+    (struct.pack(">4sHHII", b"SQDP", 1, 2, 4097, 0), SQDPError, None),
+    (accepted(43, start_sequence=True), SQDPError, "INVALID_METADATA"),
+])
+def test_terminal_recovery_errors_preserve_cursor_and_diagnostics(reply, exception, code):
+    async def exercise():
+        requests = []
+        async def handler(metadata, reader, writer):
+            requests.append(metadata)
+            if len(requests) == 1:
+                writer.write(accepted() + spectrum())
+                await writer.drain()
+            else:
+                writer.write(reply)
+                await writer.drain()
+                assert await reader.read() == b""
+        async with peer(handler) as port:
+            client = subscription(port)
+            try:
+                assert (await client.receive()).sequence == 42
+                with pytest.raises(exception) as exc:
+                    await asyncio.wait_for(client.receive(), 1)
+                assert exc.value.code == code
+                if code == "FUTURE_ERROR":
+                    assert exc.value.metadata["description"] == "Keep this"
+                assert client.closed and client.next_sequence == 43
+                with pytest.raises(ConnectionError):
+                    await client.receive()
+                assert requests == [{"mode": "live"}, resume_at(43)]
+            finally:
+                client.close()
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("message,code", [
+    (spectrum(44), "SEQUENCE_MISMATCH"),
+    (spectrum(43, boot_id=OTHER_BOOT), "BOOT_MISMATCH"),
+    (spectrum(43, payload=struct.pack(">128f", *([-1.0] * 128))), "INVALID_PAYLOAD"),
+])
+def test_complete_invalid_stream_frame_is_not_retried(message, code):
+    async def exercise():
+        requests = []
+        async def handler(metadata, reader, writer):
+            requests.append(metadata)
+            writer.write(accepted() + spectrum() + message)
+            await writer.drain()
+            assert await reader.read() == b""
+        async with peer(handler) as port:
+            client = subscription(port)
+            try:
+                assert (await client.receive()).sequence == 42
+                with pytest.raises(SQDPError) as exc:
+                    await asyncio.wait_for(client.receive(), 1)
+                assert exc.value.code == code
+                assert client.closed and client.next_sequence == 43
+                assert requests == [{"mode": "live"}]
+            finally:
+                client.close()
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("stage", ["connect", "pause", "idle"])
+@pytest.mark.parametrize("cancel", [False, True])
+def test_recovery_close_or_cancel_is_prompt(monkeypatch, stage, cancel):
+    monkeypatch.setattr(sqdp, "FRAME_TIMEOUT", .02)
+    async def exercise():
+        entered = asyncio.Event()
+        if stage != "idle":
+            async def blocked(*args, **kwargs):
+                entered.set()
+                if stage == "pause":
+                    raise ConnectionRefusedError("Test connection refusal")
+                await asyncio.Event().wait()
+            monkeypatch.setattr(asyncio, "open_connection", blocked)
+        async def handler(metadata, reader, writer):
+            writer.write(accepted())
+            await writer.drain()
+            entered.set()
+            assert await reader.read() == b""
+        async with peer(handler) as port:
+            client = subscription(port)
+            waiting = asyncio.create_task(client.receive())
+            try:
+                await asyncio.wait_for(entered.wait(), 1)
+                if stage == "pause":
+                    # The connection attempt failed before the default five-second pause.
+                    assert client.initial_outcome_uncertain
+                if stage == "idle":
+                    await asyncio.sleep(.06)
+                    assert not waiting.done()
+                    assert client.next_sequence == 42
+                with pytest.raises(RuntimeError, match="Only one"):
+                    await client.receive()
+                if cancel:
+                    waiting.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await asyncio.wait_for(waiting, .5)
+                else:
+                    client.close()
+                    with pytest.raises(ConnectionError):
+                        await asyncio.wait_for(waiting, .5)
+                assert client.closed
+                with pytest.raises(ConnectionError):
+                    await client.receive()
+            finally:
+                client.close()
+                await asyncio.gather(waiting, return_exceptions=True)
+    asyncio.run(exercise())
+
+
+def test_recovery_defaults():
+    assert data_client.CONNECT_TIMEOUT == 2
+    assert data_client.RETRY_PAUSE == 5
+
+
+@pytest.mark.parametrize("failure", ["connect_refused", "connect_timeout", "handshake_timeout"])
+def test_failed_initial_attempt_recovers_after_pause(monkeypatch, failure):
+    monkeypatch.setattr(data_client, "RETRY_PAUSE", .02)
+    monkeypatch.setattr(data_client, "CONNECT_TIMEOUT", .03)
+    monkeypatch.setattr(data_client, "HANDSHAKE_TIMEOUT", .03)
+
+    async def exercise():
+        real_connect = asyncio.open_connection
+        attempts = []
+        requests = []
+        async def connect_once(*args, **kwargs):
+            attempts.append(asyncio.get_running_loop().time())
+            if len(attempts) == 1:
+                if failure == "connect_refused":
+                    raise ConnectionRefusedError("Test connection refusal")
+                if failure == "connect_timeout":
+                    await asyncio.Event().wait()
+            return await real_connect(*args, **kwargs)
+        monkeypatch.setattr(asyncio, "open_connection", connect_once)
+        async def handler(metadata, reader, writer):
+            requests.append(metadata)
+            if failure == "handshake_timeout" and len(requests) == 1:
+                assert await reader.read() == b""
+            else:
+                writer.write(accepted() + spectrum())
+                await writer.drain()
+        async with peer(handler) as port:
+            client = subscription(port)
+            try:
+                assert (await asyncio.wait_for(client.receive(), 1)).sequence == 42
+                assert client.initial_outcome_uncertain
+                assert len(attempts) == 2 and attempts[1] - attempts[0] >= .018
+                assert requests == [{"mode": "live"}] * (2 if failure == "handshake_timeout" else 1)
+            finally:
+                client.close()
+    asyncio.run(exercise())

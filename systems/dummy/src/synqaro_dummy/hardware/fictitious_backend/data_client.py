@@ -157,3 +157,128 @@ class DataConnection:
             raise
         finally:
             self._receiving = False
+
+
+RETRY_PAUSE = 5.0
+
+
+class DataSubscription:
+    """A pull-driven logical subscription with independent SQDP recovery.
+
+    Construction performs no I/O. One pending receive owns connection attempts,
+    retries and reading; there is no background reader or application queue.
+    The caller supplies the previously validated control identity and endpoint.
+    Closing or cancelling a receive ends the logical subscription permanently.
+    """
+
+    def __init__(self, host, port, *, expected_hardware_id, expected_boot_id,
+                 mode="live", sequence=None):
+        self._endpoint = (host, port)
+        self._identity = {"expected_hardware_id": expected_hardware_id,
+                          "expected_boot_id": expected_boot_id}
+        self._mode = mode
+        self._initial_sequence = sequence
+        self._next_sequence = None
+        self._initial_outcome_uncertain = False
+        self._connection = None
+        self._pending = None
+        self._closed = False
+
+    @property
+    def next_sequence(self):
+        """Next undelivered sequence, or None before a validated acceptance."""
+        return self._next_sequence
+
+    @property
+    def initial_outcome_uncertain(self):
+        """Sticky evidence that an initial attempt failed without confirmed acceptance.
+
+        This conservative indicator does not assert that a request reached the
+        backend. In particular, a later live acceptance cannot recover or quantify
+        possible loss before the first observed cursor.
+        """
+        return self._initial_outcome_uncertain
+
+    @property
+    def closed(self):
+        return self._closed
+
+    def _disconnect(self):
+        connection, self._connection = self._connection, None
+        if connection is not None:
+            connection.close()
+
+    def close(self):
+        """End the subscription and interrupt an outstanding receive or retry."""
+        self._closed = True
+        self._disconnect()
+        if self._pending is not None and not self._pending.done():
+            self._pending.cancel()
+
+    async def _receive_with_recovery(self):
+        while not self._closed:
+            if self._connection is None:
+                initial = self._next_sequence is None
+                mode = self._mode if initial else "resume"
+                sequence = self._initial_sequence if initial else self._next_sequence
+                try:
+                    self._connection = await DataConnection.connect(
+                        *self._endpoint, **self._identity, mode=mode, sequence=sequence)
+                except PeerError as error:
+                    if error.code != "MAX_DATA_CLIENTS":
+                        raise
+                    await asyncio.sleep(RETRY_PAUSE)
+                    continue
+                except (OSError, asyncio.IncompleteReadError):
+                    if initial:
+                        self._initial_outcome_uncertain = True
+                    await asyncio.sleep(RETRY_PAUSE)
+                    continue
+                if initial:
+                    self._next_sequence = self._connection.next_sequence
+            try:
+                return await self._connection.receive()
+            except PeerError as error:
+                if error.code != "MAX_DATA_CLIENTS":
+                    raise
+                self._disconnect()
+                await asyncio.sleep(RETRY_PAUSE)
+            except (OSError, asyncio.IncompleteReadError):
+                # The first reconnect after a transport interruption is immediate.
+                # Do not advance the logical cursor on incomplete reception.
+                self._disconnect()
+        raise ConnectionError("Data subscription is closed")
+
+    async def receive(self) -> ReceivedSpectrum | Gap:
+        """Return the next event, retrying transient failures until closed.
+
+        Deterministic protocol errors and non-capacity peer errors propagate
+        unchanged and permanently close this subscription. The caller must
+        explicitly create a new subscription after resolving the reason.
+        """
+        if self._closed:
+            raise ConnectionError("Data subscription is closed")
+        if self._pending is not None:
+            raise RuntimeError("Only one receive may be pending")
+        # Own only the pending operation, not the caller's task. This lets close
+        # interrupt both retry sleeps and connection attempts without cancelling
+        # unrelated caller work. Advance the logical cursor at handoff below.
+        self._pending = asyncio.create_task(self._receive_with_recovery())
+        try:
+            event = await self._pending
+            if self._closed:
+                raise ConnectionError("Data subscription is closed")
+            self._next_sequence = (event.sequence + 1 if isinstance(event, ReceivedSpectrum)
+                                   else event.last_sequence + 1)
+            return event
+        except asyncio.CancelledError:
+            explicitly_closed = self._closed and not asyncio.current_task().cancelling()
+            self.close()
+            if explicitly_closed:
+                raise ConnectionError("Data subscription is closed") from None
+            raise
+        except BaseException:
+            self.close()
+            raise
+        finally:
+            self._pending = None

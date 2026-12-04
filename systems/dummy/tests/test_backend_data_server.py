@@ -385,3 +385,53 @@ def test_data_failure_leaves_other_client_and_control_usable():
             assert reply.fields["activity"] == "acquiring_continuous"
             assert h.server.data_clients == 1
     asyncio.run(run())
+
+
+def test_logical_subscription_recovers_after_real_ring_eviction_and_stops_on_reboot():
+    from synqaro_dummy.hardware.fictitious_backend.data_client import DataSubscription, Gap, PeerError
+
+    async def run():
+        async with RunningBackend() as h:
+            await h.acquisition()
+            await h.produce(1)
+            boot = h.model.boot_id
+            client = DataSubscription("127.0.0.1", h.model.config.data_port,
+                                      expected_hardware_id="backend-a", expected_boot_id=boot,
+                                      mode="earliest")
+            try:
+                assert (await asyncio.wait_for(client.receive(), 1)).sequence == 1
+                assert client.next_sequence == 2
+                # Abort only the selected subscriber. This is a test injection,
+                # not an implemented public fault-injection capability.
+                assert h.server.data_clients == 1
+                for writer in tuple(h.server._clients.values()):
+                    writer.transport.abort()
+                await eventually(lambda: h.server.data_clients == 0)
+                await h.produce(103)
+                assert h.model.next_sequence == 105
+                assert h.model.spectra[0].sequence == 5
+                assert (await h.command("status")).fields["activity"] == "acquiring_continuous"
+                assert await asyncio.wait_for(client.receive(), 1) == Gap(boot, 2, 4)
+                assert (await asyncio.wait_for(client.receive(), 1)).sequence == 5
+                assert client.next_sequence == 6
+                assert (await h.command("cancel", "name=acquire_continuous")).verb == "accepted"
+                await h.clock.advance(.02)
+                assert (await h.command("status")).fields["activity"] == "idle"
+                # Consume all complete old-boot frames before reboot. They may
+                # legitimately already be buffered in the TCP stream.
+                for sequence in range(6, 105):
+                    assert (await asyncio.wait_for(client.receive(), 1)).sequence == sequence
+                assert client.next_sequence == 105
+                cr, cw = await asyncio.open_connection(h.control.host, h.control.port)
+                h.writers.append(cw)
+                cw.write(b"#reboot <id=1>\n")
+                await cw.drain()
+                assert parse_response(await asyncio.wait_for(cr.readline(), 2)).verb == "accepted"
+                await eventually(lambda: h.control.listening and h.model.boot_id != boot)
+                assert h.model.next_sequence == 1
+                with pytest.raises(PeerError, match="BOOT_MISMATCH"):
+                    await asyncio.wait_for(client.receive(), 1)
+                assert client.closed and client.next_sequence == 105
+            finally:
+                client.close()
+    asyncio.run(run())
