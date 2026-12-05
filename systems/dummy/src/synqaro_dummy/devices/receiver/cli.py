@@ -40,9 +40,9 @@ def main(arguments=None, *, inventory_path=None):
     init.add_argument("--target", required=True)
     init.add_argument("--http-port", type=int, default=8080)
     init.add_argument("--device-config", type=Path)
-    run = commands.add_parser("run", help="run one Device in the foreground", allow_abbrev=False)
-    run.add_argument("name")
-    run.add_argument("--device-config", type=Path)
+    run_command = commands.add_parser("run", help="run one Device in the foreground", allow_abbrev=False)
+    run_command.add_argument("name")
+    run_command.add_argument("--device-config", type=Path)
     args = parser.parse_args(arguments)
     store = ConfigurationStore(args.device_config or default_path(args.name), args.name)
     with store.locked():
@@ -53,20 +53,25 @@ def main(arguments=None, *, inventory_path=None):
             return 0
         settings = store.load()
         entry = _target(inventory_path, settings.target)
-        # Uvicorn is already an explicit managed-environment web dependency.
-        import uvicorn
-        from .api import create_app
-        device = ReceiverState(store, entry)
-        handler = logging.StreamHandler(sys.stdout)
-        handler.setFormatter(JsonFormatter(device))
-        root = logging.getLogger()
-        original_handlers, original_level = root.handlers[:], root.level
-        try:
-            root.handlers[:] = [handler]
-            root.setLevel(settings.log_level)
-            uvicorn.run(create_app(device), host=settings.http_host, port=settings.http_port,
-                        log_config=None, access_log=False)
-        finally:
-            root.handlers[:] = original_handlers
-            root.setLevel(original_level)
-        return 0
+        return run(store, entry)
+
+
+def run(store, entry):
+    settings = store.settings
+    # Uvicorn is already an explicit managed-environment web dependency.
+    import uvicorn
+    from .api import create_app
+    device = ReceiverState(store, entry)
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(JsonFormatter(device))
+    root = logging.getLogger()
+    original_handlers, original_level = root.handlers[:], root.level
+    try:
+        root.handlers[:] = [handler]
+        root.setLevel(settings.log_level)
+        uvicorn.run(create_app(device), host=settings.http_host, port=settings.http_port,
+                    log_config=None, access_log=False)
+    finally:
+        root.handlers[:] = original_handlers
+        root.setLevel(original_level)
+    return 0

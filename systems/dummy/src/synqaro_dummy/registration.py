@@ -17,7 +17,7 @@ from synqaro_dummy.hardware.fictitious_receiver.checks import CHECKS, client_fac
 
 
 def _device_command(arguments, *, inventory_path=None):
-    from synqaro_dummy.devices.receiver.cli import main
+    from synqaro_dummy.devices.cli import main
     return main(arguments, inventory_path=inventory_path)
 
 
