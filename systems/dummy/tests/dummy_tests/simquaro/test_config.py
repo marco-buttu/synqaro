@@ -3,7 +3,9 @@ from dataclasses import FrozenInstanceError, replace
 from datetime import datetime, timedelta, timezone
 from decimal import Inexact, InvalidOperation, Rounded, localcontext
 import math
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from synqaro_protocol.clock import SystemClock
 from simquaro.config import InstanceConfig, validate_inventory
@@ -13,6 +15,13 @@ from tests.simquaro.support.clock import VirtualClock
 
 
 class ConfigurationTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="sq-default-inventory-")
+        self.addCleanup(directory.cleanup)
+        environment = patch.dict("os.environ", {"XDG_CONFIG_HOME": directory.name})
+        environment.start()
+        self.addCleanup(environment.stop)
+
     def test_frequency_validation_is_independent_of_caller_decimal_context(self):
         for trap_invalid in (False, True):
             with self.subTest(trap_invalid=trap_invalid), localcontext() as context:
@@ -33,7 +42,7 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_default_receiver(self):
         inventory = load_inventory()
-        self.assertEqual(set(inventory), {"receiver-a"})
+        self.assertEqual(set(inventory), {"receiver-a", "backend-a"})
         instance = inventory["receiver-a"]
         self.assertEqual(instance.name, "receiver-a")
         self.assertEqual(instance.model, "fictitious_receiver")
@@ -55,6 +64,17 @@ class ConfigurationTests(unittest.TestCase):
         # A different valid starting value is accepted without rounding it.
         self.assertEqual(replace(config, initial_frequency=5.123456).initial_frequency,
                          5.123456)
+
+    def test_default_backend(self):
+        inventory = load_inventory()
+        backend = inventory["backend-a"]
+        self.assertEqual(backend.model, "fictitious_backend")
+        self.assertEqual(backend.host, "127.0.0.1")
+        self.assertEqual(backend.port, 9002)
+        self.assertEqual(backend.settings.hardware_id, "example-backend-01")
+        self.assertEqual(backend.settings.data_port, 9003)
+        self.assertEqual(len({inventory["receiver-a"].port, backend.port,
+                              backend.settings.data_port}), 3)
 
     def test_invalid_name_model_range_grid_timing(self):
         instance = load_inventory()["receiver-a"]
@@ -127,7 +147,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(load_inventory()["receiver-a"].port, 9001)
         self.assertEqual(load_inventory()["receiver-a"].settings.initial_frequency, 5)
         first.clear()
-        self.assertEqual(set(load_inventory()), {"receiver-a"})
+        self.assertEqual(set(load_inventory()), {"receiver-a", "backend-a"})
         with self.assertRaises(FrozenInstanceError):
             previous.port = 9003
         with self.assertRaises(FrozenInstanceError):

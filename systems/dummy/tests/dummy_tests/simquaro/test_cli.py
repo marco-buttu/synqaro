@@ -68,7 +68,8 @@ class CliTests(unittest.IsolatedAsyncioTestCase):
             )
             command = [sys.executable, "-c", script, json.dumps(configurations), str(self.root), *arguments]
         process = await asyncio.create_subprocess_exec(
-            *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            env={**os.environ, "XDG_CONFIG_HOME": self.temp.name})
         self.processes.append(process)
         return process
 
@@ -218,7 +219,8 @@ class CliTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue((await self.runtime.stop("receiver-a"))["ok"])
         code, stdout, stderr = await self.run_cli("--json", "list", module=True)
         self.assertEqual(code, 0, stderr)
-        self.assertEqual([item["name"] for item in json.loads(stdout)["result"]["instances"]], ["receiver-a"])
+        self.assertEqual({item["name"] for item in json.loads(stdout)["result"]["instances"]},
+                         {"receiver-a", "backend-a"})
 
     async def test_configuration_errors_point_to_loader_and_help_remains_usable(self):
         duplicate = {"receiver-a": self.inventory["receiver-a"],

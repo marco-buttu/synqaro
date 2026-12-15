@@ -372,6 +372,14 @@ function renderConfig() {
   }
   input("host", "Saved host", saved.host, false, false);
   input("port", "Saved TCP port", saved.port, false, true);
+  // Model-specific editing is currently implemented only for the receiver.
+  // Leave other model settings intact; frontend evaluation is tracked in #54.
+  if (current.model !== RECEIVER_SPEC.model) {
+    const hint = document.createElement("p");
+    hint.textContent = "Edit model-specific settings in the saved inventory file.";
+    fields.append(hint);
+    return;
+  }
   const names = {hardware_id:"Expected hardware identity", firmware_version:"Firmware version (simulator)",
     firmware_build:"Firmware build (simulator)", initial_frequency:"Initial frequency (GHz)", tuning_duration_ms:"Tuning duration (ms)",
     stop_duration_ms:"Stop duration (ms)", calibrate_preparation_ms:"Calibration preparation (ms)",

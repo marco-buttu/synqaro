@@ -556,7 +556,8 @@ class Scripts(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(escaped_target.exists())
         self.assertEqual(self.config.read_text(), 'existing user settings')
-        self.assertEqual(json.loads(gui_config.read_text())['instances'][0]['name'], 'receiver-a')
+        self.assertEqual({item['name'] for item in json.loads(gui_config.read_text())['instances']},
+                         {'receiver-a', 'backend-a'})
         init_args = [str(self.gui_launcher), '--config', str(gui_config),
                      'device', 'init', 'pippo', '--target', 'receiver-a']
         result = subprocess.run(init_args, env=self.env, capture_output=True, text=True, timeout=10)
@@ -571,7 +572,8 @@ class Scripts(unittest.TestCase):
         inventory = subprocess.run([str(self.launcher), '--json', '--config', str(gui_config), 'list'],
                                    env=self.env, capture_output=True, text=True, timeout=10)
         self.assertEqual(inventory.returncode, 0, inventory.stderr)
-        self.assertEqual(json.loads(inventory.stdout)['result']['instances'][0]['name'], 'receiver-a')
+        self.assertEqual({item['name'] for item in json.loads(inventory.stdout)['result']['instances']},
+                         {'receiver-a', 'backend-a'})
         # Launch the installed GUI with current resolved dependencies, its
         # packaged static files, and a private runtime; never start a simulator.
         runtime = self.home / 'runtime'

@@ -17,13 +17,15 @@ On run, the dispatch reads the target as a routing hint and the selected store
 validates that hint under its lifetime lock before updating the revision/hash.
 Only explicitly configured simulator targets are supported.
 
-Use the backend inventory example in the [hardware reference](fictitious_backend_reference.md).
+New Dummy inventories include `backend-a`. See the [hardware reference](fictitious_backend_reference.md)
+for adding it to an older saved inventory. Use `--config PATH` only when selecting
+an alternative inventory.
 For example, from a development environment with Dummy associated, or after
 installing the updated package:
 
 ```sh
-synqaro --config backend.json device init spectrometer-a --target backend-a --http-port 8080
-synqaro --config backend.json device run spectrometer-a
+synqaro device init spectrometer-a --target backend-a --http-port 8080
+synqaro device run spectrometer-a
 ```
 
 Use the existing `--device-config PATH` option for an alternate instance file.

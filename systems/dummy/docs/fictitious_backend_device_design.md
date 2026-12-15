@@ -65,8 +65,11 @@ Section 13.1 records the approved data endpoint discovery decision.
 
 Use category `backend`, hardware model `fictitious_backend`, and the existing
 system-wide logical-name convention. Example Device name: `spectrometer-a`;
-example inventory target: `backend-a`. These are examples, not new default
-inventory entries. Names are unique within the installation across categories.
+inventory target: `backend-a`. The maintainer subsequently approved adding
+`backend-a` to new Dummy default inventories alongside `receiver-a`; existing
+saved inventories are not migrated automatically. `spectrometer-a` remains an
+example Device name, not a provisioned default Device. Names are unique within
+the installation across categories.
 The Device session UUID is fresh on each process start and distinct from the
 hardware boot identifier and operation/acquisition identifiers.
 

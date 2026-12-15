@@ -72,6 +72,22 @@ class BrowserTests(unittest.TestCase):
         self.page.goto(self.url)
         expect(self.page.get_by_role("heading", name="Synqaro — Hardware Console", exact=True)).to_be_visible()
 
+    def test_backend_target_does_not_use_receiver_configuration_editor(self):
+        from simquaro.instances import builtin_inventory
+        snapshot = self.store.load()
+        backend = InventoryEntry(builtin_inventory()["backend-a"])
+        self.store.save({**snapshot.entries, "backend-a": backend},
+                        expected_revision=snapshot.revision)
+        self.page.get_by_role("button", name="Configuration", exact=True).click()
+        self.page.get_by_role("button", name="Reload inventory", exact=True).click()
+        expect(self.page.locator('#tool-target option[value="backend-a"]')).to_have_count(1)
+        self.page.locator("#tool-target").select_option("backend-a")
+        expect(self.page.locator("#config-fields")).to_contain_text(
+            "Edit model-specific settings in the saved inventory file.")
+        expect(self.page.locator("#config-port")).to_have_value("9002")
+        expect(self.page.locator("#config-hardware_id")).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
     def test_operations_and_manual_console_have_independent_connections(self):
         self.page.locator('#start').click()
         expect(self.page.locator('#management-status')).to_contain_text('1 simulator running', timeout=8000)

@@ -42,10 +42,19 @@ class ConfigurationTests(unittest.TestCase):
         with self.assertRaises(self.module.ConfigurationError): self.store.load()
         snapshot = self.store.initialize()
         self.assertEqual(snapshot.entries["receiver-a"].config.settings.initial_frequency, 5)
+        self.assertEqual(set(snapshot.entries), {"receiver-a", "backend-a"})
         before = self.path.read_bytes()
         self.assertEqual(self.store.initialize().revision, snapshot.revision)
         self.assertEqual(self.path.read_bytes(), before)
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+
+    def test_existing_receiver_inventory_is_not_automatically_extended(self):
+        self.write(self.example(receiver={"initial_frequency": 6}))
+        before = self.path.read_bytes()
+        snapshot = self.store.initialize()
+        self.assertEqual(set(snapshot.entries), {"receiver-a"})
+        self.assertEqual(snapshot.entries["receiver-a"].config.settings.initial_frequency, 6)
+        self.assertEqual(self.path.read_bytes(), before)
 
     def test_implicit_missing_defaults_do_not_create_a_file(self):
         with patch.dict(os.environ, {"XDG_CONFIG_HOME": self.temp.name}):

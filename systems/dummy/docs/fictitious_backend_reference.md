@@ -21,57 +21,62 @@ synqaro install ./systems/dummy
 
 If a system is already installed, follow the documented replacement procedure
 rather than reinstalling over an associated environment. No NATS server or
-browser is needed for these hardware examples. The default Dummy inventory is
-receiver-only. Create a separate inventory file, for example `backend.json`
-(in a directory outside the installed packages):
+browser is needed for these hardware examples. New Dummy inventories include
+`receiver-a` (control port 9001) and `backend-a` (control port 9002, data
+port 9003), on loopback.
+
+Check the inventory and start the backend:
+
+```sh
+simquaro list
+simquaro start backend-a
+```
+
+Keep the foreground terminal open. In another terminal use
+`simquaro status backend-a` to inspect the worker. Stop it with Ctrl+C in the
+foreground terminal or `simquaro stop backend-a`. Stopping the worker closes
+both hardware listeners. Closing a client does not stop the worker or acquisition.
+
+### Existing or custom inventories
+
+Installation preserves existing inventories, including older receiver-only
+files. If `backend-a` is missing, use `simquaro config show` to identify the
+saved inventory path. Stop affected simulators and close the GUI before editing.
+Back up the file, then append this object to its existing `instances` array
+without removing or changing other entries:
 
 ```json
 {
-  "version": 1,
-  "instances": [
-    {
-      "name": "backend-a",
-      "model": "fictitious_backend",
-      "kind": "simulator",
-      "host": "127.0.0.1",
-      "port": 9002,
-      "backend": {
-        "hardware_id": "example-backend-01",
-        "data_port": 9003
-      }
-    }
-  ]
+  "name": "backend-a",
+  "model": "fictitious_backend",
+  "kind": "simulator",
+  "host": "127.0.0.1",
+  "port": 9002,
+  "backend": {
+    "hardware_id": "example-backend-01",
+    "data_port": 9003
+  }
 }
 ```
 
-The ports and identity are example instance choices, not protocol constants.
 Use distinct free loopback ports and an unused instance name. The data endpoint
 uses the control peer host and the advertised `data_port`. Both listeners must
 start successfully before the worker is ready. The omitted firmware labels use
 simulator defaults; they do not establish compatible physical firmware.
-Keep using the same inventory (or its absolute path in another working directory)
-with all CLI operations. A custom inventory does
-not replace the saved receiver inventory or isolate an existing runtime name;
-choose a unique name when other simulators are running.
+Run `simquaro config validate` and `simquaro list` after saving. The GUI's
+model-specific configuration editor remains receiver-only; edit backend-specific
+settings in the inventory file. Frontend evaluation remains in #54.
 
-```sh
-simquaro --config backend.json config validate
-simquaro --config backend.json list
-simquaro --config backend.json start backend-a
-```
-
-Keep the foreground terminal open. In another terminal use
-`simquaro --config backend.json status backend-a` to inspect the worker. Stop
-it with Ctrl+C in the foreground terminal or
-`simquaro --config backend.json stop backend-a`. Stopping the worker closes
-both hardware listeners. Closing a client does not stop the worker or acquisition.
+A separate custom inventory is also supported. If you choose one with
+`--config PATH`, pass that same option before every CLI command. A custom
+inventory does not isolate an existing runtime name.
 
 ## Control-plane operations
 
 Open the diagnostic console:
 
 ```sh
-simquaro --config backend.json console backend-a
+simquaro console backend-a
 ```
 
 Enter one request per line, using strictly increasing IDs per connection:
@@ -207,9 +212,9 @@ before deciding whether to retry an uncertain modifying control request.
 Use the simulator-only management interface, not a hardware control verb:
 
 ```sh
-simquaro --config backend.json fault list backend-a
-simquaro --config backend.json fault schedule backend-a sqdp_partial_frame --when sqdp_data_ready --times 1
-simquaro --config backend.json fault status backend-a
+simquaro fault list backend-a
+simquaro fault schedule backend-a sqdp_partial_frame --when sqdp_data_ready --times 1
+simquaro fault status backend-a
 ```
 
 Schedule the rule while the freshly started simulator is idle, before running
