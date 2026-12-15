@@ -198,7 +198,7 @@ def property_value(name, response):
 class BackendState:
     """Own one managed control connection and independently sampled observations."""
 
-    def __init__(self, store, entry, *, clock=None, factory=create_control_client):
+    def __init__(self, store, entry, *, clock=None, factory=create_control_client, broker_connector=None):
         if entry.kind != "simulator" or entry.config.model != "fictitious_backend":
             raise ValueError("The backend Device requires a fictitious_backend simulator target")
         self.store = store
@@ -216,6 +216,8 @@ class BackendState:
         self._failed = False
         from .operations import BackendOperations
         self.operations = BackendOperations(self)
+        from .publication import BackendPublisher
+        self.publisher = BackendPublisher(self, **({"connector": broker_connector} if broker_connector else {}))
 
     def _log(self, level, event, **fields):
         LOGGER.log(level, event, extra={"device_fields": {"device_name": self.store.name,
@@ -225,6 +227,7 @@ class BackendState:
         for sample in self.samples.values():
             sample.invalidate(reason)
         self._descriptor = None
+        self.publisher.health_changed()
 
     def _observe(self, event):
         if event.kind in ("disconnected", "framing"):
@@ -274,9 +277,12 @@ class BackendState:
                      and "STOP_TIMEOUT" not in general.value.fault_codes
                      and all(self._current(n).quality == "valid" for n in GROUPS["settings"])
                      and not (active and (active.operation.status == "unknown" or active.operation.name == "reboot")))
-        return Health(device=DeviceHealth(health="unhealthy" if self._failed else "degraded", ready=ready),
+        broker_connected = self.publisher.connected
+        process_health = ("unhealthy" if self._failed else
+                          "healthy" if broker_connected and connected and general.quality == "valid" else "degraded")
+        return Health(device=DeviceHealth(health=process_health, ready=ready),
                       hardware=HardwareHealth(connected=connected, health=hardware_health),
-                      nats=BrokerHealth(status="disconnected"))
+                      nats=BrokerHealth(status="connected" if broker_connected else "disconnected"))
 
     async def _ensure_client(self):
         if self._closing:
@@ -338,6 +344,7 @@ class BackendState:
                 identity.invalidate("IDLE_STATUS", unavailable=True)
         elif previous is None or previous.activity != value.activity or previous.boot_id != value.boot_id:
             identity.invalidate("ACTIVITY_CHANGED")
+        self.publisher.health_changed()
         return client
 
     async def _read_property(self, client, name):
@@ -360,6 +367,8 @@ class BackendState:
             else:
                 sample.invalidate(reason, code=reason)
             self._log(logging.WARNING, "property_read_failed", property=name, code=reason)
+        finally:
+            self.publisher.health_changed()
 
     async def _status_or_none(self):
         try:
@@ -443,11 +452,13 @@ class BackendState:
         if not self._tasks and not self._closing:
             self._tasks = [asyncio.create_task(self._periodic(group)) for group in GROUPS]
             self._tasks.append(asyncio.create_task(self._monitor_operations()))
+            self.publisher.start()
             LOGGER.info("backend_device_started")
 
     async def close(self):
         if not self._closing:
             self._closing = True
+            await self.publisher.close()
             for task in self._tasks:
                 task.cancel()
             await asyncio.gather(*self._tasks, return_exceptions=True)

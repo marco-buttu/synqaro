@@ -2,8 +2,8 @@
 
 **Issue:** [#49](https://github.com/marco-buttu/synqaro/issues/49).
 **Authority:** [approved Device design](fictitious_backend_device_design.md).
-**Status:** phase 4b (asynchronous acquisition, stop and reboot operations);
-verification of this increment and NATS publication remain pending.
+**Status:** phase 5 (Core NATS publication); final integration and installed-system
+verification remain pending.
 
 ## Phase 2: provisioning and startup
 
@@ -265,4 +265,68 @@ verification is asserted by the preparation of this patch.
   systems/dummy/tests/dummy_tests/devices/test_backend_setting_operations.py \
   systems/dummy/tests/dummy_tests/devices/test_backend_read_side.py \
   systems/dummy/tests/dummy_tests/devices/test_backend_provisioning.py
+```
+
+## Phase 5: Core NATS publication
+
+The maintainer reported that the phase 4b tests passed and published commit
+`d06e73a9ed5aeca824b51af985291035260d04f0`. This increment introduces a
+backend-specific publisher, independent of the receiver's implementation and
+of all hardware acquisition and command tasks. No new package dependency or
+shared runtime is required. Use a separately running Core NATS broker; the
+Device never starts one automatically.
+
+For a Device named `spectrometer-a`, publish periodic snapshots on
+`state.backend.spectrometer-a.settings`, `state.backend.spectrometer-a.status`,
+`state.backend.spectrometer-a.diagnostics` and `health.backend.spectrometer-a`.
+The first three payloads contain the same individual observations as HTTP
+`/state`, including their original acquisition/receipt times, quality, reason
+and code, plus the current configuration revision. Each subject carries
+`device_name`, `category`, `session_id`, `schema_version`, `sequence` and
+`published_at`. Sequences are independent, start at one per Device session and
+are never reset on broker reconnection. Sequence gaps are possible. Periodic
+publication uses passive snapshots and the current hot publication intervals;
+no property acquisition is initiated to publish a message.
+
+Publish meaningful operation transitions (including progress and hardware
+identity, terminal result or uncertainty changes) on
+`operations.backend.spectrometer-a`, with the retained operation and original
+admission correlation ID. Receipt-time-only changes are not operation events.
+Publish effective HTTP policy changes on `configuration.backend.spectrometer-a`;
+no-op or rejected PATCH requests do not generate events. Notifications include
+only public policy, never the broker URL, private endpoints or configuration
+hash. Health is periodic and on change. Device process health is degraded when
+NATS or verified control is unavailable, unhealthy on internal task failure,
+and healthy when the broker and verified control are available. Readiness and
+command-specific admission do not depend on the broker.
+
+The dedicated task bounds event queuing to 256 connected-only notifications,
+reserves per-subject sequence numbers before enqueueing or transmission and
+skips missed periodic publication instants. It bounds each publish/flush
+attempt, clears pending notifications on disconnect, and retries with a fresh
+NATS client without library auto-reconnect or offline buffering. Shutdown
+closes rather than drains the publisher. No offline operation, configuration
+or state messages are replayed; resumed periodic publications contain current
+state. A transport flush does not prove subscriber delivery or persistence.
+Recover missed operation outcomes and effective policy through HTTP. No bulk
+spectra, data-plane subscription, JetStream, durable history or common Device
+framework is introduced.
+
+Tests include a controlled broker for sequencing, passive snapshots, overflow,
+slow sends, reconnection and no replay, and real-simulator API checks for
+notifications and command independence. An optional real NATS server test
+checks two subscribers, broker restart and HTTP operation during the outage.
+The two publisher-only tests passed in the development agent's partial
+checkout. Simulator integration, real broker tests and full-suite regression
+remain to be executed in the maintainer's checkout. The agent environment
+lacks both the complete source tree and nats-py; these limitations do not count
+as passing integration tests. No final Device conformance is claimed.
+
+```sh
+.venv/bin/pytest systems/dummy/tests/dummy_tests/devices/test_backend_publication.py \
+  systems/dummy/tests/dummy_tests/devices/test_backend_acquisition_operations.py \
+  systems/dummy/tests/dummy_tests/devices/test_backend_setting_operations.py \
+  systems/dummy/tests/dummy_tests/devices/test_backend_read_side.py \
+  systems/dummy/tests/dummy_tests/devices/test_backend_provisioning.py \
+  systems/dummy/tests/dummy_tests/devices/test_receiver_publication.py
 ```

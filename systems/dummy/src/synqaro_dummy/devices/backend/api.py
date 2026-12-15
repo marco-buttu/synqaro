@@ -46,7 +46,7 @@ def create_app(device):
             await device.close()
 
     app = FastAPI(title="Fictitious backend Device", version="0.1.0",
-                  description="Simulator-only. Control-plane observations and operations; NATS publication is not yet available.",
+                  description="Simulator-only. Control-plane observations and operations; Core NATS live publication is best effort.",
                   lifespan=lifespan)
 
     @app.middleware("http")
@@ -238,6 +238,7 @@ def create_app(device):
             logging.getLogger(__name__).info("configuration_changed", extra={"device_fields": {
                 "configuration_revision": result.configuration_revision,
                 "correlation_id": request.state.correlation_id}})
+            device.publisher.configuration_changed(result)
         return result
 
     return app

@@ -173,6 +173,14 @@ class BackendOperations:
         previous = record.operation
         record.operation = previous.model_copy(update=changes)
         current = record.operation
+        # A new receipt alone is not a meaningful operation transition. Progress,
+        # identity, state, result and error changes remain publishable.
+        def meaningful(operation):
+            return operation.model_copy(update={"acquisition": operation.acquisition.model_copy(
+                update={"received_at": None}) if operation.acquisition else None})
+        if not changes or meaningful(previous) != meaningful(current):
+            self.device.publisher.offer("operations", current, correlation_id=record.correlation)
+        self.device.publisher.health_changed()
         old_id = previous.acquisition.acquisition_id if previous.acquisition else None
         new_id = current.acquisition.acquisition_id if current.acquisition else None
         # Routine progress and receipt timestamps are not INFO-level transitions.
@@ -198,6 +206,7 @@ class BackendOperations:
             self.active = record.superseded
         record.superseded = None
         self.prune()
+        self.device.publisher.health_changed()
 
     def _unknown(self, record, code, category="COMMUNICATION", **details):
         previous = record.operation.error

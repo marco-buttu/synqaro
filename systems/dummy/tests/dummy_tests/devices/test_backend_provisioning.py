@@ -152,10 +152,11 @@ def test_http_configuration_and_not_ready_lifecycle(tmp_path):
     store = store_for(tmp_path)
     original_level = logging.getLogger().level
     try:
-        with store.locked(), socket.socket() as control, socket.socket() as data:
+        with store.locked(), socket.socket() as control, socket.socket() as data, socket.socket() as broker:
             control.bind(("127.0.0.1", 0))
             data.bind(("127.0.0.1", 0))
-            store.initialize(settings())
+            broker.bind(("127.0.0.1", 0))
+            store.initialize(settings(nats_url=f"nats://127.0.0.1:{broker.getsockname()[1]}"))
             device = BackendState(store, backend_entry(control.getsockname()[1], data.getsockname()[1]))
             with TestClient(create_app(device)) as http:
                 description = http.get("/description").json()
@@ -235,13 +236,13 @@ def test_cli_rejects_physical_and_missing_targets(tmp_path):
 
 
 def test_backend_foreground_process_restarts_with_new_session(tmp_path):
-    # Control is intentionally unavailable; data and broker must not be contacted.
+    # Reserve unavailable control and broker ports without accepting connections.
+    # The Device must never open a scientific data connection.
     with socket.socket() as control, socket.socket() as data, socket.socket() as broker:
-        control.bind(("127.0.0.1", 0))
-        for sock in (data, broker):
+        for sock in (control, data, broker):
             sock.bind(("127.0.0.1", 0))
-            sock.listen()
-            sock.setblocking(False)
+        data.listen()
+        data.setblocking(False)
         inventory = inventory_for(tmp_path, backend_entry(control.getsockname()[1], data.getsockname()[1]))
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -287,6 +288,5 @@ def test_backend_foreground_process_restarts_with_new_session(tmp_path):
                     process.kill()
                     process.communicate()
         assert sessions[0] != sessions[1]
-        for sock in (data, broker):
-            with pytest.raises(BlockingIOError):
-                sock.accept()
+        with pytest.raises(BlockingIOError):
+            data.accept()
