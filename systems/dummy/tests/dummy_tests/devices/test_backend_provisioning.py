@@ -152,9 +152,11 @@ def test_http_configuration_and_not_ready_lifecycle(tmp_path):
     store = store_for(tmp_path)
     original_level = logging.getLogger().level
     try:
-        with store.locked():
+        with store.locked(), socket.socket() as control, socket.socket() as data:
+            control.bind(("127.0.0.1", 0))
+            data.bind(("127.0.0.1", 0))
             store.initialize(settings())
-            device = BackendState(store, backend_entry())
+            device = BackendState(store, backend_entry(control.getsockname()[1], data.getsockname()[1]))
             with TestClient(create_app(device)) as http:
                 description = http.get("/description").json()
                 assert description["category"] == "backend" and description["hardware_model"] == "fictitious_backend"
@@ -233,9 +235,10 @@ def test_cli_rejects_physical_and_missing_targets(tmp_path):
 
 
 def test_backend_foreground_process_restarts_with_new_session(tmp_path):
-    # Reserve isolated control/data ports; the partial Device does not open them.
+    # Control is intentionally unavailable; data and broker must not be contacted.
     with socket.socket() as control, socket.socket() as data, socket.socket() as broker:
-        for sock in (control, data, broker):
+        control.bind(("127.0.0.1", 0))
+        for sock in (data, broker):
             sock.bind(("127.0.0.1", 0))
             sock.listen()
             sock.setblocking(False)
@@ -284,6 +287,6 @@ def test_backend_foreground_process_restarts_with_new_session(tmp_path):
                     process.kill()
                     process.communicate()
         assert sessions[0] != sessions[1]
-        for sock in (control, data, broker):
+        for sock in (data, broker):
             with pytest.raises(BlockingIOError):
                 sock.accept()
