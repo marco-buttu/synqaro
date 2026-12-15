@@ -102,7 +102,7 @@ def test_backend_read_side_against_real_simulator(tmp_path):
                         await http.get("/state")
                         health = (await http.get("/health")).json()
                         assert health["hardware"] == {"connected": True, "health": "healthy"}
-                        assert health["device"]["ready"] is False
+                        assert health["device"]["ready"] is True
                         assert len(device.client.evidence) == count
                         assert (await http.get("/bandwidth?fresh=true")).json()["value"] == 500
                         assert len(device.client.evidence) > count
@@ -113,7 +113,7 @@ def test_backend_read_side_against_real_simulator(tmp_path):
                             "data_protocol_version": 1}
                         assert (await http.get("/data_clients?fresh=true")).json()["value"] == 0
                         assert (await http.put("/bandwidth", json={"value": 600})).status_code == 422
-                        assert (await http.post("/acquire_single", json={})).status_code == 404
+                        assert (await http.post("/acquire_single", json={})).status_code == 422
                         assert not device.client.read_only
                         schema = (await http.get("/openapi.json")).json()
                         assert "/data_endpoint" in schema["paths"]

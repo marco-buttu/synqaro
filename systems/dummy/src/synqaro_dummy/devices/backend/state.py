@@ -266,8 +266,15 @@ class BackendState:
         hardware_health = "unknown"
         if connected and general.quality == "valid":
             hardware_health = {"ok": "healthy", "fault": "fault", "unknown": "unknown"}[general.value.health]
-        # Full Device readiness awaits acquisition commands and NATS publication.
-        return Health(device=DeviceHealth(health="unhealthy" if self._failed else "degraded", ready=False),
+        # NATS is not a precondition for hardware commands. Readiness requires
+        # verified control evidence; individual commands enforce their own state restrictions.
+        active = self.operations.active
+        ready = bool(not self._failed and not self._closing and connected and self.client.writes_enabled
+                     and general.quality == "valid" and general.value.activity != "unknown"
+                     and "STOP_TIMEOUT" not in general.value.fault_codes
+                     and all(self._current(n).quality == "valid" for n in GROUPS["settings"])
+                     and not (active and (active.operation.status == "unknown" or active.operation.name == "reboot")))
+        return Health(device=DeviceHealth(health="unhealthy" if self._failed else "degraded", ready=ready),
                       hardware=HardwareHealth(connected=connected, health=hardware_health),
                       nats=BrokerHealth(status="disconnected"))
 

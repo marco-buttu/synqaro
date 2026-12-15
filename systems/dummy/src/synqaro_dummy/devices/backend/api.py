@@ -1,5 +1,6 @@
-"""Typed HTTP provisioning, observations and setting operations."""
+"""Typed HTTP provisioning, observations and hardware operations."""
 
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import json
@@ -14,7 +15,7 @@ from pydantic import BaseModel
 from .config import ConfigurationPatch, PublicConfiguration, RevisionConflict
 from synqaro_protocol.client import LocalFailure
 from .operations import (BandwidthRequest, ChannelsRequest, IntegrationTimeRequest,
-                         Operation, Rejected)
+                         Operation, Rejected, StartRequest, StopRequest)
 
 from .state import (
     AcquisitionId, Bandwidth, Channels, Count, DataClients, DataEndpointResponse,
@@ -45,7 +46,7 @@ def create_app(device):
             await device.close()
 
     app = FastAPI(title="Fictitious backend Device", version="0.1.0",
-                  description="Simulator-only. Control-plane observations and setting operations; acquisition commands and NATS publication are not yet available.",
+                  description="Simulator-only. Control-plane observations and operations; NATS publication is not yet available.",
                   lifespan=lifespan)
 
     @app.middleware("http")
@@ -132,9 +133,8 @@ def create_app(device):
                                               "MALFORMED_RESPONSE") else "COMMUNICATION"
             return error(request, 503, category, code, "Current data endpoint could not be verified")
 
-    # Decode the original JSON object again to reject duplicate keys and non-integer
-    # numeric tokens before admission; parsed request models alone cannot detect duplicates.
-    async def set_property(name, body, request):
+    # Pydantic alone cannot detect duplicate keys in the original JSON object.
+    async def original_parameters(request):
         def unique(pairs):
             result = {}
             for key, value in pairs:
@@ -143,11 +143,14 @@ def create_app(device):
                 result[key] = value
             return result
         try:
-            original = json.loads(await request.body(), object_pairs_hook=unique)
-            if type(original["value"]) is not int or original["value"] != body.value:
-                raise ValueError("Expected an exact JSON integer")
-        except (ValueError, KeyError, TypeError):
+            return json.loads(await request.body(), object_pairs_hook=unique)
+        except (ValueError, TypeError):
             raise Rejected(422, "VALIDATION", "INVALID_REQUEST", "Invalid original JSON parameters") from None
+
+    async def set_property(name, body, request):
+        original = await original_parameters(request)
+        if type(original.get("value")) is not int or original["value"] != body.value:
+            raise Rejected(422, "VALIDATION", "INVALID_REQUEST", "Expected an exact JSON integer")
         operation = await device.operations.set(name, body, request.state.correlation_id)
         if operation.status != "succeeded":
             status = 409 if operation.error and operation.error.code in ("BUSY", "HARDWARE_FAULT") else 502
@@ -172,18 +175,45 @@ def create_app(device):
         """Set and verify integration time in ms while idle."""
         return await set_property("integration_time", body, request)
 
+    async def start_operation(name, body, request):
+        await original_parameters(request)
+        return await device.operations.start(name, body, request.state.correlation_id)
+
+    admission_errors = {code: {"model": ErrorResponse} for code in (409, 422, 503)}
+
+    @app.post("/acquire_single", status_code=202, response_model=Operation, responses=admission_errors)
+    async def acquire_single(body: StartRequest, request: Request):
+        """Admit one spectrum acquisition; the retained operation reports its actual outcome."""
+        return await start_operation("acquire_single", body, request)
+
+    @app.post("/acquire_continuous", status_code=202, response_model=Operation, responses=admission_errors)
+    async def acquire_continuous(body: StartRequest, request: Request):
+        """Admit repeated acquisition without a Device-imposed total duration deadline."""
+        return await start_operation("acquire_continuous", body, request)
+
+    @app.post("/stop_acquisition", status_code=202, response_model=Operation, responses=admission_errors)
+    async def stop_acquisition(body: StopRequest, request: Request):
+        """Explicitly stop an untracked acquisition identified by the expected boot and acquisition IDs."""
+        return await start_operation("stop_acquisition", body, request)
+
+    @app.post("/reboot", status_code=202, response_model=Operation, responses=admission_errors)
+    async def reboot(body: StartRequest, request: Request):
+        """Reboot idle hardware or recover from STOP_TIMEOUT; not a Device restart."""
+        return await start_operation("reboot", body, request)
+
     @app.get("/operations/{operation_id}", response_model=Operation,
              responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})
     async def get_operation(operation_id: UUID):
         """Read a retained outcome without hardware I/O."""
         return device.operations.get(operation_id)
 
-    @app.post("/operations/{operation_id}/cancel", response_model=Operation,
-              responses={409: {"model": ErrorResponse}, 404: {"model": ErrorResponse},
-                         422: {"model": ErrorResponse}})
-    async def cancel_operation(operation_id: UUID):
-        """Setting operations cannot be cancelled; no hardware command is sent."""
-        return device.operations.cancel(operation_id)
+    @app.post("/operations/{operation_id}/cancel", status_code=202, response_model=Operation,
+              responses={**admission_errors, 200: {"model": Operation}, 404: {"model": ErrorResponse}})
+    async def cancel_operation(operation_id: UUID, request: Request):
+        """Request cancellation once, using the retained hardware acquisition identity."""
+        task = device.operations._spawn(device.operations.cancel(operation_id, request.state.correlation_id))
+        status, operation = await asyncio.shield(task)
+        return JSONResponse(status_code=status, content=operation.model_dump(mode="json"))
 
     @app.get("/configuration", response_model=PublicConfiguration)
     async def configuration():

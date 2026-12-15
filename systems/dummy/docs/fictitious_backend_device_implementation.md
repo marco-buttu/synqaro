@@ -2,8 +2,8 @@
 
 **Issue:** [#49](https://github.com/marco-buttu/synqaro/issues/49).
 **Authority:** [approved Device design](fictitious_backend_device_design.md).
-**Status:** phase 4a (verified setting operations and retained outcomes); the
-complete Device is not yet implemented or verified.
+**Status:** phase 4b (asynchronous acquisition, stop and reboot operations);
+verification of this increment and NATS publication remain pending.
 
 ## Phase 2: provisioning and startup
 
@@ -170,6 +170,99 @@ scientific data subscription or generic Device runtime is introduced.
 
 ```sh
 .venv/bin/pytest systems/dummy/tests/dummy_tests/devices/test_backend_setting_operations.py \
+  systems/dummy/tests/dummy_tests/devices/test_backend_read_side.py \
+  systems/dummy/tests/dummy_tests/devices/test_backend_provisioning.py
+```
+
+## Phase 4b: asynchronous acquisition, cancellation and maintenance
+
+The maintainer reported that the phase 4a tests passed; its changes are present
+in commit `53fb1ccec8971183ff5905740b44d7f4fc16d6de`. This increment extends
+that same register and the typed HTTP API with:
+
+- `POST /acquire_single` and `POST /acquire_continuous`: fieldless hardware
+  commands, with a client-generated `operation_id` in the HTTP request.
+- `POST /operations/{operation_id}/cancel`: cancel only an attributable,
+  retained acquisition, after fresh boot, named procedure and active identity
+  checks. Setting, maintenance-stop and reboot operations are not cancellable.
+- `POST /stop_acquisition`: explicit maintenance stop of an untracked running
+  acquisition, requiring `operation_id`, `boot_id` and `acquisition_id`.
+- `POST /reboot`: explicit hardware reboot, allowed when verified idle or
+  `STOP_TIMEOUT` is active, never as an implicit recovery command.
+
+All four asynchronous start routes return 202 on admission, not completion.
+Admission errors remain structured 409/422/503 responses. The record is reserved
+before effects and rejects duplicate UUIDs and incompatible work rather than
+queueing it. A task may finish after the HTTP caller disconnects; shutdown never
+sends an implicit hardware stop. The Device does not adopt old executions or
+create an SQDP subscription. The only exceptional reservation transfer is an
+explicit eligible recovery reboot during an unresolved acquisition/stop. The
+previous record remains retained until a different hardware boot is verified,
+then becomes cessation-verified `unknown` unless already terminal.
+
+The operation response preserves the original boot, current attributable named
+acquisition evidence, independent hardware `acquisition_id`, hardware-provided
+start/finish times (when supplied), received time and progress or completed
+spectrum count. A continuous acquisition has no synthesized percentage or
+Device-imposed total deadline. `acquisition` is the latest verified evidence
+for the recorded attempt, not a guarantee it is still current. `result` on
+terminal acquisition contains the attributed terminal evidence. For maintenance
+stop, `succeeded` means cessation of the specified acquisition was verified;
+its result separately reports whether it actually succeeded naturally, failed
+or was cancelled. This does not claim that a particular cancel caused natural
+completion or failure. `stop_timeout` records whether that diagnostic was
+observed during the operation, including after late confirmed cessation;
+`uncertainty` retains the first observed uncertain outcome even if subsequent
+attributable evidence resolves it. The terminal error preserves the original
+hardware failure code when provided. No timestamp is invented for missing
+hardware evidence.
+
+The start acknowledgement contains no acquisition UUID. Associate a new named
+attempt only with an accepted command, unchanged validated boot/session, and
+consistent pre-command and post-command history/activity. Missing or inconsistent
+association cannot be repaired merely by observing another UUID. If already
+associated, a later validated named status in the same boot and identity can
+establish the actual outcome after reconnection. Unknown starts remain unknown
+even when idle is later verified. No modifying request is replayed. Release
+an unresolved reservation only on verified cessation; for an unattributed
+execution this also requires recovered current settings and a writable session.
+An uncertain continuous start without a proved identity may require explicit
+operator recovery rather than unsafe adoption/cancellation.
+
+Cancellation returns 202 for accepted or verified pending stop, 200 for an
+already confirmed cancelled tracked operation, 409 for incompatible/completed
+operations and 404 for absent records. Unverifiable or previously uncertain
+cancellation returns 503 without retransmission. Confirm current acquisition
+identity and boot immediately before a cancel; natural completion may still
+race with the hardware's non-ID-conditional cancel. A `STOP_TIMEOUT` remains
+nonterminal; do not infer cessation from a deadline or a connection closing.
+
+Reboot recovery requires a different validated boot, idle status, fresh
+verified settings and a writable recovered session. Only an attributable
+accepted reboot can become succeeded; changed boot alone leaves the operation
+unknown. An uncertain reboot with no verified new boot remains reserved rather
+than assuming that old-boot idle proves it did not execute. The previous
+acquisition's old outcome is not reconstructed. Hardware enforces the
+preconditions and resets its own settings, counters and spectra; the Device
+neither reapplies settings nor starts acquisitions on recovery.
+
+Device readiness now depends on verified usable control and effective settings,
+not on NATS availability; unknown activity, unresolved uncertainty, reboot or
+`STOP_TIMEOUT` can prevent readiness. Command-specific admission remains
+separate. Without a publisher the Device health remains degraded. Publication
+and its lifecycle/retention integration are still the next increment.
+
+The patch includes independent simulator/API checks for admission, single and
+continuous completion/progress, duplicate and conflicting commands, repeated
+cancellation, Device restart with continued SQDP data, explicit stop identity,
+natural-completion races, lost start/cancel/reboot replies, STOP_TIMEOUT, late
+failure and reboot recovery. These tests are supplied for execution in the
+maintainer's checkout; no passing simulator test, full suite or installed-system
+verification is asserted by the preparation of this patch.
+
+```sh
+.venv/bin/pytest systems/dummy/tests/dummy_tests/devices/test_backend_acquisition_operations.py \
+  systems/dummy/tests/dummy_tests/devices/test_backend_setting_operations.py \
   systems/dummy/tests/dummy_tests/devices/test_backend_read_side.py \
   systems/dummy/tests/dummy_tests/devices/test_backend_provisioning.py
 ```
