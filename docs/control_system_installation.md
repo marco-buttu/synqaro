@@ -159,10 +159,11 @@ From the repository root, set `SYNQARO_SYSTEM_FILE` to that file and set
 managed environments use their own association and ignore this development
 variable. Use temporary inventories and runtime roots when testing.
 
-For the fictitious backend, use the [backend operating guide](../systems/dummy/docs/fictitious_backend_reference.md)
-to create an explicit inventory. The default Dummy inventory remains
-receiver-only; the installed backend test uses a separate inventory and
-isolated installation. No installer or default inventory change is needed.
+New Dummy inventories contain both `receiver-a` and `backend-a`. Existing
+saved inventories are preserved, including receiver-only inventories. See the
+[backend operating guide](../systems/dummy/docs/fictitious_backend_reference.md)
+for explicitly adding the backend to an existing inventory. The installed
+backend test continues to use a separate inventory and isolated installation.
 
 ## Verification
 

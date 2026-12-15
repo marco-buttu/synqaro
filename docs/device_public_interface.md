@@ -6,7 +6,9 @@ Read with [Device architecture](device.md). This document specifies the public b
 
 ## 1. Identity, discovery and boundaries
 
-Each Device owns its hardware connection, maintains current state in memory and provides a direct typed HTTP/JSON API (FastAPI/Pydantic for the prototype). Clients resolve its logical name to an endpoint through the registry and call that endpoint directly. Device paths do not repeat the category or logical name. Use explicit hardware-specific endpoints, not a generic command-name dispatcher or a second capability catalog. Generate OpenAPI and JSON Schema from the public types and routes. Use the same definitions for validation, documentation and discoverable semantics wherever possible.
+Each Device owns its hardware control-plane connection, maintains current state in memory and provides a direct typed HTTP/JSON API (FastAPI/Pydantic for the prototype). Clients resolve its logical name to an endpoint through the registry and call that endpoint directly. Device paths do not repeat the category or logical name. Use explicit hardware-specific endpoints, not a generic command-name dispatcher or a second capability catalog. Generate OpenAPI and JSON Schema from the public types and routes. Use the same definitions for validation, documentation and discoverable semantics wherever possible.
+
+When the approved hardware contract defines a separate read-only scientific data plane, independent consumers may connect directly to it without using the hardware control plane. A model-specific Device endpoint may expose the validated data endpoint and identity needed for that connection. The Device remains responsible for control and supervision, not bulk scientific-data transport. The [approved fictitious backend Device design](../systems/dummy/docs/fictitious_backend_device_design.md) specifies this application without adding a common endpoint or changing the shared protocol.
 
 | Common interface | Responsibility |
 | --- | --- |

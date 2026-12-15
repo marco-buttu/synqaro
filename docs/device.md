@@ -31,7 +31,7 @@ A Synqaro **Device** is the software representation and controller for one physi
 - exposes a versioned, discoverable public interface; and
 - preserves hardware responses, protocol failures, timestamps, correlation data, and other diagnostic detail rather than collapsing them into generic failures.
 
-The Device is the only Synqaro process that communicates directly with its hardware endpoint. Other Devices and services use the Device's public APIs and state publications.
+The Device is the sole Synqaro process that communicates directly with its hardware control plane for normal operation and maintenance. Other Devices and services use the Device's public APIs and state publications for control and supervision. Independent scientific consumers may connect directly to a separate, read-only scientific data plane defined by the approved hardware contract. This does not authorize direct hardware control requests or bypass of Device validation, and does not make the Device a bulk scientific-data transport. See the [fictitious backend Device design](../systems/dummy/docs/fictitious_backend_device_design.md) (issue #49) for the approved application of this boundary.
 
 ### 2.2 Boundary and non-goals
 
@@ -152,9 +152,9 @@ The [public interface](device_public_interface.md#4-commands-and-operation-lifec
 
 ### 8.1 Acquisition and ownership
 
-If the hardware can push telemetry with suitable semantics, the Device receives it. Otherwise, the Device polls at the cadence required by its contract and the supervisory use case.
+If the hardware can push supervisory telemetry with suitable semantics, the Device receives it. Otherwise, the Device polls at the cadence required by its contract and the supervisory use case.
 
-The owning Device performs each physical acquisition once, updates its authoritative in-memory state, and publishes a self-contained state group on NATS. Other Devices do not independently poll the same hardware and do not poll PostgreSQL for current state.
+The owning Device performs each supervisory observation once, updates its authoritative in-memory state, and publishes a self-contained state group on NATS. Other Devices do not independently poll the same hardware control plane and do not poll PostgreSQL for current state. Scientific acquisition and direct data-plane subscriptions are separate from this supervisory state path.
 
 ### 8.2 Mount position example
 
@@ -222,7 +222,7 @@ development: Device -> hardware protocol -> simulator
 production:  Device -> hardware protocol -> physical hardware
 ```
 
-Deployment environments resolve a stable logical hardware name such as `receiver-hardware` to either a simulator endpoint or a physical-hardware endpoint. Only the owning Device sees that endpoint. Other Devices continue to use the owner's stable public identity and API.
+Deployment environments resolve a stable logical hardware name such as `receiver-hardware` to either a simulator control endpoint or a physical-hardware control endpoint. Only the owning Device uses that control endpoint in normal operation. Other Devices continue to use the owner's stable public identity and API. A separate scientific data endpoint may be made available to independent consumers as specified by the approved hardware and Device contracts.
 
 Avoid separate, duplicated full configurations for test and production. Keep one configuration shape and vary environment-specific endpoint resolution and approved values.
 

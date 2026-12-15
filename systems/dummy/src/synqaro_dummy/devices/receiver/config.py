@@ -181,7 +181,7 @@ class ConfigurationStore:
             raise ValueError("Device name does not match configuration")
         self._write(settings, 1, create=True)
 
-    def load(self):
+    def load(self, *, expected_target=None):
         if not self._locked:
             raise RuntimeError("Configuration lock is required")
         fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -205,6 +205,8 @@ class ConfigurationStore:
             raise ValueError("Invalid Device configuration fields") from None
         if settings.name != self.name:
             raise ValueError("Device name does not match configuration")
+        if expected_target is not None and settings.target != expected_target:
+            raise ValueError("Device target changed during selection; retry")
         if fingerprint != settings_hash(settings):
             self._write(settings, revision + 1)
         else:
