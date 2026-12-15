@@ -2,8 +2,9 @@
 
 **Issue:** [#49](https://github.com/marco-buttu/synqaro/issues/49).
 **Authority:** [approved Device design](fictitious_backend_device_design.md).
-**Status:** phase 5 (Core NATS publication); final integration and installed-system
-verification remain pending.
+**Status:** phase 6 (final review, acceptance tests and operating guide); final
+simulator-only acceptance checks passed as reported by the maintainer. See the [operator guide](fictitious_backend_device_reference.md)
+and [final review and verification record](fictitious_backend_device_verification.md).
 
 ## Phase 2: provisioning and startup
 
@@ -330,3 +331,25 @@ as passing integration tests. No final Device conformance is claimed.
   systems/dummy/tests/dummy_tests/devices/test_backend_provisioning.py \
   systems/dummy/tests/dummy_tests/devices/test_receiver_publication.py
 ```
+
+## Phase 6: final review and acceptance preparation
+
+The maintainer reported passing phase 5 tests and pushed commit
+`15d50455c05e656289050d3f88032c4f7b13746f`. Exact counts and skip details were
+not supplied. The [final review](fictitious_backend_device_verification.md) maps
+the twelve approved decisions to concrete implementation and test evidence,
+records the execution checks and compares the two Devices for #50.
+The [operator guide](fictitious_backend_device_reference.md) documents installed
+operation, configuration, independent SQDP consumers and NATS. This increment
+adds cross-plane and fault tests and extends the opt-in installed hardware test
+with an installed Device HTTP/SQDP probe. No production code or shared interface
+changes are made.
+
+On 2026-12-15 the maintainer supplied the final regression output: 798 passed,
+2 opt-in installation tests skipped, and one Starlette deprecation warning.
+Both explicit real-broker tests passed. The extended installed-system test
+initially failed because its new helper call used `cwd` instead of `work`;
+the maintainer corrected that test-only keyword and reported a passing rerun.
+See the [verification record](fictitious_backend_device_verification.md) for
+exact commands, coverage limits and the distinction between recorded output
+and reported success. No further production-code change was made.

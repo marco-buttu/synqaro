@@ -1,4 +1,4 @@
-"""Opt-in installed-package smoke test for the backend (issue #48)."""
+"""Opt-in installed-package smoke test for backend hardware and Device (#48, #49)."""
 
 import json
 import os
@@ -13,6 +13,8 @@ import textwrap
 import time
 
 import pytest
+
+from backend_device_installation_probe import exercise_installed_device
 
 
 REPO = Path(__file__).resolve().parents[3]
@@ -189,6 +191,8 @@ def exercise_installed_backend(launcher, python, *, env, work):
             checked([python, "-I", "-c", CLIENT_PROBE, launcher, inventory, INSTANCE,
                      HARDWARE_ID, control_port, data_port, runtime], env=env, cwd=work,
                     timeout=35)
+            device_config = exercise_installed_device(launcher, python, inventory, INSTANCE,
+                HARDWARE_ID, data_port, env=env, work=work, checked=checked)
             stopped = json.loads(checked([*cli, "stop", INSTANCE], env=env, cwd=work))
             assert stopped["ok"], stopped
             assert process.wait(timeout=10) == 0, log.read_text()
@@ -213,6 +217,7 @@ def exercise_installed_backend(launcher, python, *, env, work):
     assert not (runtime / f"{INSTANCE}.sock").exists()
     assert not (runtime / f"{INSTANCE}.json").exists()
     assert inventory.read_bytes() == original
+    return device_config
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux shell installer and worker")
@@ -256,7 +261,9 @@ def test_installed_backend_end_to_end():
         # launchers and modules must no longer need either package's source tree.
         shutil.copy2(source / "uninstall.sh", work)
         shutil.rmtree(source)
-        exercise_installed_backend(launcher, python, env=env, work=work)
+        device_config = exercise_installed_backend(launcher, python, env=env, work=work)
+        saved_device = device_config.read_bytes()
         checked(["bash", work / "uninstall.sh"], env=env, cwd=work, timeout=30)
         assert not prefix.exists() and not launcher.is_symlink() and not synqaro.is_symlink()
         assert default_inventory.read_bytes() == saved_defaults
+        assert device_config.read_bytes() == saved_device

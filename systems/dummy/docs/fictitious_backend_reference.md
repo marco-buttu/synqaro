@@ -6,6 +6,9 @@ and [SQDP v1 specification](fictitious_backend_data_protocol.md) define its
 behavior. See the [implementation record](fictitious_backend_implementation.md)
 and [verification matrix](fictitious_backend_conformance.md) for evidence and
 limitations. This is a hardware-level guide, not a backend Device interface.
+For normal operation through the Device, use the
+[backend Device operator guide](fictitious_backend_device_reference.md).
+Do not issue direct control requests concurrently with a running Device.
 GUI evaluation is deferred to #54; the receiver frontend remains unchanged.
 
 ## Install and configure
