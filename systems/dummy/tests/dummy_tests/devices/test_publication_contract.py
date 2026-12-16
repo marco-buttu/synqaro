@@ -1,20 +1,13 @@
 """Both Device publisher adapters obey the same notification-loss contract."""
 
-import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
-import json
 from types import SimpleNamespace
 import unittest
 
+from dummy_tests.devices.publication_test_support import Broker, until
 from synqaro_dummy.devices.backend.publication import BackendPublisher
 from synqaro_dummy.devices.receiver.publication import ReceiverPublisher
-
-
-async def until(predicate):
-    async with asyncio.timeout(2):
-        while not predicate():
-            await asyncio.sleep(.002)
 
 
 @dataclass(frozen=True)
@@ -24,45 +17,6 @@ class Payload:
     def model_dump(self, *, mode):
         assert mode == "json"
         return {"value": self.value}
-
-
-class Connection:
-    def __init__(self, disconnected):
-        self.disconnected = disconnected
-        self.is_connected = True
-        self.messages = []
-        self.closed = False
-
-    async def publish(self, subject, payload):
-        if not self.is_connected:
-            raise ConnectionError("Disconnected")
-        self.messages.append((subject, json.loads(payload)))
-
-    async def flush(self, timeout):
-        if not self.is_connected:
-            raise ConnectionError("Disconnected")
-
-    async def close(self):
-        self.closed = True
-        self.is_connected = False
-
-    def on(self, subject):
-        return [message for name, message in self.messages if name == subject]
-
-
-class Broker:
-    def __init__(self, *, lose_first_attempt=False):
-        self.connections = []
-        self.lose_first_attempt = lose_first_attempt
-
-    async def connect(self, url, disconnected):
-        client = Connection(disconnected)
-        self.connections.append(client)
-        if self.lose_first_attempt and len(self.connections) == 1:
-            # A loss/error callback can arrive before connect() returns even
-            # when the client's transport still reports itself connected.
-            await disconnected()
-        return client
 
 
 class PassiveDevice:

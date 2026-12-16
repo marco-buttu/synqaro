@@ -216,7 +216,52 @@ backend. Retain the existing Device-level and real-broker regression tests.
 A real broker test remains necessary to verify transport integration; a
 controlled client is not evidence of actual NATS delivery.
 
-## 5. Implementation and acceptance sequence
+## 5. Reusable public-interface conformance
+
+The framework-only component tests remain independent of Dummy. In addition,
+`systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py`
+runs one common contract against each concrete Device. The test-only
+`DeviceCase` table supplies the simulator fixture, typed configuration, Device
+construction, passive groups, a representative observation and hardware
+operation, expected public fields and model-specific operation context. To
+cover another Dummy Device, supply its case and valid operation values from
+its approved model contract. Do not copy the common assertions or add a
+production abstraction just for the tests.
+
+The four shared scenarios cover:
+
+- atomic configuration validation, stale/no-op/failed changes, file and HTTP
+  consistency, public configuration and OpenAPI privacy, a single effective
+  configuration notification, state revision and correlated structured log;
+- competing HTTP edits with the same revision: only the winning request is
+  saved, acknowledged, notified and logged;
+- passive HTTP reads and periodic state publication against real simulator
+  observations, without additional hardware requests or refreshed timestamps;
+- hardware commands during broker outage, no replay across reconnect, session
+  and sequence continuity on broker reconnect, and preserved configuration
+  but a new session and fresh sequences after restarting the Device.
+
+The support module `publication_test_support.py` supplies only the controlled
+broker transport and bounded asynchronous wait. Reuse it in adapter-level
+tests; keep test support out of the installed framework. The actual Device
+HTTP apps, storage, logging, publication tasks, simulator control connections
+and commands are exercised. The transport is a test double, not a real NATS
+server. Logging is scoped to one Device at a time as in foreground execution;
+this suite is not proof of simultaneous multi-process isolation.
+
+Run from the repository root after development installation:
+
+```bash
+.venv/bin/pytest -ra tests/synqaro/test_device_*.py \
+  systems/dummy/tests/dummy_tests/devices/test_configuration_storage.py \
+  systems/dummy/tests/dummy_tests/devices/test_publication_contract.py \
+  systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py
+```
+
+This focused command does not replace full regression, installed-process and
+real-broker tests; retain those as independent acceptance evidence.
+
+## 6. Implementation and acceptance sequence
 
 1. Extract structured logging; migrate both foreground CLIs and test.
 2. Extract configuration storage; migrate and verify both Devices.
