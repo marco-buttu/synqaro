@@ -2,7 +2,7 @@
 
 - **Issue:** [#58](https://github.com/marco-buttu/synqaro/issues/58), follow-up to the approved [#50 decision](device_reuse_evaluation.md).
 - **Design and interface reference:** [Reusable Device infrastructure](device_infrastructure_design.md).
-- **Status:** implementation and targeted verification complete; final maintainer regression and installed-process re-verification on the acceptance increment remain the merge gate.
+- **Status:** implementation and software acceptance verification complete; merge pending.
 
 ## Implemented increments
 
@@ -12,7 +12,7 @@
 | [3c71a38](https://github.com/marco-buttu/synqaro/commit/3c71a38aac4e18f5730f7478c5a25308c3594740) | Private configuration persistence and both model adapters. |
 | [5ec0911](https://github.com/marco-buttu/synqaro/commit/5ec09116e631ccacd0cf8c8364774f5df674c638) | Shared NATS policy and publication; approved receiver sequence and connection-loss alignments. |
 | [863e166](https://github.com/marco-buttu/synqaro/commit/863e166ac209d3c3c64e317cacb3f6a014f90a19) | Reusable public-interface conformance against both Device implementations. |
-| Acceptance increment | Independent foreground process isolation, framework-only import verification, installed-component import assertions and agent development guidance. No production code changes. |
+| [54b4c4f](https://github.com/marco-buttu/synqaro/commit/54b4c4f696572a091cb278d7349fa169db030aa8) | Independent foreground process isolation, framework-only import verification, installed-component import assertions and agent development guidance. No production code changes. |
 
 ## Verification evidence
 
@@ -72,37 +72,53 @@ reconstructed, source-verified Dummy Device and simulator implementations.
   contracts remain model-owned.
 
 Local full pytest and real-broker/real shell-installation re-execution were
-unavailable (no pytest, nats-py or nats-server in this environment); those
-checks are covered by the maintainer evidence at the conformance revision,
-not claimed as fresh full regression on the acceptance increment. The
-acceptance increment adds an installed-interpreter import assertion to the
-existing real framework installation test, so it must be rerun.
+unavailable (no pytest, nats-py or nats-server in this environment). The
+maintainer subsequently ran the complete suite on the acceptance increment,
+including the revised installed-interpreter import assertion.
 
-## Acceptance checklist and merge gate
+### Final maintainer regression (2026-12-16)
 
-| Criterion | Evidence and remaining action |
-| --- | --- |
-| Reuse without unnecessary duplication | Reviewed the three shared components and both concrete integrations. |
-| Independent execution, restart and testing | Three-process test and common interface scenarios passed. |
-| Hardware contracts, configuration formats and public behavior preserved | Existing maintainer regressions, model-contract and compatibility tests; approved receiver alignments recorded separately. |
-| Broker failures do not block operations or replay commands | Component and common conformance tests, maintainer real-broker tests and multi-process outage test. |
-| Framework independent of Dummy | Verified standalone wheel in a new venv; rerun revised opt-in installation test. |
-| Shared behavior independently verified | Framework-only and Dummy conformance tests; no dependency on a Device runtime. |
-| Existing regression tests remain valid | Maintainer full-suite pass at conformance increment; rerun final suite. |
-| Explicitly approved behavior/dependency changes | Only the approved receiver publication alignments; no new framework dependency or installer change. |
-| Agent development conventions documented | Design reference, reusable test case instructions and limits of the shared components. |
-
-From a clean checkout of the acceptance increment, after development
-installation, the maintainer should run one final complete regression including
-the opt-in real installations:
+The maintainer supplied the complete pytest output for the acceptance revision
+[54b4c4f](https://github.com/marco-buttu/synqaro/commit/54b4c4f696572a091cb278d7349fa169db030aa8)
+on Linux, with Python 3.12.12 and pytest 9.2.0. The branch was up to date
+with its remote.
 
 ```bash
 SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -ra
 ```
 
-Record the resulting counts, failures or skips and any warning before marking
-the final two issue tasks complete and merging. Do not silently skip the real
-broker or installation tests.
+| Check | Result |
+| --- | --- |
+| Complete regression | 829 collected, 829 passed, 0 failed, 0 skipped, 1 warning, 220.14 seconds. |
+| Real Core NATS publication tests | Passed. |
+| Both opt-in real-installation tests | Passed, including the revised framework-only installed-interpreter import assertion. |
+| Independent Device process isolation and framework-only import | Passed. |
+| Existing model, simulator, CLI, API and browser tests | Passed. |
+
+The only warning was the previously reported Starlette TestClient/httpx
+deprecation. No dependency or production-code change is included to address it.
+These results are maintainer-reported verification evidence, not an additional
+full-suite execution in the independent local environment.
+
+## Acceptance checklist and merge gate
+
+| Criterion | Evidence |
+| --- | --- |
+| Reuse without unnecessary duplication | Reviewed the three shared components and both concrete integrations. |
+| Independent execution, restart and testing | Three-process test and common interface scenarios passed. |
+| Hardware contracts, configuration formats and public behavior preserved | Existing maintainer regressions, model-contract and compatibility tests; approved receiver alignments recorded separately. |
+| Broker failures do not block operations or replay commands | Component and common conformance tests, maintainer real-broker tests and multi-process outage test. |
+| Framework independent of Dummy | Verified standalone wheel in a new venv; revised opt-in framework installation test passed. |
+| Shared behavior independently verified | Framework-only and Dummy conformance tests; no dependency on a Device runtime. |
+| Existing regression tests remain valid | Final maintainer regression: 829 passed, including both real-installation tests. |
+| Explicitly approved behavior/dependency changes | Only the approved receiver publication alignments; no new framework dependency or installer change. |
+| Agent development conventions documented | Design reference, reusable test case instructions and limits of the shared components. |
+
+The required final regression, including real-broker and real-installation
+tests, passed with no skipped tests. This record-only update does not modify
+production or test code. The final two issue tasks can be marked complete
+and the branch can proceed through the normal review and merge procedure.
+Re-run the applicable verification if implementation or test code changes.
 
 ## Explicit limits
 
