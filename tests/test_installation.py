@@ -534,8 +534,12 @@ class Scripts(unittest.TestCase):
         # The framework distribution has no model-specific package or assets.
         python = self.prefix / 'current/bin/python'
         check = subprocess.run([str(python), '-I', '-c',
-            'import importlib.util; from simquaro.registry import MODELS; '
-            'assert importlib.util.find_spec("synqaro_dummy") is None and not MODELS'],
+            'import importlib.util, sys; from simquaro.registry import MODELS; '
+            'from synqaro.device.configuration import ConfigurationStore; '
+            'from synqaro.device.logging import DeviceJsonFormatter; '
+            'from synqaro.device.publication import DevicePublisher, connect_nats; '
+            'assert importlib.util.find_spec("synqaro_dummy") is None and not MODELS; '
+            'assert "nats" not in sys.modules and "pydantic" not in sys.modules'],
             env=self.env, capture_output=True, text=True, timeout=10)
         self.assertEqual(check.returncode, 0, check.stderr)
         # Install the system by the same generic local-source procedure as any

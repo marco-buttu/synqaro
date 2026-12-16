@@ -46,8 +46,8 @@ ENVELOPE = {"device_name", "category", "session_id", "schema_version", "sequence
 
 
 @asynccontextmanager
-async def receiver_hardware():
-    model = FictitiousReceiverSimulator(ReceiverConfig())
+async def receiver_hardware(hardware_id="example-receiver-01"):
+    model = FictitiousReceiverSimulator(ReceiverConfig(hardware_id=hardware_id))
     server = HardwareServer(model, "127.0.0.1", 0)
     try:
         await server.start()
@@ -58,11 +58,11 @@ async def receiver_hardware():
 
 
 @asynccontextmanager
-async def backend_hardware():
+async def backend_hardware(hardware_id="backend-a"):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         data_port = sock.getsockname()[1]
-    model = FictitiousBackendSimulator(BackendConfig(hardware_id="backend-a", data_port=data_port))
+    model = FictitiousBackendSimulator(BackendConfig(hardware_id=hardware_id, data_port=data_port))
     server = HardwareServer(model, "127.0.0.1", 0)
     try:
         await model.start("127.0.0.1", server.port)

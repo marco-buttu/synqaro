@@ -1,7 +1,7 @@
 # Reusable Device infrastructure
 
 - **Issue:** [#58 — Implement and verify reusable Device infrastructure](https://github.com/marco-buttu/synqaro/issues/58)
-- **Status:** Design approved by the maintainer on 2026-12-16; implemented incrementally.
+- **Status:** Design approved by the maintainer on 2026-12-16; all three components implemented. See the [acceptance record](device_infrastructure_acceptance.md) for verification and remaining merge gates.
 - **Source baseline:** [`56e9eb56cae94720d685e5fe94217088ccc33e72`](https://github.com/marco-buttu/synqaro/commit/56e9eb56cae94720d685e5fe94217088ccc33e72).
 - **Authority:** [Device reuse decision (#50)](device_reuse_evaluation.md),
   [Device public interface](device_public_interface.md),
@@ -261,7 +261,52 @@ Run from the repository root after development installation:
 This focused command does not replace full regression, installed-process and
 real-broker tests; retain those as independent acceptance evidence.
 
-## 6. Implementation and acceptance sequence
+## 6. Developing another Device
+
+Use this library as a toolbox, not as a mandatory runtime or Device class.
+The concrete integrations in
+`systems/dummy/src/synqaro_dummy/devices/{receiver,backend}/` are working examples,
+not templates for hardware capabilities or system-wide defaults.
+
+1. Read the applicable approved Device, system and hardware contracts following
+   [AGENTS.md](../AGENTS.md). Establish the model's identity, unique Device name,
+   category, state groups, typed settings, public fields and hardware operations.
+   Do not infer hardware capabilities from existing Device code.
+2. Keep the Device construction, hardware client, acquisition and operation
+   execution local to the concrete model. Hold its private configuration lock
+   for its lifetime, supplying model validation and JSON serialization to
+   `ConfigurationStore`. Return only explicitly approved public fields.
+3. Use `device_logging` within its foreground process, passing the instance name,
+   new session identifier and output stream. Never configure root logging on
+   import; never use this process-wide scope concurrently for several Devices.
+4. Instantiate a fresh `DevicePublisher` with that same identity and explicit
+   callbacks for passive observations and policy. Use the control system's
+   client factory and declare the client dependency in that system. Send
+   notifications only after actual state/configuration/operation transitions.
+   Do not put hardware reads or command execution inside publication callbacks.
+5. Verify the independent components, supply a new model case to the
+   public-interface conformance scenarios where applicable, and add independent
+   tests for the new hardware-specific behavior. Use the existing real-broker
+   and foreground-process checks as references, not as substitutes for
+   verification of the new model.
+6. Keep the model independently provisionable, runnable, stoppable and
+   restartable. Each instance has its own configuration file, lock, process
+   scope, session, publisher and subject sequences. Verify that a peer's
+   process crash or hardware outage does not prevent its commands.
+
+Logical categories already permit passive monitoring by category, for example
+`health.backend.*` or `state.receiver.*.*`. The final segment of a state subject
+is a model-defined observation group, not a new cross-Device group. Arbitrary
+Device collections, group command execution, a registry, discovery, supervision,
+orchestrators and GUI changes have not been introduced by this issue.
+
+Preserve the explicit model API and update component tests before changing a
+shared mechanism. Review behavior or dependency changes with the maintainer;
+do not silently align models, generalize the approved protocol or add a
+dependency on a control system. Record evidence, unrun tests and assumptions
+in the repository rather than relying on agent conversation history.
+
+## 7. Implementation and acceptance sequence
 
 1. Extract structured logging; migrate both foreground CLIs and test.
 2. Extract configuration storage; migrate and verify both Devices.
