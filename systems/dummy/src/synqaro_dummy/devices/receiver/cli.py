@@ -1,28 +1,13 @@
 """Provision and run the Dummy receiver Device without an interactive terminal."""
 
 import argparse
-import json
-import logging
 from pathlib import Path
 import sys
 
 from simquaro.configuration import ConfigStore
+from synqaro.device.logging import device_logging
 from .config import ConfigurationStore, Settings, default_path
 from .state import ReceiverState
-
-
-class JsonFormatter(logging.Formatter):
-    def __init__(self, device):
-        super().__init__()
-        self.device = device
-
-    def format(self, record):
-        from datetime import datetime, timezone
-        return json.dumps({"timestamp": datetime.fromtimestamp(record.created, timezone.utc).isoformat(
-            timespec="microseconds").replace("+00:00", "Z"), "level": record.levelname,
-            "device_name": self.device.store.name, "session_id": self.device.session_id,
-            "logger": record.name, "message": record.getMessage(),
-            **getattr(record, "device_fields", {})}, ensure_ascii=True)
 
 
 def _target(inventory_path, name):
@@ -62,16 +47,7 @@ def run(store, entry):
     import uvicorn
     from .api import create_app
     device = ReceiverState(store, entry)
-    handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(JsonFormatter(device))
-    root = logging.getLogger()
-    original_handlers, original_level = root.handlers[:], root.level
-    try:
-        root.handlers[:] = [handler]
-        root.setLevel(settings.log_level)
+    with device_logging(store.name, device.session_id, level=settings.log_level, stream=sys.stdout):
         uvicorn.run(create_app(device), host=settings.http_host, port=settings.http_port,
                     log_config=None, access_log=False)
-    finally:
-        root.handlers[:] = original_handlers
-        root.setLevel(original_level)
     return 0
