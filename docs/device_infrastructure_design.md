@@ -80,36 +80,61 @@ to the component tests, verify that both foreground Devices emit their
 existing structured diagnostics (including correlation IDs on a successful
 configuration update) while continuing to serve HTTP.
 
-## 3. Configuration persistence (next increment)
+## 3. Configuration persistence (second increment)
 
-Extract the matching private-file persistence and revision mechanisms. The
-shared store will be parametrised by a model's validated configuration type,
-with explicit validation/deserialization and serialization functions supplied
-by the model. Its interface responsibilities are:
+Both Devices use `synqaro.device.configuration.ConfigurationStore[T]` for
+matching private-file persistence and revision mechanisms. Construct it with a
+configuration path, Device name, and explicit model callbacks:
+`validate(dict) -> T`, `serialize(T) -> dict` (JSON-compatible effective
+settings without the reserved revision/hash metadata), and `name_of(T) -> str`.
+Use immutable model-validated settings; callbacks must not mutate active
+settings. The component neither imports Pydantic nor knows the model schema.
 
 | Operation | Responsibility |
 | --- | --- |
-| `locked()` | Acquire and release the exclusive configuration file lock. |
-| `initialize()` | Validate and exclusively create a new configuration at revision 1. |
-| `load()` | Validate existing metadata and effective configuration, then detect valid manual changes. |
-| `update()` | Check expected revision, validate the complete candidate, persist atomically and activate only after save. |
+| `locked()` | Acquire and release the exclusive local configuration file lock. Hold it for provisioning or the Device lifetime. |
+| `initialize(settings)` | Check the identity of already model-validated settings and exclusively create revision 1. |
+| `load(check=None)` | Validate metadata, deserialize and validate the effective settings, check identity and optional caller-provided routing, then reconcile a valid manual edit. Return the effective settings. |
+| `update(expected_revision, candidate)` | Check the expected revision, call `candidate(current_settings)` to construct a complete mapping, validate it, and save and activate only an effective change. Raise `RevisionConflict` on a stale revision before constructing the candidate. |
 
-Keep the existing naming and XDG path convention, permissions, lock lifetime,
-bounded/unique-key JSON parsing, deterministic SHA-256 representation,
-revision semantics and atomic creation/replacement. Do not migrate existing
-files or promise stronger power-loss durability. Validate the selected
-identity and any system-provided routing check before an automatic revision
-update during load. The model owns inventory selection, typed settings,
-defaults, public-field policy, hot-edit validation and activation/publication
-decisions. Preserve a no-op or rejected update without rewriting or bumping
-revision. The exact APIs will be exercised against both concrete models
-before integration.
+The store exposes the active `settings`, `revision`, `name` and `path`.
+Model adapters supply callbacks and retain their existing typed `public()`,
+`patch()` and `load(expected_target=...)` interfaces. They specialize the
+storage component, not a Device base class. They own inventory selection, typed
+settings, defaults, public-field allowlists, hot-edit validation and the
+Device's subsequent activation effects and publication decisions.
+The caller serializes updates within the Device process; the local lifetime
+lock is not a thread lock or distributed lock.
 
-Test file ownership/permissions, malformed metadata and JSON, conflicting
-writers and revisions, valid manual edits, no-op updates, failed save,
-all-or-nothing validation, and private/public data separation. Retain
-model-specific configuration tests and verify real existing instance files
-without migration.
+The helper `default_path(name)` retains the naming and XDG convention.
+`read_private_configuration(path)` performs the existing private regular-file,
+owner and bounded-size checks; `decode_configuration(raw)` rejects duplicate
+JSON keys; `configuration_hash(data)` hashes the existing deterministic ASCII
+JSON representation. Dummy's inventory-selection CLI uses the read/decode
+helpers only for the routing hint. The selected model rechecks the target
+under its lifetime lock before any automatic revision write. The CLI's existing
+invalid-JSON error handling remains in Dummy.
+
+The on-disk format, permissions, lock lifetime, SHA-256 representation,
+revision semantics and atomic creation/replacement are unchanged. No migration,
+new dependency, or stronger power-loss durability guarantee is introduced.
+The manual-edit check runs after identity/routing validation. Rejected or
+no-op updates do not rewrite the file or increment its revision. The store
+activates newly saved settings only after the atomic link/replace succeeds;
+the Device retains its existing model-specific post-save effects.
+
+### Verification
+
+Framework-only tests exercise exclusive creation and the canonical hash,
+permissions and symlink rejection, competing writers, malformed metadata and
+bounded/unique-key JSON, valid manual edits, no-op and conflicting revisions,
+validation before save, and simulated pre-commit save failure with temporary
+file cleanup. A shared model-contract test checks both existing canonical
+fingerprints, distinct public fields and nested hot-setting updates, restart,
+private-field filtering, stale revisions and target mismatch before a manual
+revision update. The existing Device tests retain their assertions; the two
+pre-commit failure tests inject the failure at the new shared storage location.
+The existing full regression and installed-system checks remain required.
 
 ## 4. NATS publication (subsequent increment)
 

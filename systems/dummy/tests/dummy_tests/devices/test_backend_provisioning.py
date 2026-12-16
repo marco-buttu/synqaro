@@ -118,7 +118,7 @@ def test_save_failure_keeps_previous_configuration(tmp_path, monkeypatch):
         original = store.path.read_bytes()
         def fail(*args):
             raise OSError("simulated pre-commit failure")
-        monkeypatch.setattr("synqaro_dummy.devices.backend.config.os.replace", fail)
+        monkeypatch.setattr("synqaro.device.configuration.os.replace", fail)
         patch = ConfigurationPatch.model_validate({"configuration_revision": 1, "status": {"cache_ttl_ms": 0}})
         with pytest.raises(OSError):
             store.patch(patch)
