@@ -81,7 +81,7 @@ def test_configuration_failed_save_does_not_activate(tmp_path, monkeypatch):
         original = store.path.read_bytes()
         def fail(*args):
             raise OSError("simulated write failure")
-        monkeypatch.setattr("synqaro_dummy.devices.receiver.config.os.replace", fail)
+        monkeypatch.setattr("synqaro.device.configuration.os.replace", fail)
         with pytest.raises(OSError):
             store.patch(ConfigurationPatch.model_validate({"configuration_revision": 1,
                                                            "frequency": {"cache_ttl_ms": 0}}))

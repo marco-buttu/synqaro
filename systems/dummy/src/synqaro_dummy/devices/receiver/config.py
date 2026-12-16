@@ -1,17 +1,13 @@
 """Receiver Device policy and explicit, atomic instance-file provisioning."""
 
-from contextlib import contextmanager
-import fcntl
-import hashlib
-import json
-import os
-from pathlib import Path
-import re
-import stat
-import tempfile
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+from synqaro.device.configuration import (
+    ConfigurationStore as PrivateConfigurationStore, RevisionConflict, configuration_hash, default_path,
+)
 
 
 Name = Annotated[str, Field(pattern=r"^[a-z0-9_-]{1,48}$")]
@@ -92,126 +88,24 @@ class ConfigurationPatch(StrictModel):
         return self
 
 
-class RevisionConflict(ValueError):
-    pass
-
-
-def default_path(name):
-    if not re.fullmatch(r"[a-z0-9_-]{1,48}", name) or name == "all":
-        raise ValueError("Invalid Device name")
-    xdg = Path(os.environ.get("XDG_CONFIG_HOME", ""))
-    base = xdg if xdg.is_absolute() else Path.home() / ".config"
-    return base / "synqaro" / "devices" / f"{name}.json"
-
-
 def settings_hash(settings):
-    data = json.dumps(settings.model_dump(mode="json"), sort_keys=True,
-                      separators=(",", ":"), ensure_ascii=True, allow_nan=False)
-    return hashlib.sha256(data.encode("ascii")).hexdigest()
+    return configuration_hash(settings.model_dump(mode="json"))
 
 
-def _unique(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("Duplicate JSON key")
-        result[key] = value
-    return result
-
-
-def _safe_file(fd):
-    info = os.fstat(fd)
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise ValueError("Device configuration must be a private regular file owned by this user (mode 0600)")
-
-
-class ConfigurationStore:
-    """One writer holds a local file lock for provisioning or Device lifetime."""
+class ConfigurationStore(PrivateConfigurationStore[Settings]):
+    """Model-specific configuration policy using the shared private store."""
 
     def __init__(self, path, name):
-        default_path(name)  # Validate independently of the selected path.
-        self.path = Path(path).expanduser().absolute()
-        self.name = name
-        self.settings = None
-        self.revision = None
-        self._locked = False
-
-    @contextmanager
-    def locked(self):
-        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        info = self.path.parent.lstat()
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
-            raise ValueError("Use a private Device configuration directory")
-        fd = os.open(str(self.path) + ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
-        try:
-            _safe_file(fd)
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise ValueError("Device configuration is already in use") from None
-            self._locked = True
-            yield self
-        finally:
-            self._locked = False
-            os.close(fd)
-
-    def _write(self, settings, revision, *, create=False):
-        if not self._locked:
-            raise RuntimeError("Configuration lock is required")
-        record = {**settings.model_dump(mode="json"), "configuration_revision": revision,
-                  "configuration_hash": settings_hash(settings)}
-        fd, temporary = tempfile.mkstemp(prefix=".device-", dir=self.path.parent)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                json.dump(record, stream, indent=2, sort_keys=True, allow_nan=False)
-                stream.write("\n")
-                stream.flush()
-                os.fsync(stream.fileno())
-            if create:
-                # Atomic, exclusive creation: never overwrite an existing file.
-                os.link(temporary, self.path)
-            else:
-                os.replace(temporary, self.path)
-            self.settings, self.revision = settings, revision
-        finally:
-            Path(temporary).unlink(missing_ok=True)
-
-    def initialize(self, settings):
-        if settings.name != self.name:
-            raise ValueError("Device name does not match configuration")
-        self._write(settings, 1, create=True)
+        super().__init__(path, name, validate=Settings.model_validate,
+                         serialize=lambda settings: settings.model_dump(mode="json"),
+                         name_of=lambda settings: settings.name)
 
     def load(self, *, expected_target=None):
-        if not self._locked:
-            raise RuntimeError("Configuration lock is required")
-        fd = os.open(self.path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as stream:
-            _safe_file(stream.fileno())
-            raw = stream.read(1_048_577)
-        if len(raw) > 1_048_576:
-            raise ValueError("Device configuration exceeds 1 MiB")
-        data = json.loads(raw, object_pairs_hook=_unique)
-        if not isinstance(data, dict):
-            raise ValueError("Expected a JSON object")
-        revision = data.pop("configuration_revision", None)
-        fingerprint = data.pop("configuration_hash", None)
-        if (type(revision) is not int or revision < 1 or not isinstance(fingerprint, str)
-                or re.fullmatch(r"[0-9a-f]{64}", fingerprint) is None):
-            raise ValueError("Invalid or missing configuration revision/hash metadata")
-        try:
-            settings = Settings.model_validate(data)
-        except ValueError:
-            # Pydantic errors may contain private endpoint strings.
-            raise ValueError("Invalid Device configuration fields") from None
-        if settings.name != self.name:
-            raise ValueError("Device name does not match configuration")
-        if expected_target is not None and settings.target != expected_target:
-            raise ValueError("Device target changed during selection; retry")
-        if fingerprint != settings_hash(settings):
-            self._write(settings, revision + 1)
-        else:
-            self.settings, self.revision = settings, revision
-        return self.settings
+        def check(settings):
+            if expected_target is not None and settings.target != expected_target:
+                raise ValueError("Device target changed during selection; retry")
+
+        return super().load(check=check)
 
     def public(self):
         s = self.settings
@@ -221,16 +115,15 @@ class ConfigurationStore:
                                    operation_retention_count=s.operation_retention_count)
 
     def patch(self, patch):
-        if patch.configuration_revision != self.revision:
-            raise RevisionConflict("Configuration revision mismatch")
-        updates = patch.model_dump(exclude_unset=True, exclude={"configuration_revision"})
-        data = self.settings.model_dump()
-        for key, value in updates.items():
-            if key in ("frequency", "status"):
-                data[key].update(value)
-            else:
-                data[key] = value
-        settings = Settings.model_validate(data)
-        if settings != self.settings:
-            self._write(settings, self.revision + 1)
+        def candidate(current):
+            updates = patch.model_dump(exclude_unset=True, exclude={"configuration_revision"})
+            data = current.model_dump()
+            for key, value in updates.items():
+                if key in ("frequency", "status"):
+                    data[key].update(value)
+                else:
+                    data[key] = value
+            return data
+
+        self.update(patch.configuration_revision, candidate)
         return self.public()

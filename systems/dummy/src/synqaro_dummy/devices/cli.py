@@ -1,36 +1,17 @@
 """Select a concrete Dummy Device using the configured inventory target."""
 
 import argparse
-import json
-import os
 from pathlib import Path
-import stat
 
 from simquaro.configuration import ConfigStore
-from .receiver.config import default_path
-
-
-def _unique(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("Duplicate JSON key")
-        result[key] = value
-    return result
+from synqaro.device.configuration import decode_configuration, default_path, read_private_configuration
 
 
 def _configured_target(path):
     """Read only the routing hint; the selected store validates under its lock."""
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
-        info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-            raise ValueError("Device configuration must be a private regular file owned by this user (mode 0600)")
-        raw = stream.read(1_048_577)
-    if len(raw) > 1_048_576:
-        raise ValueError("Device configuration exceeds 1 MiB")
+    raw = read_private_configuration(path)
     try:
-        data = json.loads(raw, object_pairs_hook=_unique)
+        data = decode_configuration(raw)
     except (ValueError, UnicodeError):
         raise ValueError("Invalid Device configuration JSON") from None
     if not isinstance(data, dict) or not isinstance(data.get("target"), str):
