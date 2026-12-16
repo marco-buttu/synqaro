@@ -136,41 +136,85 @@ revision update. The existing Device tests retain their assertions; the two
 pre-commit failure tests inject the failure at the new shared storage location.
 The existing full regression and installed-system checks remain required.
 
-## 4. NATS publication (subsequent increment)
+## 4. NATS publication (third increment)
 
-Extract the shared best-effort publisher and connection policy without
-introducing command processing or hardware acquisition into the publisher.
-Supply identity, category, session, clock, state group definitions/periods,
-passive snapshot providers, health, notification payloads, diagnostic logging
-and the connector explicitly; the Device does not expose its internal
-object to the shared engine.
+Both Devices use `synqaro.device.publication.DevicePublisher`. This component
+has no dependency on Dummy, Pydantic or nats-py. Construct it with the following
+explicit inputs; the shared engine never receives a Device object.
 
-Keep one bounded connected-only notification queue and independent broker I/O
-task. Periodic state/health snapshots are generated only when due, with the
-existing snapshot/revision/quality/timestamp semantics. No accumulated
-offline traffic, implicit hardware reads, durable queue, acknowledgment or
-replayed operations. Preserve model-specific subjects, groups, payload
-schemas and optional context; for example, preserve backend operation
-correlation IDs without imposing additional fields on receiver events.
+| Input | Responsibility |
+| --- | --- |
+| `device_name`, `category`, `session_id` | Fixed identity for one Device session and its subjects. |
+| `utcnow()` | Supply UTC publication time; scheduling uses the event loop's monotonic clock. |
+| `broker_url()` | Supply the private URL for each connection attempt. |
+| `state_groups` | Declare the model's periodic state subject suffixes. |
+| `periods()` | Return current positive periods in seconds, for those groups and health. |
+| `snapshot(kind)` | Return the JSON-compatible passive state payload for the requested group, including its configuration revision; never acquire hardware. |
+| `health()`, `serialize(model)` | Supply the comparable current health object and serialize typed health/notification payloads into public JSON-compatible mappings. |
+| `log(level, event)` | Report safe structured diagnostic events, without raw library exceptions or private endpoints. |
+| `connector(url, disconnected)` | Asynchronously provide a fresh compatible connected client; the callback reports connection loss or asynchronous library errors. |
 
-The maintainer explicitly approved aligning the receiver with the backend's
-existing sequence and reconnect mechanisms in this increment:
+Use `start()` for the Device lifetime, `connected` for broker health,
+`offer(kind, model, **context)` for nonblocking connected-only notifications,
+`health_changed()` for transitions and `configuration_changed(model)` after
+effective updates (also wakes the task to re-evaluate periods). Use
+`await close()` to cancel the I/O task, discard pending notifications and close
+the client; a closed publisher is not reusable for a new Device session.
+Call these methods on the owning Device event loop. Synchronous callbacks
+must provide passive state and must not perform broker or hardware I/O.
+Callers are responsible for public-field filtering and safe diagnostic
+context. This is not a general-purpose arbitrary-payload redactor.
+
+The separate `connect_nats(url, disconnected, *, client_factory)` function
+implements the established bounded connection policy using a factory supplied
+by the control system. It disables automatic library reconnect and pending
+buffering, routes asynchronous errors to the loss callback, closes failed
+attempts, and does not log private exception details. Each client implements
+`is_connected`, asynchronous `publish`, `flush` and `close`. The fresh-client
+adapter in Dummy imports nats-py only when connecting; no new dependency or
+installation change is required.
+
+Dummy's `devices/publication.py` adapts its typed state/health/configuration
+models, settings and logger to these callbacks. The receiver and backend
+publication modules retain their existing constructors, group definitions and
+lifecycle conventions (including the backend's explicit rejection of a start
+after close). The receiver's groups remain frequency and status; the backend's
+groups remain settings, status and diagnostics. No model-specific payload
+schema, subject, observation timestamp or correlation context is changed.
+
+One bounded connected-only notification queue (256 by default) and independent
+I/O task serve each Device. Periodic observations are produced when due, not
+buffered; missed periodic instants are skipped. A send has a bounded publish
+and transport flush timeout, not a subscriber acknowledgment or durability
+guarantee. Notifications accepted before a connection loss are not replayed
+and counters survive a broker reconnect only within the original session.
+There are no commands, implicit hardware reads, persistent queues or shared
+Device runtime in this component.
+
+### Approved receiver behavior alignments
 
 - Reserve event sequences in enqueue order for the same subject and session.
-  Dropped events consume their own numbers, so receivers observe a gap in
-  the appropriate position (for example, 1, 2, 4 when 3 was lost). Preserve
-  sequence numbers across a broker reconnect, but not a new Device session.
-  Periodic publications reserve new numbers and must not overtake an earlier
-  queued health transition on the same subject.
-- Handle a disconnect reported during connection establishment as a failed
-  connection attempt, as the backend already does, and ignore callbacks
-  from retired connections.
+  When a full queue drops event 3, accepted events 1, 2 and 4 retain sequences
+  1, 2 and 4, rather than the former receiver behavior of 2, 3 and 4.
+  Periodic health snapshots do not overtake earlier queued health transitions.
+- Reject a connection lost during its establishment even when the returned
+  client temporarily reports itself connected. Asynchronous NATS error
+  callbacks now report loss unconditionally, as in the backend, and retired
+  connection callbacks cannot disconnect the active client.
 
-These are approved behavior alignments, not merely a mechanical extraction.
-Add explicit tests for the overflow/gap and loss-during-connect cases, verify
-the receiver and backend independently, and document the actual change.
-Keep the existing nonblocking producer path and broker-outage independence;
-no change to the public interface specification is authorised.
+### Verification
+
+Framework-only tests run with a controlled asynchronous client and no model,
+broker dependency or hardware. They cover connection options and failed
+connect cleanup, publication metadata and hot policy, offline and pending
+notification loss, sequence continuity across reconnect, retired callbacks,
+overflow, periodic health ordering, and bounded transmission time. A reusable
+adapter test exercises both models for the two approved behavior alignments,
+including their distinct subjects and optional operation correlation context.
+Before extraction these two tests fail for the receiver and pass for the
+backend. Retain the existing Device-level and real-broker regression tests.
+A real broker test remains necessary to verify transport integration; a
+controlled client is not evidence of actual NATS delivery.
 
 ## 5. Implementation and acceptance sequence
 
