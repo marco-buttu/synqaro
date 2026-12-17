@@ -114,6 +114,7 @@ Start with the first two steps of the development workflow:
 - [Hardware Protocol](docs/hardware_protocol.md)
 - [Device Architecture](docs/device.md)
 - [Device public interface](docs/device_public_interface.md)
+- [Device registry design](docs/device_registry_design.md)
 - [Control-system separation](docs/control_system_separation.md)
 - [Control-system installation and registration](docs/control_system_installation.md)
 
