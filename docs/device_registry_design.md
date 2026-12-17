@@ -3,7 +3,8 @@
 - **Issue:** [#60](https://github.com/marco-buttu/synqaro/issues/60)
 - **Date:** 2026-12-17
 - **Reviewed baseline:** [`617d49f`](https://github.com/marco-buttu/synqaro/commit/617d49f26f66b95e94547c28af0300c14afa361e)
-- **Status:** design proposal; the architectural directions in Section 1 were agreed in discussion. The detailed specification and verification plan below require final maintainer approval before implementation.
+- **Status:** approved by the maintainer on 2026-12-17; implementation and verification remain pending a separate issue.
+- **Approved design revision:** [`483a156`](https://github.com/marco-buttu/synqaro/commit/483a1569775f8ba4f9122d614ca1f3ae3fb55e82), confirmed in the design discussion after the documentation push.
 
 ## 1. Purpose and agreed direction
 
@@ -20,7 +21,7 @@ The maintainer agreed to the following directions:
 - Expose minimal typed HTTP/JSON discovery interfaces with generated OpenAPI. Clients call Device endpoints directly and obtain passive Device and hardware health from the owning Device, not from the registry.
 - Exercise independent real Device processes on one machine. Preserve the architectural ability to use multiple machines; actual multi-host verification is deferred.
 
-The registry is not a supervisor, orchestrator, health aggregator, command proxy, security authority, hardware inventory importer or mandatory common Device runtime. The remaining sections specify proposed prototype details for review, not additional decisions already approved in discussion.
+The registry is not a supervisor, orchestrator, health aggregator, command proxy, security authority, hardware inventory importer or mandatory common Device runtime. The following sections record the detailed design approved by the maintainer. Examples remain illustrative; details explicitly left to the implementation plan are not frozen contracts. Any material deviation from the approved design requires separate review.
 
 ## 2. Existing boundaries and evidence
 
@@ -125,7 +126,7 @@ Optional expiry cleanup is an optimization only; read correctness must never dep
 
 ### 5.3 Timing and recovery
 
-Recommended prototype defaults for review: 5 s heartbeat, 15 s lease, 2 s bounded request timeout and 5 s maximum interval between retry attempts, configurable for the prototype and deterministic tests. Server owns the heartbeat/lease policy and returns it with a successful registration; ensure positive bounds, heartbeat shorter than lease, and timeout budget below heartbeat interval. Client uses a bounded local retry policy while no server policy is known. Use monotonic time locally, not cross-host clock comparison; no synchronized UTC clocks are assumed. One in-flight registration/renewal/release attempt per Device and bounded backoff (optionally jitter) avoid a task backlog or tight retry loop. Transport errors, rejected registration, timeouts and registry restarts are visible in structured diagnostics; avoid logging private URLs, tokens or unbounded retry noise.
+Approved prototype starting defaults: 5 s heartbeat, 15 s lease, 2 s bounded request timeout and 5 s maximum interval between retry attempts, configurable for the prototype and deterministic tests. Server owns the heartbeat/lease policy and returns it with a successful registration; ensure positive bounds, heartbeat shorter than lease, and timeout budget below heartbeat interval. Client uses a bounded local retry policy while no server policy is known. Use monotonic time locally, not cross-host clock comparison; no synchronized UTC clocks are assumed. One in-flight registration/renewal/release attempt per Device and bounded backoff (optionally jitter) avoid a task backlog or tight retry loop. Transport errors, rejected registration, timeouts and registry restarts are visible in structured diagnostics; avoid logging private URLs, tokens or unbounded retry noise.
 
 - Failure to register or renew does not block or change the Device's hardware readiness, operations, public API, NATS publications, or startup and shutdown of peers. Invalid local registration configuration is a configuration error, but a valid remote service being unavailable is not a fatal startup dependency.
 - While a registry is running, missing renewals expire leases. The Device renews or attempts to register again in its independent task; no queue grows during an outage. If renewal reports unknown lease (including registry restart), retry full registration. Identity or ownership conflicts remain explicit, with bounded retries; never forcibly evict another owner.
@@ -137,7 +138,7 @@ Keep concrete timing defaults and the transport/task implementation adjustable b
 
 ## 6. Proposed public registry and client interfaces
 
-Versioned, typed HTTP/JSON; use generated OpenAPI for the registry itself and for each Device. The interface below is the proposed v1 contract for review. It does not change model-specific Device APIs or require a generic command dispatcher.
+Versioned, typed HTTP/JSON; use generated OpenAPI for the registry itself and for each Device. The interface below records the approved v1 discovery and registration design; precise schema details are assigned to the implementation plan. It does not change model-specific Device APIs or require a generic command dispatcher.
 
 | Method and path | Responsibility |
 | --- | --- |
@@ -217,4 +218,4 @@ Run the existing full regression with explicit real-installation opt-in (`SYNQAR
 
 No Device auto-start/stop or determination of required Device set, orchestration, state aggregation, telemetry storage, event history, GUI, agent vendor/runtime integration, multi-machine verification, high availability, hardware/production security or scale benchmark. Do not depend on the registry for direct control. Revisit only with evidence and explicit scope approval.
 
-Once this complete document is approved and recorded in the repository, close the design issue through the normal review process. Open a separately scoped implementation issue and develop in small increments: (1) declared inventory and lease state with independent tests; (2) typed registry service and discovery; (3) optional compositional registration client and incremental integration into both Device models; (4) real single-host multi-process verification, full regression, installation and documentation. No implementation is authorized by this draft alone.
+This record documents the maintainer's approval of the complete design. Complete the design issue through the normal review and merge process. Open a separately scoped implementation issue and develop in small increments: (1) declared inventory and lease state with independent tests; (2) typed registry service and discovery; (3) optional compositional registration client and incremental integration into both Device models; (4) real single-host multi-process verification, full regression, installation and documentation. Approval of this design does not authorize implementation until the follow-up scope is opened and explicitly approved.

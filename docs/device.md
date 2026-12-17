@@ -130,8 +130,7 @@ The registry is not a command proxy. It does not conceal direct Device failures 
 
 Registration and lease health are application-level concepts. A successful HTTP connection, TCP keepalive, NATS connection, or other transport check proves only that some transport path is present; it does not prove that the Device is ready or that its hardware is connected and valid.
 
-The registry implementation, lease rules, cache invalidation behavior, high availability, and failover semantics remain open.
-See the [Device registry design](device_registry_design.md) (issue #60) for the proposed prototype directory, lease, grouping and verification decisions; implementation and verification are tracked separately.
+See the [Device registry design](device_registry_design.md) (issue #60) for the approved prototype directory, lease, grouping, resolution and verification decisions. Implementation and verification are tracked separately; high availability and failover remain open.
 
 ## 7. Commands and operations
 
