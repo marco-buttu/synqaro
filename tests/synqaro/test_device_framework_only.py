@@ -21,6 +21,10 @@ sys.path.insert(0, sys.argv[1])
 from synqaro.device.configuration import ConfigurationStore
 from synqaro.device.logging import DeviceJsonFormatter
 from synqaro.device.publication import DevicePublisher, connect_nats
+from synqaro.registry.client import RegistryClient, HttpTransport
+from synqaro.registry.registration import RegistrationWorker
+from synqaro.registry.inventory import Inventory
+from synqaro.registry.leases import Registry
 from simquaro.registry import MODELS
 assert not MODELS
 for name in ("synqaro_dummy", "nats", "pydantic", "fastapi", "uvicorn"):
