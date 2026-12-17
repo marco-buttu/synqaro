@@ -1,4 +1,4 @@
-"""Application CLI; optional GUI dependencies are loaded only on launch."""
+"""Application CLI; optional web dependencies are loaded only on launch."""
 
 import argparse
 import json
@@ -52,9 +52,16 @@ def main(argv=None, *, runtime_root=None):
     install.add_argument('source', type=Path, metavar='DIRECTORY')
     device = commands.add_parser('device', help='run Device commands supplied by the installed system', allow_abbrev=False)
     device.add_argument('arguments', nargs=argparse.REMAINDER)
+    from synqaro.registry.cli import add_registry_parser
+    add_registry_parser(commands)
     try:
         args = parser.parse_args(arguments)
         config_path = args.config
+        if args.command == 'registry':
+            if config_path is not None:
+                raise _Usage('Registry requires its own --inventory, not --config')
+            from synqaro.registry.cli import run_registry
+            return run_registry(args, emit=emit)
         if args.command == 'install':
             from synqaro.installation import install_system
             result = install_system(args.source, config_path=config_path)
