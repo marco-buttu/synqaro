@@ -10,6 +10,8 @@ import time
 from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
 
+from tests.installed_registry import foreground, installed_registry
+
 
 DEVICE_NAME = "spectrometer-install-test"
 DEVICE_CONFIG = Path("synqaro/devices") / f"{DEVICE_NAME}.json"
@@ -157,6 +159,50 @@ DEVICE_PROBE = textwrap.dedent('''\
 ''')
 
 
+# Run this caller under the installed interpreter with -I, using the same
+# installed framework as the directory and the opted-in Device.
+DISCOVERY_PROBE = textwrap.dedent('''\
+    from contextlib import closing
+    from pathlib import Path
+    import json
+    import sys
+    import sysconfig
+    import time
+    import synqaro.registry.client as discovery
+
+    url, base, name = sys.argv[1:]
+    assert Path(discovery.__file__).resolve().is_relative_to(Path(sysconfig.get_path("purelib")).resolve())
+    with closing(discovery.RegistryClient(url, timeout_ms=800)) as client, closing(discovery.HttpTransport()) as direct:
+        deadline = time.monotonic() + 12
+        while not client.get(name).registered:
+            assert time.monotonic() < deadline, "Installed Device did not register"
+            time.sleep(.05)
+        first = client.resolve(name).record
+        live = first.registration
+        assert live.base_url == base and first.groups == ("installed",)
+        assert (first.category, first.hardware_model) == ("backend", "fictitious_backend")
+        # Start after receipt and allow for the registry rounding down. A
+        # matching live session beyond this bound requires refreshed ownership.
+        after_first_lease = time.monotonic() + (live.expires_in_ms + 1) / 1000
+        while time.monotonic() < after_first_lease:
+            assert client.resolve(name).record.registration.session_id == live.session_id
+            time.sleep(.1)
+        resolution = client.resolve(name)
+        current = resolution.record.registration
+        assert (current.session_id, current.base_url) == (live.session_id, base)
+        def get(path):
+            status, body = direct.request("GET", current.base_url, path, None, timeout_ms=1500)
+            assert status == 200, (path, status)
+            return json.loads(body)
+        assert resolution.is_valid(time.monotonic())
+        assert get("/description") == dict(name=name, category="backend", hardware_model="fictitious_backend",
+                session_id=live.session_id, device_version=live.device_version, api_version="1", openapi=live.openapi)
+        assert "put" in get(live.openapi)["paths"]["/bandwidth"]
+        assert get("/health")["hardware"]["connected"]
+        assert resolution.is_valid(time.monotonic())
+''')
+
+
 def exercise_installed_device(launcher, python, inventory, instance, hardware_id, data_port,
                               *, env, work, checked):
     """Use an isolated HTTP port and a deliberately unavailable broker."""
@@ -208,5 +254,17 @@ def exercise_installed_device(launcher, python, inventory, instance, hardware_id
             released.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             released.bind(("127.0.0.1", port))
             released.listen()
+        # Reopen the standalone instance with the same private configuration.
+        before = device_config.read_bytes()
+        declared = work / "declared-devices.json"
+        declared.write_text(json.dumps({"schema_version": 1, "devices": [
+            {"name": DEVICE_NAME, "category": "backend", "hardware_model": "fictitious_backend",
+             "groups": ["installed"]}]}))
+        with installed_registry(synqaro, declared, work=work, env=env) as url:
+            with foreground([*cli, "run", DEVICE_NAME, "--registry-url", url, "--advertise-url", base],
+                            env=env, work=work, log_name="registered-device.log"):
+                checked([python, "-I", "-c", DISCOVERY_PROBE, url, base, DEVICE_NAME],
+                        env=env, cwd=work, timeout=20)
+        assert device_config.read_bytes() == before
     assert json.loads(device_config.read_text())["health_publication_period_ms"] == 750
     return device_config
