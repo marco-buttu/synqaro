@@ -1,9 +1,10 @@
 """Single-host discovery acceptance using independent CLI processes and direct HTTP."""
 
 import asyncio
-from contextlib import AsyncExitStack, closing, contextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, closing, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import shutil
 import signal
 from threading import Thread
 import time
@@ -26,6 +27,54 @@ from synqaro_dummy.devices.receiver.state import Health as ReceiverHealth
 
 def origin(port):
     return f"http://127.0.0.1:{port}"
+
+
+@asynccontextmanager
+async def real_nats_subscriber(nats, executable, port):
+    """Own an isolated loopback broker and an ordinary Core NATS subscriber."""
+    process = await asyncio.create_subprocess_exec(
+        executable, "-a", "127.0.0.1", "-p", str(port),
+        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+    client = None
+    try:
+        async with asyncio.timeout(8):
+            while process.returncode is None:
+                try:
+                    client = await nats.connect(f"nats://127.0.0.1:{port}",
+                                                allow_reconnect=False, max_reconnect_attempts=1,
+                                                reconnect_time_wait=.05, connect_timeout=.2)
+                    break
+                except Exception:
+                    await asyncio.sleep(.05)
+        assert client is not None and process.returncode is None, "Test broker did not start"
+        yield client
+    finally:
+        try:
+            if client is not None:
+                await asyncio.wait_for(client.close(), timeout=5)
+        finally:
+            if process.returncode is None:
+                process.terminate()
+                try:
+                    await asyncio.wait_for(process.wait(), timeout=5)
+                except TimeoutError:
+                    process.kill()
+                    await process.wait()
+                    raise AssertionError("Test broker did not stop promptly")
+
+
+async def published_value(subscription, case, name, session, value, *, after=0):
+    """Require a fresh, valid observation from the expected Device session."""
+    async with asyncio.timeout(8):
+        while True:
+            payload = json.loads((await subscription.next_msg(timeout=5)).data)
+            assert payload["device_name"] == name and payload["category"] == case.category
+            assert payload["session_id"] == session
+            assert type(payload["sequence"]) is int and payload["sequence"] > 0
+            observation = case.observation(payload)
+            if (payload["sequence"] > after and observation["quality"] == "valid"
+                    and observation["value"] == value):
+                return payload["sequence"]
 
 
 async def direct_command(http, case, value):
@@ -241,7 +290,15 @@ def test_independent_processes_discover_recover_and_relocate(tmp_path):
     asyncio.run(exercise_processes(tmp_path))
 
 
-async def exercise_processes(root):
+def test_independent_processes_preserve_real_nats_during_registry_outage(tmp_path):
+    nats = pytest.importorskip("nats", reason="Install nats-py for actual broker verification")
+    executable = shutil.which("nats-server")
+    if not executable:
+        pytest.skip("Install nats-server for actual broker verification")
+    asyncio.run(exercise_processes(tmp_path, real_broker=(nats, executable)))
+
+
+async def exercise_processes(root, *, real_broker=None):
     receiver, backend = CASES
     cases = (receiver, receiver, backend)
     names = ("receiver-one", "receiver-two", "backend-one")
@@ -297,6 +354,22 @@ async def exercise_processes(root):
         assert len(set(sessions.values())) == 3
         first_owner = await current_owner(directory, peers[0], names[0])
 
+        if real_broker is not None:
+            # Keep the broker absent through initial Device startup, then
+            # observe genuine state publication before losing only the registry.
+            nats, executable = real_broker
+            broker_port = broker.getsockname()[1]
+            broker.close()
+            broker_resources = await resources.enter_async_context(AsyncExitStack())
+            subscriber = await broker_resources.enter_async_context(
+                real_nats_subscriber(nats, executable, broker_port))
+            subscriptions = [await subscriber.subscribe(
+                f"state.{case.category}.{name}.{case.representative_group}")
+                for case, name in zip(cases, names)]
+            await subscriber.flush(timeout=2)
+            sequences = [await published_value(sub, case, name, sessions[name], case.values[1])
+                         for sub, case, name in zip(subscriptions, cases, names)]
+
         server[0].terminate()
         await asyncio.wait_for(server[0].wait(), timeout=10)
         with pytest.raises(DiscoveryError) as lost:
@@ -304,6 +377,14 @@ async def exercise_processes(root):
         assert lost.value.code == "TRANSPORT_FAILURE"
         for peer, case in zip(peers, cases):
             await direct_command(peer[1], case, case.values[2])
+        if real_broker is not None:
+            # The command values were not published before this outage. A
+            # matching later observation proves delivery while discovery fails.
+            sequences = [await published_value(sub, case, name, sessions[name], case.values[2], after=seq)
+                         for sub, case, name, seq in zip(subscriptions, cases, names, sequences)]
+            with pytest.raises(DiscoveryError) as still_lost:
+                directory.list()
+            assert still_lost.value.code == "TRANSPORT_FAILURE"
 
         # Pause the three Device processes only for the empty-directory observation.
         # This eliminates the race between HTTP startup and automatic renewal.
@@ -323,6 +404,18 @@ async def exercise_processes(root):
         owner = await current_owner(directory, peers[0], names[0])
         assert owner.lease_id != first_owner.lease_id
         reject_stale_owner(directory, names[0], first_owner)
+
+        if real_broker is not None:
+            # Recovery must not change the Device sessions or reset publication
+            # sequences. Deliver one more distinct value after re-registration.
+            for case, name, sub, seq in zip(cases, names, subscriptions, sequences):
+                assert await verified_command(directory, name, case, case.values[1]) == sessions[name]
+                await published_value(sub, case, name, sessions[name], case.values[1], after=seq)
+            # Also exercise a real broker loss while the registry stays live.
+            await broker_resources.aclose()
+            for peer in peers:
+                await wait_health(peer, ready=True)
+            check_directory(directory, names, inactive)
 
         # Losing hardware changes only that Device's direct health. Observe
         # it registered beyond its previous lease to prove renewal continues.
@@ -372,3 +465,9 @@ async def exercise_processes(root):
         assert await verified_command(directory, names[0], receiver, receiver.values[1]) not in sessions.values()
         assert await verified_command(directory, names[2], backend, backend.values[2]) == sessions[names[2]]
     assert {p: p.read_bytes() for p in originals} == originals
+    # Check the actual foreground process logs, not only response schemas or
+    # object representations, for both the original and recovered lease token.
+    for path in (*root.glob("*.jsonl"), *root.glob("*.stderr")):
+        content = path.read_bytes()
+        assert first_owner.lease_id.encode() not in content, path.name
+        assert owner.lease_id.encode() not in content, path.name
