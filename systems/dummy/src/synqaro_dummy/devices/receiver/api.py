@@ -28,14 +28,22 @@ class ErrorResponse(BaseModel):
     error: ErrorDetail
 
 
-def create_app(device):
+def create_app(device, *, registration=None):
     @asynccontextmanager
     async def lifespan(app):
-        await device.start()
         try:
+            await device.start()
+            if registration is not None:
+                registration.start()
             yield
         finally:
-            await device.close()
+            try:
+                if registration is not None:
+                    # The worker bounds its shutdown wait; keep the event
+                    # loop available while it attempts a matching release.
+                    await asyncio.to_thread(registration.stop)
+            finally:
+                await device.close()
 
     app = FastAPI(title="Fictitious receiver Device", version="0.1.0",
                   description="Simulator-only. Core NATS live publication is best-effort and independent of HTTP operation.",

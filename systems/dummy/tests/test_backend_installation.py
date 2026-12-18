@@ -261,6 +261,9 @@ def test_installed_backend_end_to_end():
         # launchers and modules must no longer need either package's source tree.
         shutil.copy2(source / "uninstall.sh", work)
         shutil.rmtree(source)
+        help_text = checked([synqaro, "device", "run", "--help"], env=env, cwd=work)
+        for option in ("--device-config", "--registry-url", "--advertise-url"):
+            assert option in help_text
         device_config = exercise_installed_backend(launcher, python, env=env, work=work)
         saved_device = device_config.read_bytes()
         checked(["bash", work / "uninstall.sh"], env=env, cwd=work, timeout=30)

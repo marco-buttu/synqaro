@@ -5,6 +5,7 @@ from pathlib import Path
 
 from simquaro.configuration import ConfigStore
 from synqaro.device.configuration import decode_configuration, default_path, read_private_configuration
+from .discovery import add_registration_arguments, registration_options
 
 
 def _configured_target(path):
@@ -30,6 +31,7 @@ def main(arguments=None, *, inventory_path=None):
     run_command = commands.add_parser("run", help="run one Device in the foreground", allow_abbrev=False)
     run_command.add_argument("name")
     run_command.add_argument("--device-config", type=Path)
+    add_registration_arguments(run_command)
     args = parser.parse_args(arguments)
     default = default_path(args.name)
     path = Path(args.device_config or default).expanduser().absolute()
@@ -56,5 +58,7 @@ def main(arguments=None, *, inventory_path=None):
         # Recheck the routing hint under the lifetime lock before any revision
         # update. Model-specific validation rejects mismatched configuration
         # shapes; in particular a backend file is not a receiver configuration.
-        store.load(expected_target=target)
-        return run(store, entry)
+        settings = store.load(expected_target=target)
+        registration = registration_options(args.registry_url, args.advertise_url,
+                                            listener_port=settings.http_port)
+        return run(store, entry, registration=registration)

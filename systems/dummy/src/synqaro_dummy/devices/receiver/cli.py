@@ -6,6 +6,7 @@ import sys
 
 from simquaro.configuration import ConfigStore
 from synqaro.device.logging import device_logging
+from ..discovery import add_registration_arguments, make_registration, registration_options
 from .config import ConfigurationStore, Settings, default_path
 from .state import ReceiverState
 
@@ -28,6 +29,7 @@ def main(arguments=None, *, inventory_path=None):
     run_command = commands.add_parser("run", help="run one Device in the foreground", allow_abbrev=False)
     run_command.add_argument("name")
     run_command.add_argument("--device-config", type=Path)
+    add_registration_arguments(run_command)
     args = parser.parse_args(arguments)
     store = ConfigurationStore(args.device_config or default_path(args.name), args.name)
     with store.locked():
@@ -38,16 +40,19 @@ def main(arguments=None, *, inventory_path=None):
             return 0
         settings = store.load()
         entry = _target(inventory_path, settings.target)
-        return run(store, entry)
+        registration = registration_options(args.registry_url, args.advertise_url,
+                                            listener_port=settings.http_port)
+        return run(store, entry, registration=registration)
 
 
-def run(store, entry):
+def run(store, entry, *, registration=None):
     settings = store.settings
     # Uvicorn is already an explicit managed-environment web dependency.
     import uvicorn
     from .api import create_app
     device = ReceiverState(store, entry)
     with device_logging(store.name, device.session_id, level=settings.log_level, stream=sys.stdout):
-        uvicorn.run(create_app(device), host=settings.http_host, port=settings.http_port,
+        worker = make_registration(device, settings, registration)
+        uvicorn.run(create_app(device, registration=worker), host=settings.http_host, port=settings.http_port,
                     log_config=None, access_log=False)
     return 0

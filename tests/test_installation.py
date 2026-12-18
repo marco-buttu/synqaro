@@ -23,6 +23,9 @@ import unittest
 import urllib.error
 import urllib.request
 import zipfile
+from uuid import uuid4
+
+from tests.installed_registry import installed_registry
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -44,6 +47,7 @@ class Scripts(unittest.TestCase):
         self.env.update(HOME=str(self.home), XDG_DATA_HOME='', XDG_CONFIG_HOME='')
         self.env.pop('PYTHONPATH', None)
         self.env.pop('PYTHONHOME', None)
+        self.env.pop('SYNQARO_SYSTEM_FILE', None)
         self.prefix = self.home / '.local/share/synqaro'
         self.launcher = self.home / '.local/bin/simquaro'
         self.gui_launcher = self.home / '.local/bin/synqaro'
@@ -484,6 +488,51 @@ class Scripts(unittest.TestCase):
                 if slave is not None:
                     os.close(slave)
 
+    def check_registry_without_associated_system(self):
+        work = self.home
+        inventory = work / "declared.json"
+        name = "pump-17"
+        declaration = {"name": name, "category": "fluid", "hardware_model": "pump-v3",
+                       "groups": ["circulation"]}
+        inventory.write_text(json.dumps({"schema_version": 1, "devices": [declaration]}))
+        association = self.prefix / "current/synqaro-system.json"
+        self.assertFalse(association.exists())
+        help_result = subprocess.run([self.gui_launcher, "registry", "run", "--help"],
+                                     env=self.env, cwd=work, capture_output=True, text=True, timeout=10)
+        self.assertEqual(help_result.returncode, 0, help_result.stderr)
+        for option in ("--inventory", "--heartbeat-ms", "--lease-ms", "--request-timeout-ms", "--retry-max-ms"):
+            self.assertIn(option, help_result.stdout)
+        with installed_registry(self.gui_launcher, inventory, work=work, env=self.env) as origin:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+            def get(path):
+                with opener.open(origin + path, timeout=2) as response:
+                    return json.load(response)
+
+            record = dict(declaration, registered=False, registration=None)
+            self.assertEqual(get("/devices"), {"schema_version": 1, "devices": [record]})
+            self.assertEqual(get("/devices/" + name), record)
+            self.assertEqual(get("/groups"), {"schema_version": 1, "groups": [
+                {"name": "circulation", "members": [name]}]})
+            advertisement = {"name": "undeclared", "category": "fluid", "hardware_model": "pump-v3",
+                             "device_version": "1", "api_version": "1", "session_id": str(uuid4()),
+                             "openapi": "/openapi.json", "base_url": "http://127.0.0.1:8081"}
+            registration = urllib.request.Request(origin + "/registrations", data=json.dumps(advertisement).encode(),
+                                                  headers={"Content-Type": "application/json"})
+            for request in (origin + "/devices/undeclared", registration):
+                with self.assertRaises(urllib.error.HTTPError) as unknown:
+                    opener.open(request, timeout=2)
+                with unknown.exception as response:
+                    self.assertEqual(response.code, 404)
+                    self.assertEqual(json.load(response)["error"]["code"], "UNKNOWN_DEVICE")
+            self.assertEqual(get("/devices")["devices"], [record])
+        inventory.write_text('{"schema_version": 99, "devices": []}')
+        invalid = subprocess.run([self.gui_launcher, "--json", "registry", "run", "--inventory", inventory],
+                                 env=self.env, cwd=work, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(invalid.returncode, 0)
+        self.assertEqual(json.loads(invalid.stdout)["error"]["code"], "INVALID_REQUEST")
+        self.assertFalse(association.exists())
+
     @unittest.skipUnless(os.environ.get('SYNQARO_REAL_INSTALL_TEST') == '1',
                          'enable explicitly for real pip/venv installation')
     def test_real_install_reinstall_and_removal(self):
@@ -542,6 +591,7 @@ class Scripts(unittest.TestCase):
             'assert "nats" not in sys.modules and "pydantic" not in sys.modules'],
             env=self.env, capture_output=True, text=True, timeout=10)
         self.assertEqual(check.returncode, 0, check.stderr)
+        self.check_registry_without_associated_system()
         # Install the system by the same generic local-source procedure as any
         # control system. Keep the unrelated existing inventory intact.
         system_source = self.home / 'control system source'

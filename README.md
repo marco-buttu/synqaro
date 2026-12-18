@@ -126,4 +126,5 @@ Start with the first two steps of the development workflow:
 - [Fictitious backend operation and communication](systems/dummy/docs/fictitious_backend_reference.md)
 - [Fictitious backend contract-conformance matrix](systems/dummy/docs/fictitious_backend_conformance.md)
 - [Developer verification](systems/dummy/docs/getting_started.md#scope-and-developer-verification)
+- [Run the Device registry and discover Devices](docs/device_registry.md)
 - [Simquaro operator guide](docs/simquaro.md)

@@ -29,15 +29,19 @@ def loopback_socket():
     return sock
 
 
+def foreground(root, environment, inventory, name, device_config, port, suffix, *options):
+    return foreground_cli(root, environment, f"{name}-{suffix}", port, "--config", inventory,
+                          "device", "run", name, "--device-config", device_config, *options)
+
+
 @asynccontextmanager
-async def foreground(root, environment, inventory, name, device_config, port, suffix):
+async def foreground_cli(root, environment, label, port, *arguments):
     """Run the actual foreground CLI and capture its separate process logs."""
-    stdout = root / f"{name}-{suffix}.jsonl"
-    stderr = root / f"{name}-{suffix}.stderr"
+    stdout = root / f"{label}.jsonl"
+    stderr = root / f"{label}.stderr"
     with stdout.open("wb") as output, stderr.open("wb") as errors:
         process = await asyncio.create_subprocess_exec(
-            sys.executable, "-m", "synqaro", "--config", str(inventory), "device", "run",
-            name, "--device-config", str(device_config), cwd=root, env=environment,
+            sys.executable, "-m", "synqaro", *map(str, arguments), cwd=root, env=environment,
             stdout=output, stderr=errors,
         )
         try:
@@ -52,7 +56,7 @@ async def foreground(root, environment, inventory, name, device_config, port, su
                 except TimeoutError:
                     process.kill()
                     await process.wait()
-                    raise AssertionError(f"{name} failed to shut down")
+                    raise AssertionError(f"{label} failed to shut down")
 
 
 async def wait_health(running, *, ready):
@@ -75,6 +79,59 @@ async def wait_health(running, *, ready):
         pass
     raise AssertionError(f"Device did not reach ready={ready}: "
                          f"{stdout.read_text(errors='replace')[-2000:]}\n{stderr.read_text(errors='replace')[-2000:]}")
+
+
+def process_environment(root):
+    system = root / "system.json"
+    system.write_text(json.dumps({"name": "dummy", "distribution": "synqaro-dummy",
+                                 "initializer": "synqaro_dummy.registration:initialize"}))
+    home = root / "home"
+    home.mkdir()
+    env = os.environ.copy()
+    env.pop("PYTHONHOME", None)
+    env.update(
+        HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_DATA_HOME=str(home / ".local/share"),
+        SYNQARO_SYSTEM_FILE=str(system), PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1",
+        PYTHONPATH=os.pathsep.join((str(REPO / "src"), str(REPO / "systems/dummy/src"))),
+    )
+    return env
+
+
+async def provision_peers(root, resources, cases, names, url):
+    hardware_stacks = []
+    entries = {}
+    configs = []
+    targets = []
+    for case, name in zip(cases, names):
+        stack = await resources.enter_async_context(AsyncExitStack())
+        hardware_stacks.append(stack)
+        model_config, control_port = await stack.enter_async_context(
+            case.hardware(hardware_id=f"{name}-hardware"))
+        target = f"{name}-target"
+        targets.append(target)
+        entries[target] = InventoryEntry(InstanceConfig(
+            target, case.model, "127.0.0.1", control_port, model_config), "simulator")
+        configs.append(root / f"{name}.json")
+    inventory = ConfigStore(root / "inventory.json")
+    snapshot = inventory.initialize()
+    inventory.save(entries, expected_revision=snapshot.revision)
+
+    # Reserve different HTTP ports simultaneously before handing
+    # them over to the independent foreground processes.
+    sockets = [loopback_socket() for _ in cases]
+    try:
+        ports = [sock.getsockname()[1] for sock in sockets]
+        for case, name, target, path, port in zip(cases, names, targets, configs, ports):
+            store = case.config.ConfigurationStore(path, name)
+            timing = case.config.Timing(acquisition_period_ms=100, publication_period_ms=50)
+            with store.locked():
+                store.initialize(case.config.Settings(
+                    name=name, target=target, http_port=port, nats_url=url,
+                    **case.model_fields, **{group: timing for group in case.groups}))
+    finally:
+        for sock in sockets:
+            sock.close()
+    return hardware_stacks, inventory, configs, ports, targets
 
 
 class DeviceProcessIsolation(IsolatedAsyncioTestCase):
@@ -123,56 +180,14 @@ class DeviceProcessIsolation(IsolatedAsyncioTestCase):
         names = ("receiver-one", "receiver-two", "backend-one")
         with TemporaryDirectory(prefix="sq-isolation-") as temporary, loopback_socket() as broker:
             root = Path(temporary)
-            system = root / "system.json"
-            system.write_text(json.dumps({"name": "dummy", "distribution": "synqaro-dummy",
-                                         "initializer": "synqaro_dummy.registration:initialize"}))
-            home = root / "home"
-            home.mkdir()
-            env = os.environ.copy()
-            env.pop("PYTHONHOME", None)
-            env.update(
-                HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_DATA_HOME=str(home / ".local/share"),
-                SYNQARO_SYSTEM_FILE=str(system), PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1",
-                PYTHONPATH=os.pathsep.join((str(REPO / "src"), str(REPO / "systems/dummy/src"))),
-            )
+            env = process_environment(root)
             # Keep this port bound but not listening: the Devices experience
             # a real broker outage regardless of any locally running NATS.
             url = f"nats://127.0.0.1:{broker.getsockname()[1]}"
             async with AsyncExitStack() as resources:
-                hardware_stacks = []
-                entries = {}
-                configs = []
-                targets = []
-                for case, name in zip(cases, names):
-                    stack = await resources.enter_async_context(AsyncExitStack())
-                    hardware_stacks.append(stack)
-                    model_config, control_port = await stack.enter_async_context(
-                        case.hardware(hardware_id=f"{name}-hardware"))
-                    target = f"{name}-target"
-                    targets.append(target)
-                    entries[target] = InventoryEntry(InstanceConfig(
-                        target, case.model, "127.0.0.1", control_port, model_config), "simulator")
-                    configs.append(root / f"{name}.json")
-                inventory = ConfigStore(root / "inventory.json")
-                snapshot = inventory.initialize()
-                inventory.save(entries, expected_revision=snapshot.revision)
+                hardware_stacks, inventory, configs, ports, targets = await provision_peers(
+                    root, resources, cases, names, url)
                 inventory_bytes = inventory.path.read_bytes()
-
-                # Reserve different HTTP ports simultaneously before handing
-                # them over to the independent foreground processes.
-                sockets = [loopback_socket() for _ in cases]
-                try:
-                    ports = [sock.getsockname()[1] for sock in sockets]
-                    for case, name, target, path, port in zip(cases, names, targets, configs, ports):
-                        store = case.config.ConfigurationStore(path, name)
-                        timing = case.config.Timing(acquisition_period_ms=100, publication_period_ms=50)
-                        with store.locked():
-                            store.initialize(case.config.Settings(
-                                name=name, target=target, http_port=port, nats_url=url,
-                                **case.model_fields, **{group: timing for group in case.groups}))
-                finally:
-                    for sock in sockets:
-                        sock.close()
 
                 process_stacks = []
                 running = []
