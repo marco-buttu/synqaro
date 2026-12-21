@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import unittest
+from unittest.mock import patch
 
 from synqaro.device.publication import DevicePublisher, connect_nats
 
@@ -198,6 +199,142 @@ class PublicationTests(unittest.IsolatedAsyncioTestCase):
         self.publisher.offer("operations", {"value": 3})
         await until(lambda: second.on(OPERATIONS))
         self.assertEqual(second.on(OPERATIONS)[0]["sequence"], 3)
+
+
+class TimedWake:
+    """A tagged wait at the virtual scheduler boundary."""
+
+    def __init__(self):
+        self.signalled = False
+
+    def set(self):
+        self.signalled = True
+
+    def clear(self):
+        self.signalled = False
+
+    def wait(self):
+        return self
+
+
+class ScheduleClock:
+    """Control only scheduler time and wakeups, not publication logic."""
+
+    def __init__(self, publisher, *, end, first_lateness=1, actions=()):
+        self.publisher = publisher
+        self.wake = TimedWake()
+        self.now = 0
+        self.end = end
+        self.lateness = first_lateness
+        self.actions = list(actions)
+        self.waits = 0
+
+    def get_running_loop(self):
+        return self
+
+    def time(self):
+        return self.now
+
+    async def wait_for(self, awaitable, timeout):
+        if awaitable is not self.wake:
+            # Run the original transport coroutine and timeout for _send.
+            return await asyncio.wait_for(awaitable, timeout=timeout)
+        if self.wake.signalled:
+            return True
+        self.waits += 1
+        if self.waits > 200:
+            raise AssertionError("Scheduler did not advance")
+        target = self.now + timeout + self.lateness
+        if self.actions and self.actions[0][0] <= target:
+            self.now, action = self.actions.pop(0)
+            action()
+            return True
+        self.now = target
+        self.lateness = 1
+        if self.now >= self.end:
+            self.publisher._closing = True
+        raise TimeoutError
+
+
+class TimedConnection(Connection):
+    def __init__(self, clock, *, first_send_delay=0):
+        super().__init__(None)
+        self.clock = clock
+        self.first_send_delay = first_send_delay
+        self.instants = []
+
+    async def publish(self, subject, payload):
+        await super().publish(subject, payload)
+        self.instants.append((self.clock.time(), subject))
+        if subject == STATE and self.first_send_delay:
+            self.clock.now += self.first_send_delay
+            self.first_send_delay = 0
+
+    def times(self, subject):
+        return [at for at, name in self.instants if name == subject]
+
+
+class ScheduleTests(unittest.IsolatedAsyncioTestCase):
+    async def schedule(self, *, end, health_period=200, first_lateness=1,
+                       first_send_delay=0, new_period=None):
+        # Use exactly representable time units to exercise scheduler behavior
+        # without depending on wall-clock load or asyncio timer resolution.
+        policy = {"measurements": 8, "health": health_period}
+        publisher = DevicePublisher(
+            device_name="unit-a", category="instrument", session_id="session-a",
+            utcnow=lambda: datetime(2026, 12, 1, tzinfo=timezone.utc),
+            broker_url=lambda: "nats://localhost:4222", state_groups=("measurements",),
+            periods=lambda: dict(policy), snapshot=lambda kind: {"value": 42},
+            health=lambda: {"ready": True}, serialize=dict, log=lambda level, event: None,
+            connector=None,
+        )
+        publisher.HEALTH_CHECK_SECONDS = 200
+
+        def change_period():
+            policy["measurements"] = new_period
+            publisher.configuration_changed({"configuration_revision": 2})
+
+        actions = () if new_period is None else ((12, change_period),)
+        clock = ScheduleClock(publisher, end=end, first_lateness=first_lateness, actions=actions)
+        connection = TimedConnection(clock, first_send_delay=first_send_delay)
+        publisher.client = connection
+        publisher._connected = True
+        publisher._wake = clock.wake
+        # The entire real _serve, _send, event handling and serializer run
+        # against deterministic scheduling and a controlled transport only.
+        with patch("synqaro.device.publication.asyncio", clock):
+            await publisher._serve()
+        await publisher.close()
+        return connection
+
+    async def test_periodic_lateness_does_not_accumulate(self):
+        connection = await self.schedule(end=42)
+        self.assertEqual(connection.times(STATE), [0, 9, 17, 25, 33, 41])
+        self.assertEqual([m["sequence"] for m in connection.on(STATE)], [1, 2, 3, 4, 5, 6])
+
+    async def test_late_wakeup_skips_expired_periods_without_burst(self):
+        connection = await self.schedule(end=42, first_lateness=20)
+        self.assertEqual(connection.times(STATE), [0, 28, 33, 41])
+        self.assertEqual([m["sequence"] for m in connection.on(STATE)], [1, 2, 3, 4])
+
+    async def test_slow_send_skips_expired_periods_without_immediate_retry(self):
+        connection = await self.schedule(end=42, first_send_delay=25)
+        self.assertEqual(connection.times(STATE), [0, 33, 41])
+
+    async def test_publication_kinds_keep_independent_cadences(self):
+        connection = await self.schedule(end=42, health_period=12)
+        self.assertEqual(connection.times(STATE), [0, 9, 17, 25, 33, 41])
+        self.assertEqual(connection.times(HEALTH), [0, 13, 25, 37])
+
+    async def test_shortened_period_rebases_on_last_actual_dispatch(self):
+        connection = await self.schedule(end=23, new_period=4)
+        self.assertEqual(connection.times(STATE), [0, 9, 14, 18, 22])
+        self.assertEqual(connection.times(CONFIGURATION), [12])
+
+    async def test_lengthened_period_rebases_on_last_actual_dispatch(self):
+        connection = await self.schedule(end=43, new_period=16)
+        self.assertEqual(connection.times(STATE), [0, 9, 26, 42])
+        self.assertEqual(connection.times(CONFIGURATION), [12])
 
 
 class TransportClient:

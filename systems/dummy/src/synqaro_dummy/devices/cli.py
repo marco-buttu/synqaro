@@ -47,6 +47,10 @@ def main(arguments=None, *, inventory_path=None):
         from .backend.config import ConfigurationStore, Settings
         from .backend.cli import run
         model_fields = {"hardware_model": "fictitious_backend"}
+    elif entry.config.model == "fictitious_mount":
+        from .mount.config import ConfigurationStore, Settings
+        from .mount.cli import run
+        model_fields = {"hardware_model": "fictitious_mount"}
     else:
         raise ValueError("No Dummy Device implementation for the selected simulator model")
     store = ConfigurationStore(path, args.name)
