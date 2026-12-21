@@ -4,7 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import logging
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from synqaro.device.configuration import decode_configuration
 from .config import ConfigurationPatch, PublicConfiguration, RevisionConflict
 from .observations import Observation, PositionValue
+from .operations import MoveRequest, Operation, Rejected, validate_original_move
 from .state import Description, Health, MountState, Snapshot
 
 
@@ -46,7 +47,7 @@ def create_app(device: MountState, *, registration=None) -> FastAPI:
                 await device.close()
 
     app = FastAPI(title="Fictitious mount Device", version="0.1.0",
-                  description="Simulator-only. Coherent position and passive state; motion commands not yet available.",
+                  description="Simulator-only. Coherent position, tracked motion and cancellation.",
                   lifespan=lifespan)
 
     @app.middleware("http")
@@ -67,6 +68,31 @@ def create_app(device: MountState, *, registration=None) -> FastAPI:
         fields = [{"location": [str(part) for part in item["loc"]], "type": item["type"]}
                   for item in exc.errors()]
         return error(request, 422, "VALIDATION", "INVALID_REQUEST", "Request validation failed", {"fields": fields})
+
+    @app.exception_handler(Rejected)
+    async def rejected(request, exc):
+        return error(request, exc.status, exc.category, exc.code, exc.message, exc.details)
+
+    @app.post("/move", status_code=202, response_model=Operation,
+              responses={409: {"model": ErrorResponse}, 422: {"model": ErrorResponse},
+                         503: {"model": ErrorResponse}})
+    async def move(body: MoveRequest, request: Request):
+        """Admit one two-axis movement, without waiting for hardware completion."""
+        angles = validate_original_move(await request.body(), body)
+        return await device.operations.start_move(body, angles, request.state.correlation_id)
+
+    @app.get("/operations/{operation_id}", response_model=Operation,
+             responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})
+    async def get_operation(operation_id: UUID):
+        return device.operations.get(operation_id)
+
+    @app.post("/operations/{operation_id}/cancel", status_code=202, response_model=Operation,
+              responses={200: {"model": Operation}, 404: {"model": ErrorResponse},
+                         409: {"model": ErrorResponse}, 422: {"model": ErrorResponse},
+                         503: {"model": ErrorResponse}})
+    async def cancel(operation_id: UUID, request: Request):
+        status, operation = await device.operations.cancel(operation_id, request.state.correlation_id)
+        return JSONResponse(status_code=status, content=operation.model_dump(mode="json"))
 
     @app.get("/description", response_model=Description)
     async def description():

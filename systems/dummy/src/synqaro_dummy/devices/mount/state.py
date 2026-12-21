@@ -16,6 +16,7 @@ from synqaro_dummy.profiles.fictitious_mount import CONTROL_LIMITS, validate_mov
 
 from .observations import MoveEvidence, Observation, PositionValue, Sample, StatusState, StatusValue, position_value
 from .publication import MountPublisher, STATE_GROUPS
+from .operations import MountOperations
 
 
 LOGGER = logging.getLogger(__name__)
@@ -87,6 +88,7 @@ class MountState:
         self._closing = False
         self._failed = False
         self.publisher = MountPublisher(self, **({"connector": broker_connector} if broker_connector else {}))
+        self.operations = MountOperations(self)
 
     def _log(self, level, event, **fields):
         LOGGER.log(level, event, extra={"device_fields": {"device_name": self.store.name,
@@ -129,14 +131,8 @@ class MountState:
     def _status(self):
         general = self._current("general")
         move = self._current("move")
-        tracking = "unknown"
-        if general.quality == move.quality == "valid":
-            active = move.value.state in ("running", "cancelling")
-            if general.value.activity == "moving" and active:
-                tracking = "untracked"
-            elif general.value.activity == "idle" and not active:
-                tracking = "none"
-        return StatusState(general=general, move=move, tracking=tracking)
+        tracking, operation_id = self.operations.tracking()
+        return StatusState(general=general, move=move, tracking=tracking, operation_id=operation_id)
 
     def snapshot(self) -> Snapshot:
         return Snapshot(session_id=self.session_id, configuration_revision=self.store.revision,
@@ -349,10 +345,24 @@ class MountState:
             self._invalidate("INTERNAL_ACQUISITION_FAILURE")
             LOGGER.exception("mount_acquisition_task_failed", extra={"device_fields": {"group": group}})
 
+    async def _monitor_operations(self):
+        try:
+            while not self._closing:
+                await self.clock.sleep(self.store.settings.operation_monitor_period_ms / 1000)
+                if not self._closing:
+                    await self.operations.poll()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            self._failed = True
+            self._invalidate("INTERNAL_OPERATION_MONITOR_FAILURE")
+            LOGGER.exception("mount_operation_monitor_failed")
+
     async def start(self):
         if not self._tasks and not self._closing:
             self._tasks = [asyncio.create_task(self._periodic(group), name=f"mount-{group}")
                            for group in STATE_GROUPS]
+            self._tasks.append(asyncio.create_task(self._monitor_operations(), name="mount-operations"))
             self.publisher.start()
             self._log(logging.INFO, "mount_device_started")
 
@@ -363,6 +373,12 @@ class MountState:
         for task in self._tasks:
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
+        try:
+            await self.operations.close()
+        finally:
+            await self._close_resources()
+
+    async def _close_resources(self):
         try:
             await self.publisher.close()
         finally:
