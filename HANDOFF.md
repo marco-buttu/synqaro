@@ -220,9 +220,9 @@ action with a concrete verification criterion.
 - Current issue: [#66 — Define and implement the fictitious mount Device](https://github.com/marco-buttu/synqaro/issues/66),
   **open**.
 - Active development branch: [fix-issue-66](https://github.com/marco-buttu/synqaro/tree/fix-issue-66),
-  remote HEAD `083c1cb3067c96d40038e57644f9a16e8461978a`.
+  remote HEAD `19404b84ef7b31a1e2403931abc6b215bb549af7`.
 - Latest verified implementation commit: same SHA,
-  `Implement explicit mount stop and firmware reboot recovery`.
+  `Verify mount common interface and independent deployment`.
 - Pull request: no PR for the `fix-issue-66` head was returned by GitHub at
   this check.
 - Other open issues at the time of this check: #22, #31, #43 and #54.
@@ -257,8 +257,11 @@ or change the approved contract.
 Discrepancies to keep visible: the versioned design still labels itself a
 draft, while the exact revision is explicitly approved in the issue comment.
 The plan still describes its initial proposed status. The maintainer has
-checked the first four items in the issue checklist; the remaining four
-items await the relevant Task 4 and Task 5 verification. Use the approval
+checked the first four issue checklist items as of the last remote check.
+Task 4 verification now supports checking provisioning/process lifecycle/
+optional registry and independent conformance/integration/fault/regression
+tests. The nominal 20 Hz measurement and final usage/verification record
+remain open for Task 5. Reconcile the checklist on the next remote check. Use the approval
 evidence, remote commit history, and this checkpoint to reconcile the facts. Do not silently
 rewrite approved design documents or mark issue tasks complete before their
 acceptance criteria are met.
@@ -273,93 +276,25 @@ plan**, not the broader task checklist in the issue.
 | 1 | Provision and run the passive mount Device | `COMPLETED` — remote commit `8c274bf4df37d9633a3fb9b8f65921b4e68f392a`; maintainer confirmed local tests passed before pushing |
 | 2 | Admit and track moves, including tracked cancellation | `COMPLETED` — remote commit `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`; maintainer confirmed local tests passed |
 | 3 | Handle untracked motion, explicit stop and reboot | `COMPLETED` — remote commit `083c1cb3067c96d40038e57644f9a16e8461978a`; maintainer confirmed local tests passed |
-| 4 | Verify common interface, real NATS, optional registry and installation | **`PATCH_READY`** — test-only patch prepared and independently applied; real-broker and full installation verification still required locally. |
+| 4 | Verify common interface, real NATS, optional registry and installation | `COMPLETED` — remote commit `19404b84ef7b31a1e2403931abc6b215bb549af7`; maintainer confirmed required local tests passed |
 | 5 | Measure real nominal 20 Hz and record final acceptance | `NOT_STARTED` |
 
-### Last completed task — Task 3
+### Last completed task — Task 4
 
-- Remote commit: `083c1cb3067c96d40038e57644f9a16e8461978a`,
-  parent `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`.
-  The remote tree `583e7818b39e0bd9f4df072c7917b84c40d24f2c` exactly
-  matches the tree reconstructed by independently applying the delivered
-  patch to the verified Task 2 base tree
-  `466d5dd9d1e9f70a026c6af7d76244afb5a95837`.
-- Authority: Task 3 of the approved implementation plan and design. The
-  pre-implementation `IN_PROGRESS` checkpoint was published in handoff
-  commit `1757fbe6e64e978f2770ae865e229fee38fe9b21`; the subsequent
-  `PATCH_READY` checkpoint was published in handoff commit
-  `5dfff5e9147c1aac595ae6976372bb88f1a2fcb0`.
-- Delivered patch: `issue-66-mount-device-phase-3.patch`, SHA-256
-  `c28e52a6b52cfd98d36536f8487523145b69107a5be11d726e78dd62fb3e3eb7`.
-  The committed implementation is now recoverable from GitHub; do not
-  reapply the patch. The five changed files contain 827 insertions and
-  22 deletions:
-  - `systems/dummy/src/synqaro_dummy/devices/mount/api.py`
-  - `systems/dummy/src/synqaro_dummy/devices/mount/operations.py`
-  - `systems/dummy/src/synqaro_dummy/devices/mount/state.py`
-  - `systems/dummy/tests/dummy_tests/devices/test_mount_device_read_side.py`
-  - `systems/dummy/tests/dummy_tests/devices/test_mount_device_recovery.py`
-- Implemented scope: typed `POST /stop_move` and `POST /reboot` operations,
-  strict original JSON and boot-ID validation, one modifying reservation,
-  verified current untracked movement, no automatic replay, preserved
-  unresolved prior move and old position invalidation during reboot.
-  Stop success establishes cessation of the observed movement and records
-  the actual terminal move state, not that cancel caused completion.
-  A reboot succeeds only after attributable acceptance and a verified
-  changed compatible boot; a changed boot alone does not prove the
-  request's success.
-- Implementation decisions: a confirmed stop rejection observed while
-  movement is still active remains failed, with incompatible commands
-  blocked until cessation. If cessation is temporarily unverifiable,
-  preserve the rejection code and report unknown. If the pre-send
-  verification fails, the failed request has no wire effect and does not
-  claim cessation; actual activity or the prior move retains the gate.
-  A correlated reboot acceptance receipt from the original session
-  remains valid even if the expected disconnect races coroutine resumption.
-  These implement the approved design without changes to the shared
-  protocol, architecture, or GUI.
-- Verification: the initial 11 new cases failed for absent functionality
-  before production implementation; additional failures were reproduced
-  for rejection evidence, stop pre-send verification and competing
-  cancellation/reboot admissions. The final 17 new recovery tests pass.
-  On an independent clean application of the patch, the recovery, prior
-  mount Device operation/read-side/provisioning, hardware client and
-  conformance focused run passed: 85 tests and 44 subtests. Patch apply
-  check and diff whitespace checks passed.
-- Full-suite limited sandbox run: 1,138 passed, 118 failed, 19 errors,
-  6 skipped, 570 subtests passed. Exactly the same 131 unique failed/error
-  test nodes as the Task 2 sandbox comparison; no new failing nodes.
-  The full suite did not pass in the limited agent environment.
-- Maintainer verification: explicitly confirmed the local test suite passed,
-  then confirmed the commit and push. Exact local test counts were not
-  supplied. The remote parent, commit message and exact implementation tree
-  were independently verified.
-- Issue #66 is still open, no related pull request was returned by GitHub,
-  and the remaining acceptance gates have not been completed.
-
-### Current task — Task 4 (PATCH_READY)
-
-- Task: verify common interface, real NATS, optional registry and
-  installation. The maintainer explicitly authorized Task 4 on 2026-12-21.
-- Development branch: `fix-issue-66`.
-- Exact implementation base: `083c1cb3067c96d40038e57644f9a16e8461978a`
-  (tree `583e7818b39e0bd9f4df072c7917b84c40d24f2c`).
-- Authority: Task 4 of the approved versioned plan (blob
-  `86f4c159e12159799afcf58b252e0ee9e8afaebb`), design and issue #66.
-  The initial checkpoint was independently verified on the remote before
-  implementation (handoff commit
-  `c20fed834f4de2863acdd3aed8d590753afb7c90`).
-- Last completed step: prepared and independently applied the complete
-  test-only patch against the exact remote base tree. **Task 4 is not yet
-  committed, pushed or accepted**. Issue #66 remains open, its first four
-  checklist items checked; remaining acceptance gates are incomplete.
-- Artifact: `issue-66-mount-device-phase-4.patch` (56,952 bytes), saved
-  among the maintainer's ChatGPT Library files by filename. Verify SHA-256
+- Remote commit: `19404b84ef7b31a1e2403931abc6b215bb549af7`,
+  parent `083c1cb3067c96d40038e57644f9a16e8461978a`.
+  Its tree `e174fa7b0790122a0333be38dfb2f9e03f33b7b7` exactly matches
+  the independently validated implementation patch applied to the Task 3
+  base tree `583e7818b39e0bd9f4df072c7917b84c40d24f2c`.
+- Authority: Task 4 of the approved implementation plan and design.
+  The `IN_PROGRESS` checkpoint was published in handoff commit
+  `c20fed834f4de2863acdd3aed8d590753afb7c90`; the `PATCH_READY`
+  checkpoint was published in handoff commit
+  `c805b5bd2d14a5b6eab2ca31837033c4c32d5db8`.
+- Delivered patch: `issue-66-mount-device-phase-4.patch`, SHA-256
   `08121d94d85f11ba32d95d1d689e7bc89f8ac5fccc4d974bf0e046a9268745a0`.
-  If the artifact cannot be recovered, request the maintainer's copy or
-  restart only this task after confirmation. The exact candidate tree is
-  `e174fa7b0790122a0333be38dfb2f9e03f33b7b7`. The four changed test files
-  contain 917 insertions and 10 deletions:
+  The committed work is recoverable from GitHub; do not reapply the patch.
+  Four test files changed (917 insertions, 10 deletions):
   - `systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py`
   - `systems/dummy/tests/dummy_tests/devices/test_mount_device_processes.py`
   - `systems/dummy/tests/mount_device_installation_probe.py`
@@ -415,35 +350,61 @@ plan**, not the broader task checklist in the issue.
     No new failing nodes detected. The ordinary full suite skipped
     the opt-in installation; the final installed probe normalization
     assertion was verified separately as described above.
-- Maintainer verification: still required. No exact local test result
-  or Task 4 remote implementation commit has been reported or verified.
-- Pending: genuine NATS and full enabled installation plus local
-  regression must pass before completion. No Task 5 implementation,
-  pull request or merge has been authorized.
+- Maintainer verification: the maintainer was given a fail-fast local
+  command block requiring the NATS prerequisites, common and real mount
+  process tests, enabled real installation test, and full regression.
+  The maintainer confirmed successful completion without reporting a
+  required skip or failure, then committed and pushed the exact validated
+  tree. Exact local counts were not supplied. GitHub commit, parent,
+  message and tree were independently verified. The limited agent run
+  remains distinct from the maintainer's reported local results.
+- Issue #66 is open and no related PR was returned by GitHub. The nominal
+  performance and final documentation gates remain open.
+
+### Next task — Task 5 (NOT_STARTED)
+
+- Task: measure real nominal 20 Hz and record final acceptance using the
+  approved Task 5 section of the implementation plan.
+- Expected development base: `19404b84ef7b31a1e2403931abc6b215bb549af7`
+  (tree `e174fa7b0790122a0333be38dfb2f9e03f33b7b7`); reverify on GitHub.
+- Approved planned files:
+  - `systems/dummy/tools/measure_mount_device.py`
+  - `systems/dummy/docs/fictitious_mount_device_operation.md`
+- Scope: real simulator, Mount Device app, TCP HTTP and real Core NATS;
+  independent acquisition/publication scheduling at default 50 ms periods;
+  stationary and moving windows with one and at least two independent
+  subscribers; actual slot, wire, validated observation and delivered
+  publication counts, jitter/latency distributions, distinct/repeated
+  timestamps, sequence/session evidence, coherent axes and fault/restart
+  evidence. Use measured output, not hardcoded values, and preserve
+  simulator-only scope. Document usage, configuration, operations, limits
+  and measured acceptance. Follow the agreed plan; any shared scheduling,
+  architecture or contract change requires separate approval.
+- No Task 5 measurement tool, implementation patch, measurement output
+  or verification record has been prepared.
+- Await authorization before starting Task 5. No final merge has been
+  authorized.
 
 ### Next action and verification gate
 
-1. Verify this `PATCH_READY` checkpoint is published in the remote
-   `handoff` branch. In the clean local checkout on the exact development
-   base, verify the implementation patch identity, `git apply --check`,
-   apply once, and run `git diff --check`. Reconcile any already-applied
-   uncommitted changes rather than reapplying blindly.
-2. Require `nats-server` on PATH and an importable `nats` in the venv.
-   Run `.venv/bin/pytest -ra systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py systems/dummy/tests/dummy_tests/devices/test_mount_device_processes.py`
-   with all actual broker cases executed. Run
-   `SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -ra systems/dummy/tests/test_backend_installation.py`
-   and `.venv/bin/pytest -ra` (including the Device suite).
-   Obtain the maintainer's result; if a required case skips or fails,
-   diagnose it before proceeding. Ask for output only as necessary.
-3. When the required local verification passes, provide the full command
-   block to stage the four exact paths, inspect the staged diff, commit
-   `Verify mount common interface and independent deployment`, push
-   `fix-issue-66`, and verify the local/remote SHA and clean checkout.
-4. Independently verify the remote implementation commit/tree and prepare
-   a separate completion handoff patch. Review the remaining issue
-   checklist; Task 5 and final merge require maintainer confirmation.
+1. Confirm publication of this completion checkpoint on the remote
+   `handoff` branch. Reconcile the issue checklist and exact development
+   head with GitHub. Obtain the maintainer's authorization for Task 5.
+2. Publish an `IN_PROGRESS` checkpoint before preparing Task 5's
+   measurement patch. Validate the tool against the exact base and use an
+   intermediate `PATCH_READY` checkpoint before the maintainer applies it.
+3. Have the maintainer run the actual real-broker measurement using
+   `PYTHONPATH=src:systems/dummy/src .venv/bin/python systems/dummy/tools/measure_mount_device.py`.
+   Obtain the actual JSON. Record nominal checks, raw measurement results
+   and limits; do not invent values or claim a successful run without
+   evidence. A measured defect requiring a shared change blocks final
+   acceptance pending separate maintainer approval.
+4. Prepare documentation based on the real results and perform the
+   framework, Dummy and real-install-enabled full regression required by
+   Task 5. Verify scope, patch, local results and the remote implementation
+   commit, then publish completion. Review the issue checklist and prepare
+   PR text backed by the evidence; no merge without explicit confirmation.
 
-**Next verification gate:** all required Task 4 local tests, including real
-NATS and the enabled real installation, pass; the expected implementation
-commit/tree and completion checkpoint are independently verified remotely.
-Do not mark Task 4 complete on the basis of the limited agent run.
+**Next verification gate:** Task 5 authorization and published initial
+checkpoint against a reverified development base; then the actual nominal
+measurement and final acceptance checks.
