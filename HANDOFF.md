@@ -16,20 +16,21 @@ Before proposing or implementing anything:
 1. Read this file in the remote `handoff` branch. Treat its status as the last
    recorded checkpoint, not as proof that nothing has changed since then.
 2. Inspect the repository, identify the default branch and the recorded
-   development branch, and verify their current remote full commit SHAs. Read
-   `AGENTS.md` from the actual development branch (including applicable
-   directory-specific instructions). Follow its instructions and required
-   references. If the branch is missing or unreadable, report this and do not
+   development branch, if any, and verify their current remote full commit
+   SHAs. Read `AGENTS.md` from the active development branch, or the default
+   branch when no task is active (including applicable directory-specific
+   instructions). Follow its instructions and required references. If an
+   expected active branch is missing or unreadable, report this and do not
    silently substitute another branch.
 3. Read the repository's `README.md` and `docs/ai_project_context.md` for
    project context. Read the authoritative specifications, approved design,
    implementation plan, and relevant source code and tests for the current
-   issue, as required by `AGENTS.md`. Do not assume that a historical document
+   issue, if one is active, as required by `AGENTS.md`. Do not assume that a historical document
    is still current or that every illustrative example is an approved
    requirement.
-4. Inspect the current open issues, the active issue and **all its comments**,
-   any related pull requests (including review comments), and relevant commit
-   history. Check whether the issue is still open, the recorded branch exists,
+4. Inspect the current open issues, the active or last completed issue and
+   **all its comments**, any related pull requests (including review comments),
+   and relevant commit history. Check whether the issue is still open, the recorded branch exists,
    the work was committed or merged, and whether a newer instruction or
    approval supersedes the recorded checkpoint. The active issue is selected
    by the maintainer, not by arbitrary issue ordering.
@@ -215,30 +216,47 @@ action with a concrete verification criterion.
 ### Remote state (checked 2026-12-21)
 
 - Default branch: `main`, HEAD
-  `498cc2257c5d7ada6c74049dfd56bfa38cac11cb`
-  (merge of PR #65 for issue #64).
-- Current issue: [#66 — Define and implement the fictitious mount Device](https://github.com/marco-buttu/synqaro/issues/66),
-  **open**.
-- Active development branch: [fix-issue-66](https://github.com/marco-buttu/synqaro/tree/fix-issue-66),
-  remote HEAD `f29f709309fbe1adb943d6e73d4ab393e7e5b922`.
-- Latest verified commit: same SHA,
-  `Record mount Device nominal 20 Hz acceptance and usage`.
-  Verified tree `64e2d3f1301801b9bd93c96c5c0976e173ef5fef`;
-  real NATS acceptance and final maintainer regression passed.
-  All five implementation tasks are complete. Issue/PR review and
-  explicit merge approval remain pending.
-- Pull request: no PR for the `fix-issue-66` head was returned by GitHub at
-  this check.
-- Other open issues at the time of this check: #22, #31, #43 and #54.
-  Do not switch to one of them without the maintainer's direction.
-- Issue #62's Device registry and issue #64's fictitious mount hardware were
-  completed before work on #66. The current issue's dependency references and
-  acceptance criteria are recorded in the issue itself.
+  [01318620d349912cc1c2a52bbcfb0c88b97ed185](https://github.com/marco-buttu/synqaro/commit/01318620d349912cc1c2a52bbcfb0c88b97ed185).
+- Active issue: **none**. No development task or patch is pending.
+  The maintainer has not selected the next issue.
+- Last completed issue: [#66 — Define and implement the fictitious mount Device](https://github.com/marco-buttu/synqaro/issues/66),
+  **closed as completed**, all eight task boxes checked.
+- [PR #67](https://github.com/marco-buttu/synqaro/pull/67) merged into
+  `main` on 2026-12-21 at 15:14:06 UTC, following explicit maintainer
+  confirmation. The merge commit has parents
+  `498cc2257c5d7ada6c74049dfd56bfa38cac11cb` (previous main) and
+  `f29f709309fbe1adb943d6e73d4ab393e7e5b922` (verified development HEAD).
+  The actual main/merge tree is
+  `64e2d3f1301801b9bd93c96c5c0976e173ef5fef`, exactly the fully
+  verified development tree. All nine development commits are
+  preserved. Issue #66 closed at 15:14:07 UTC.
+- Former development branch `fix-issue-66` has been deleted remotely
+  (GitHub returned Branch not found); this is consistent with the
+  completed merge. Do not recreate it or reapply any old patch.
+- Handoff completion checkpoint before merge:
+  `a94d815499154e0a1e1f58ece6c6852b33ef6b05`.
+  This separate coordination branch has not been merged into main.
+- Open issues at this check (not a priority order):
+  [#22](https://github.com/marco-buttu/synqaro/issues/22) — Explain how to
+  verify the fictitious receiver through CLI, GUI, and automated tests;
+  [#31](https://github.com/marco-buttu/synqaro/issues/31) — Refresh
+  Configuration runtime observation when opening the workspace;
+  [#43](https://github.com/marco-buttu/synqaro/issues/43) — Enforce
+  hardware integration context loading and approval gates;
+  [#54](https://github.com/marco-buttu/synqaro/issues/54) — Evaluate GUI
+  frontend for receiver and backend hardware. Review current issue
+  contents, comments and dependencies before proposing a next step.
+  GUI implementation remains out of scope unless the maintainer
+  explicitly changes that boundary.
+- Issue #62 (Device registry), #64 (fictitious mount hardware) and
+  #66 (fictitious mount Device) are completed. Receiver, Backend and
+  Mount Devices are implemented in the Dummy system.
 
 ### Approved inputs for issue #66
 
-Read these from the active development branch and review associated approval
-evidence; prefer their exact recorded versions when verifying the baseline.
+These are historical references for the completed issue #66, now on
+`main`. Read them if relevant to subsequent work and prefer their
+exact recorded versions when verifying the historical baseline.
 
 | Input | Authoritative reference |
 | --- | --- |
@@ -260,12 +278,10 @@ or change the approved contract.
 
 Discrepancies to keep visible: the versioned design still labels itself a
 draft, while the exact revision is explicitly approved in the issue comment.
-The plan still describes its initial proposed status. The first four issue
-checklist items are checked; the remaining four are now supported by
-completed implementation and verification and await the maintainer's
-manual checklist update. Use the approval evidence, remote commit history
-and this checkpoint to reconcile the facts. Do not silently rewrite
-approved design documents.
+The plan still describes its initial proposed status. All eight issue
+checklist items are checked and the issue is closed. Use the approval
+evidence, remote commit history and this checkpoint to reconcile the
+facts. Do not silently rewrite approved design documents.
 
 ### Implementation progress
 
@@ -395,8 +411,8 @@ retained in the local verification record; attach to issue/PR if available):
   Do not treat sandbox skips, failures or substituted broker tests as
   acceptance. The maintainer's actual enabled full suite and real
   measurement provide the final evidence.
-- Remote comparison `main...fix-issue-66`: 9 commits ahead, 0 behind,
-  25 changed files. Changes match the planned Dummy Device, CLI
+- Pre-merge remote comparison `main...fix-issue-66`: 9 commits ahead,
+  0 behind, 25 changed files. Changes match the planned Dummy Device, CLI
   integration, tests, plan, design, measurement/operation guide, and
   separately approved shared publisher correction plus its tests.
   No GUI, hardware contract, shared public interface or unrelated
@@ -405,28 +421,29 @@ retained in the local verification record; attach to issue/PR if available):
 ### Current state and next action
 
 No implementation task is in progress. All five tasks for issue #66
-are complete; issue #66 is still open and no PR exists for
-`fix-issue-66` as of this check. The first four issue checklist items
-are checked; the remaining four now have final acceptance evidence.
-The maintainer must manually:
+are complete, the PR #67 is merged, the issue is closed and the actual
+main tree matches the locally tested development tree. The maintainer
+explicitly authorized and performed the merge.
 
-1. Publish the completion checkpoint to `handoff` (base
-   `b7d11c3bcfd7ba98dd5c6f64477245edf4f19027`), then return to
-   `fix-issue-66`.
-2. Check items 5–8 in issue #66 and open a PR
-   with base `main`, head `fix-issue-66`, title
-   "Implement and verify the fictitious mount Device", referencing
-   `Closes #66` and the actual acceptance/regression evidence above.
-   Retain the original and corrected raw measurement evidence.
-   The PR must not include the separate handoff branch.
-3. Send the PR URL; verify its base/head, exact SHA, diff and issue
-   checklist. Review any remaining checks or findings before asking
-   the maintainer for explicit final merge confirmation.
-4. After an authorized merge, verify the merged result on `main`,
-   issue closure and PR state, update this checkpoint, and wait for
-   the maintainer to select the next issue. Do not select or implement
-   a new issue without approval.
+- Publish this final closure checkpoint to `handoff`, based on
+  `a94d815499154e0a1e1f58ece6c6852b33ef6b05`. Return to `main`
+  and fast-forward the local copy; verify it matches
+  `01318620d349912cc1c2a52bbcfb0c88b97ed185`.
+- No additional implementation or regression is required just to
+  update this coordination file. Retain the measurement records and
+  the exact enabled full regression result above. No new test run
+  after merge is claimed: the merge tree is identical to the
+  previously verified development tree.
+- Await the maintainer's selection of the next issue. On takeover,
+  inspect the latest main, open issues and relevant comments as
+  described in section 1; report the current state and any concrete
+  findings. Do not reopen issue #66, choose a new task, change scope,
+  create a branch or start implementation without direction.
+- When the maintainer selects and approves a new task, record the
+  exact new development branch/base and publish an IN_PROGRESS
+  checkpoint before implementing it. Continue the manual patch,
+  local test, commit and push workflow.
 
-**Next verification gate:** completion checkpoint published, all eight
-issue boxes checked, and PR opened at the verified development SHA.
-Final merge has not been authorized.
+**Next verification gate:** final closure checkpoint published,
+local main aligned with the verified merged tree, and explicit
+maintainer selection of a new issue before any new development.
