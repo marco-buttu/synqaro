@@ -15,6 +15,7 @@ import time
 import pytest
 
 from backend_device_installation_probe import exercise_installed_device
+from mount_device_installation_probe import exercise_installed_mount
 
 
 REPO = Path(__file__).resolve().parents[3]
@@ -266,7 +267,10 @@ def test_installed_backend_end_to_end():
             assert option in help_text
         device_config = exercise_installed_backend(launcher, python, env=env, work=work)
         saved_device = device_config.read_bytes()
+        mount_config = exercise_installed_mount(launcher, python, env=env, work=work, checked=checked)
+        saved_mount = mount_config.read_bytes()
         checked(["bash", work / "uninstall.sh"], env=env, cwd=work, timeout=30)
         assert not prefix.exists() and not launcher.is_symlink() and not synqaro.is_symlink()
         assert default_inventory.read_bytes() == saved_defaults
         assert device_config.read_bytes() == saved_device
+        assert mount_config.read_bytes() == saved_mount

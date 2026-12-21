@@ -30,6 +30,11 @@ from synqaro.device.logging import device_logging
 from synqaro_dummy.devices.backend import config as backend_config
 from synqaro_dummy.devices.backend.api import create_app as backend_app
 from synqaro_dummy.devices.backend.state import BackendState
+from synqaro_dummy.devices.mount import config as mount_config
+from synqaro_dummy.devices.mount.api import create_app as mount_app
+from synqaro_dummy.devices.mount.state import MountState
+from synqaro_dummy.hardware.fictitious_mount.config import MountConfig
+from synqaro_dummy.hardware.fictitious_mount.model import FictitiousMountSimulator
 from synqaro_dummy.devices.receiver import config as receiver_config
 from synqaro_dummy.devices.receiver.api import create_app as receiver_app
 from synqaro_dummy.devices.receiver.state import ReceiverState
@@ -66,6 +71,18 @@ async def backend_hardware(hardware_id="backend-a"):
     server = HardwareServer(model, "127.0.0.1", 0)
     try:
         await model.start("127.0.0.1", server.port)
+        await server.start()
+        yield model.config, server.port
+    finally:
+        await server.close()
+        await model.close()
+
+
+@asynccontextmanager
+async def mount_hardware(hardware_id="mount-a"):
+    model = FictitiousMountSimulator(MountConfig(hardware_id=hardware_id))
+    server = HardwareServer(model, "127.0.0.1", 0)
+    try:
         await server.start()
         yield model.config, server.port
     finally:
@@ -118,6 +135,45 @@ CASES = (
         "settings", ("bandwidth",), "bandwidth", (800, 400, 200), True,
     ),
 )
+
+
+# Keep CASES stable for process tests that specialize in receiver/backend.
+MOUNT_CASE = DeviceCase(
+    "mount", "fictitious_mount", mount_config, MountState, mount_app, mount_hardware,
+    ("position", "status"), lambda device, group: device.acquire_group(group),
+    {"hardware_model": "fictitious_mount"},
+    frozenset({"configuration_revision", "position", "status", "health_publication_period_ms",
+               "operation_monitor_period_ms", "operation_retention_seconds", "operation_retention_count", "log_level"}),
+    "position", (), "move",
+    ({"azimuth": 1, "elevation": 45}, {"azimuth": 2, "elevation": 45}, {"azimuth": 3, "elevation": 45}), True,
+)
+CONFORMANCE_CASES = (*CASES, MOUNT_CASE)
+
+
+async def wait_operation(http, operation_id, expected="succeeded"):
+    async with asyncio.timeout(10):
+        while True:
+            response = await http.get(f"/operations/{operation_id}")
+            response.raise_for_status()
+            operation = response.json()
+            if operation["status"] not in ("accepted", "running", "cancelling"):
+                assert operation["status"] == expected, operation
+                return operation
+            await asyncio.sleep(.05)
+
+
+async def representative_operation(http, case, operation_id, value):
+    if case is MOUNT_CASE:
+        response = await http.post("/move", json={"operation_id": operation_id, **value})
+        assert response.status_code == 202, response.text
+        await wait_operation(http, operation_id)
+    else:
+        response = await http.put(f"/{case.operation}", json={"operation_id": operation_id, "value": value})
+        assert response.status_code == 200, response.text
+        status = await http.get(f"/operations/{operation_id}")
+        status.raise_for_status()
+        assert status.json()["status"] == "succeeded"
+    return response
 
 
 @asynccontextmanager
@@ -194,7 +250,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
         self.assertEqual({key: value for key, value in message.items() if key not in ENVELOPE}, effective)
 
     async def test_configuration_atomicity_privacy_and_correlated_log(self):
-        for case in CASES:
+        for case in CONFORMANCE_CASES:
             with self.subTest(category=case.category), TemporaryDirectory() as directory:
                 path = Path(directory) / "device.json"
                 broker = Broker()
@@ -264,7 +320,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                     self.assertNotIn("private-credential", stream.getvalue())
 
     async def test_competing_http_revisions_commit_only_one_change(self):
-        for case in CASES:
+        for case in CONFORMANCE_CASES:
             with self.subTest(category=case.category), TemporaryDirectory() as directory:
                 path = Path(directory) / "device.json"
                 broker = Broker()
@@ -296,7 +352,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                     self.assertEqual(committed[0]["correlation_id"], winner.headers["X-Correlation-ID"])
 
     async def test_passive_http_and_periodic_state_do_not_read_hardware(self):
-        for case in CASES:
+        for case in CONFORMANCE_CASES:
             with self.subTest(category=case.category), TemporaryDirectory() as directory:
                 broker = Broker()
                 async with case.hardware() as hardware, running(
@@ -326,7 +382,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                     self.assertEqual(len(device.client.evidence), evidence_count)
 
     async def test_offline_operation_reconnect_and_new_session(self):
-        for case in CASES:
+        for case in CONFORMANCE_CASES:
             with self.subTest(category=case.category), TemporaryDirectory() as directory:
                 path = Path(directory) / "device.json"
                 broker = Broker(available=False)
@@ -337,8 +393,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                         self.assertEqual(health["nats"]["status"], "disconnected")
                         self.assertTrue(health["device"]["ready"])
                         offline = str(uuid4())
-                        response = await http.put(f"/{case.operation}", json={"operation_id": offline, "value": case.values[0]})
-                        self.assertEqual(response.status_code, 200, response.text)
+                        response = await representative_operation(http, case, offline, case.values[0])
                         self.assertEqual((await http.get(f"/operations/{offline}")).json()["status"], "succeeded")
                         result = await http.patch("/configuration", json={"configuration_revision": 1,
                                                                           "health_publication_period_ms": 100})
@@ -357,8 +412,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                         self.assertEqual(first.on(state_subject)[0]["configuration_revision"], 2)
                         session = device.session_id
                         online = str(uuid4())
-                        response = await http.put(f"/{case.operation}", json={"operation_id": online, "value": case.values[1]})
-                        self.assertEqual(response.status_code, 200, response.text)
+                        response = await representative_operation(http, case, online, case.values[1])
                         await until(lambda: any(m["status"] == "succeeded" for m in first.on(operations)))
                         messages = first.on(operations)
                         self.assertEqual([m["status"] for m in messages], ["accepted", "running", "succeeded"])
@@ -372,8 +426,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                         broker.available = False
                         await first.lose()
                         offline2 = str(uuid4())
-                        response = await http.put(f"/{case.operation}", json={"operation_id": offline2, "value": case.values[2]})
-                        self.assertEqual(response.status_code, 200, response.text)
+                        response = await representative_operation(http, case, offline2, case.values[2])
                         self.assertEqual((await http.get(f"/operations/{offline2}")).json()["status"], "succeeded")
                         broker.available = True
                         second = await self.active_connection(broker, case, index=1)
@@ -401,3 +454,45 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                             self.assertEqual(message["sequence"], 1)
                         self.assertEqual(restarted.on(operations), [])
                         self.assertEqual(restarted.on(configurations), [])
+
+    async def test_mount_typed_axes_and_status_contract(self):
+        case = MOUNT_CASE
+        with TemporaryDirectory() as directory:
+            broker = Broker()
+            async with case.hardware() as hardware, running(
+                case, hardware, Path(directory) / "device.json", broker
+            ) as (device, http, _):
+                connection = await self.active_connection(broker, case)
+                schema = (await http.get("/openapi.json")).json()
+                components = schema["components"]["schemas"]
+                position = components["PositionValue"]["properties"]
+                move = components["MoveRequest"]["properties"]
+                for axis, low, high in (("azimuth", -180, 180), ("elevation", 0, 90)):
+                    for fields in (position, move):
+                        self.assertEqual(fields[axis]["type"], "number")
+                        self.assertEqual(fields[axis]["x-unit"], "deg")
+                        self.assertEqual((fields[axis]["minimum"], fields[axis]["maximum"]), (low, high))
+                    self.assertEqual(move[axis]["multipleOf"], .001)
+                self.assertEqual(set(position), {"azimuth", "elevation"})
+                initial = (await http.get("/position?fresh=true")).json()
+                self.assertEqual(initial["value"], {"azimuth": 0, "elevation": 45})
+                self.assertEqual(initial["quality"], "valid")
+                self.assertIsNotNone(initial["acquired_at"])
+                self.assertIsNotNone(initial["received_at"])
+                oid = str(uuid4())
+                response = await http.post("/move", json={"operation_id": oid, "azimuth": 10, "elevation": 45})
+                self.assertEqual(response.status_code, 202, response.text)
+
+                async def tracked():
+                    state = (await http.get("/state")).json()["status"]
+                    return state["tracking"] == "tracked" and state["operation_id"] == oid
+
+                async with asyncio.timeout(5):
+                    while not await tracked():
+                        await asyncio.sleep(.02)
+                await until(lambda: any(m["tracking"] == "tracked" and m["operation_id"] == oid
+                                        for m in connection.on(case.subject("status"))), timeout=5)
+                terminal = await wait_operation(http, oid)
+                self.assertTrue(terminal["cessation_verified"])
+                self.assertEqual((await http.get("/position?fresh=true")).json()["value"],
+                                 {"azimuth": 10, "elevation": 45})
