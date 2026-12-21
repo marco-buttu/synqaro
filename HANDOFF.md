@@ -271,7 +271,7 @@ plan**, not the broader task checklist in the issue.
 | --- | --- | --- |
 | 1 | Provision and run the passive mount Device | `COMPLETED` — remote commit `8c274bf4df37d9633a3fb9b8f65921b4e68f392a`; maintainer confirmed local tests passed before pushing |
 | 2 | Admit and track moves, including tracked cancellation | `COMPLETED` — remote commit `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`; maintainer confirmed local tests passed |
-| 3 | Handle untracked motion, explicit stop and reboot | **`IN_PROGRESS`** — explicitly authorized by the maintainer; implementation may begin only once the published checkpoint is verified. No Task 3 code or tests have been written yet. |
+| 3 | Handle untracked motion, explicit stop and reboot | **`PATCH_READY`** — complete patch validated and delivered, awaiting the maintainer's local tests. |
 | 4 | Verify common interface, real NATS, optional registry and installation | `NOT_STARTED` |
 | 5 | Measure real nominal 20 Hz and record final acceptance | `NOT_STARTED` |
 
@@ -303,7 +303,7 @@ plan**, not the broader task checklist in the issue.
 - Issue #66 remains open; no related pull request has been opened. The
   remaining tasks and issue acceptance gates have not been completed.
 
-### Current task — Task 3 (IN_PROGRESS)
+### Current task — Task 3 (PATCH_READY)
 
 - Task: handle untracked motion, explicit stop and reboot.
 - Development branch: `fix-issue-66`.
@@ -311,37 +311,78 @@ plan**, not the broader task checklist in the issue.
   (tree `466d5dd9d1e9f70a026c6af7d76244afb5a95837`).
 - Authority: the Task 3 section of the approved versioned implementation
   plan, its referenced design and the issue #66 approval comment above.
-  The maintainer explicitly authorized recording and starting Task 3 after
-  completing Task 2. Start only after independently verifying publication
-  of this handoff checkpoint. No task-specific design expansion is authorized.
-- Last completed step: verified the Task 2 remote commit and reviewed the
-  next plan task. **No Task 3 production changes, tests, patch or test
-  results exist at this checkpoint.**
-- Intended scope: extend the existing mount-specific operation register and
-  typed HTTP API to support explicit stopping of verified untracked movement
-  and explicit firmware reboot, with evidence-based outcomes and recovery.
-  Preserve the approved hardware contract, shared architecture, exclusive
-  control boundary, current observation semantics and no-replay rule.
-  The plan defines the exact interfaces and acceptance cases.
-- First implementation step: add failing independent real TCP/HTTP tests in
-  `systems/dummy/tests/dummy_tests/devices/test_mount_device_recovery.py`
-  according to Task 3, then run
-  `.venv/bin/pytest -q systems/dummy/tests/dummy_tests/devices/test_mount_device_recovery.py`
-  and verify that the expected failures demonstrate absent stop/reboot
-  routes or required semantics. Implement only the approved behavior.
-- Acceptance/verification: rerun Task 3 tests, Task 2 operation/read-side
-  tests and mount client/conformance suites as specified in the plan.
-  Validate boot/identity changes, untracked motion and explicit stop,
-  lost-response uncertainty without replay, retention and independent
-  position recovery. Run applicable full regression, report actual limits,
-  and prepare the complete patch with base SHA and checksum. The maintainer
-  applies/tests it after the remote `PATCH_READY` checkpoint is published.
-- Pending decisions: none identified at the initial checkpoint; report
-  blocking inconsistencies or needed architectural/scope changes before
-  implementing them. No final merge, new issue or GUI work is authorized.
+  The maintainer explicitly authorized Task 3 and published the initial
+  `IN_PROGRESS` checkpoint (handoff commit
+  `1757fbe6e64e978f2770ae865e229fee38fe9b21`) before execution.
+- Last completed step: implementation and agent verification of Task 3,
+  including a clean independent application of the complete implementation
+  patch against the exact remote base tree. **Task 3 is not yet committed
+  or pushed.** Await the maintainer's local tests.
+- Artifact: `issue-66-mount-device-phase-3.patch` (57,273 bytes), saved
+  among the maintainer's ChatGPT Library files by filename. Recover it by
+  filename and exact checksum, or ask the maintainer for the saved patch.
+  SHA-256:
+  `c28e52a6b52cfd98d36536f8487523145b69107a5be11d726e78dd62fb3e3eb7`.
+  It is not yet a GitHub implementation commit. The implementation patch
+  touches five files (827 insertions, 22 deletions):
+  - `systems/dummy/src/synqaro_dummy/devices/mount/api.py`
+  - `systems/dummy/src/synqaro_dummy/devices/mount/operations.py`
+  - `systems/dummy/src/synqaro_dummy/devices/mount/state.py`
+  - `systems/dummy/tests/dummy_tests/devices/test_mount_device_read_side.py`
+  - `systems/dummy/tests/dummy_tests/devices/test_mount_device_recovery.py`
+- Implemented scope: typed `POST /stop_move` and `POST /reboot` operations,
+  strict original JSON and boot-ID validation, one modifying reservation,
+  verified current untracked movement, no automatic replay, preserved
+  unresolved prior move and old position invalidation during reboot.
+  Stop success establishes cessation of the observed movement and records
+  the actual terminal move state, not that cancel caused completion.
+  A reboot succeeds only after attributable acceptance and a verified
+  changed compatible boot; a changed boot alone does not prove the
+  request's success.
+- Implementation decisions: a confirmed stop rejection observed while
+  movement is still active remains failed, with incompatible commands
+  blocked until cessation. If cessation is temporarily unverifiable,
+  preserve the rejection code and report unknown. If the pre-send
+  verification fails, the failed request has no wire effect and does not
+  claim cessation; actual activity or the prior move retains the gate.
+  A correlated reboot acceptance receipt from the original session
+  remains valid even if the expected disconnect races coroutine resumption.
+  These implement the approved design without changes to the shared
+  protocol, architecture, or GUI.
+- Verification: the initial 11 new cases failed for absent functionality
+  before production implementation; additional failures were reproduced
+  for rejection evidence, stop pre-send verification and competing
+  cancellation/reboot admissions. The final 17 new recovery tests pass.
+  On an independent clean application of the patch, the recovery, prior
+  mount Device operation/read-side/provisioning, hardware client and
+  conformance focused run passed: 85 tests and 44 subtests. Patch apply
+  check and diff whitespace checks passed.
+- Full-suite limited sandbox run: 1,138 passed, 118 failed, 19 errors,
+  6 skipped, 570 subtests passed. Exactly the same 131 unique failed/error
+  test nodes as the Task 2 sandbox comparison; no new failing nodes.
+  The full suite did not pass in the limited agent environment, and the
+  maintainer's full local regression is still required.
+- Maintainer's Task 3 tests: not yet reported; no Task 3 remote commit
+  verified. Do not assume the patch has been applied or tested locally.
 
-**Next action:** independently verify this handoff checkpoint exists on the
-remote `handoff` branch and the recorded development base has not changed.
-Then begin the approved Task 3 first failing-test step. If this conversation
-is interrupted before any recoverable Task 3 work exists, restart Task 3
-from this exact verified base, not Task 2 or the beginning of issue #66.
+### Next action and verification gate
+
+1. Verify that this `PATCH_READY` checkpoint is published in the remote
+   `handoff` branch before applying the implementation patch. Check
+   current local working tree, exact development base SHA, and patch
+   identity; if not already applied, apply the implementation patch and
+   run `git diff --check` and `.venv/bin/pytest -ra`. Do not reapply the
+   patch to a modified checkout blindly.
+2. Stop for discrepancies or failed tests. When the maintainer confirms
+   tests, provide the complete command block to stage the five exact
+   paths, check the staged diff, commit
+   `Implement explicit mount stop and firmware reboot recovery`, push
+   `fix-issue-66`, and verify the local/remote SHA and clean checkout.
+3. Independently verify the expected new remote implementation commit and
+   exact patch changes; update `HANDOFF.md` via a separate handoff patch
+   recording Task 3 `COMPLETED`. Ask about proceeding to Task 4 as needed;
+   Task 4 remains not started, and the GUI and final merge are not approved.
+
+**Next verification gate:** maintainer confirms the Task 3 local tests pass,
+the expected Task 3 implementation commit is present on the remote, and the
+completion handoff checkpoint is published. Only then mark Task 3 complete.
