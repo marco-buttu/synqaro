@@ -2,7 +2,8 @@
 
 **Issue:** [#64](https://github.com/marco-buttu/synqaro/issues/64).
 **Interview date:** 2026-12-18. **Approval date:** 2026-12-21.
-**Status:** approved for the hardware scope, not yet implemented or verified.
+**Status:** approved for the hardware scope. The subsequent implementation and
+[verification record](fictitious_mount_verification.md) are maintained separately.
 The [YAML contract](../contracts/models/fictitious_mount.yaml) revision 0.2
 records the approval of the complete draft revision 0.1. It changes approval
 metadata and editorial status wording only; no functional requirement, wire
