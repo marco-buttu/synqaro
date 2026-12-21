@@ -273,7 +273,7 @@ plan**, not the broader task checklist in the issue.
 | 1 | Provision and run the passive mount Device | `COMPLETED` — remote commit `8c274bf4df37d9633a3fb9b8f65921b4e68f392a`; maintainer confirmed local tests passed before pushing |
 | 2 | Admit and track moves, including tracked cancellation | `COMPLETED` — remote commit `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`; maintainer confirmed local tests passed |
 | 3 | Handle untracked motion, explicit stop and reboot | `COMPLETED` — remote commit `083c1cb3067c96d40038e57644f9a16e8461978a`; maintainer confirmed local tests passed |
-| 4 | Verify common interface, real NATS, optional registry and installation | **`IN_PROGRESS`** — authorized by the maintainer; implementation must wait for publication of this checkpoint. |
+| 4 | Verify common interface, real NATS, optional registry and installation | **`PATCH_READY`** — test-only patch prepared and independently applied; real-broker and full installation verification still required locally. |
 | 5 | Measure real nominal 20 Hz and record final acceptance | `NOT_STARTED` |
 
 ### Last completed task — Task 3
@@ -337,66 +337,113 @@ plan**, not the broader task checklist in the issue.
 - Issue #66 is still open, no related pull request was returned by GitHub,
   and the remaining acceptance gates have not been completed.
 
-### Current task — Task 4 (IN_PROGRESS)
+### Current task — Task 4 (PATCH_READY)
 
-- Task: verify common interface, real NATS, optional registry and installation
-  in the approved implementation plan. The maintainer explicitly authorized
-  Task 4 on 2026-12-21 after Task 3 completion.
+- Task: verify common interface, real NATS, optional registry and
+  installation. The maintainer explicitly authorized Task 4 on 2026-12-21.
 - Development branch: `fix-issue-66`.
 - Exact implementation base: `083c1cb3067c96d40038e57644f9a16e8461978a`
   (tree `583e7818b39e0bd9f4df072c7917b84c40d24f2c`).
-- Last verified completion checkpoint: handoff commit
-  `4d0f154b32eb4e2aca60b2e6adc1b3c1f3ce3e50`.
-  Issue #66 is open, the first four issue tasks are checked and no related
-  pull request has been opened.
-- Authority: Task 4 of the approved versioned plan and mount Device design.
-  The plan blob remains `86f4c159e12159799afcf58b252e0ee9e8afaebb`.
-- Approved scope: extend common Device conformance to the mount without
-  weakening receiver/backend assertions; test real NATS fanout, acquisition
-  independence and broker outage/recovery; optional registry outage/recovery;
-  independent Device and hardware process restart/shutdown; real installed
-  mount provisioning, operation and teardown. Reuse existing test
-  infrastructure. Any change to shared behavior, interfaces or architecture
-  requires separate maintainer approval. GUI remains out of scope.
-- Proposed test files, as specified by the plan:
+- Authority: Task 4 of the approved versioned plan (blob
+  `86f4c159e12159799afcf58b252e0ee9e8afaebb`), design and issue #66.
+  The initial checkpoint was independently verified on the remote before
+  implementation (handoff commit
+  `c20fed834f4de2863acdd3aed8d590753afb7c90`).
+- Last completed step: prepared and independently applied the complete
+  test-only patch against the exact remote base tree. **Task 4 is not yet
+  committed, pushed or accepted**. Issue #66 remains open, its first four
+  checklist items checked; remaining acceptance gates are incomplete.
+- Artifact: `issue-66-mount-device-phase-4.patch` (56,952 bytes), saved
+  among the maintainer's ChatGPT Library files by filename. Verify SHA-256
+  `08121d94d85f11ba32d95d1d689e7bc89f8ac5fccc4d974bf0e046a9268745a0`.
+  If the artifact cannot be recovered, request the maintainer's copy or
+  restart only this task after confirmation. The exact candidate tree is
+  `e174fa7b0790122a0333be38dfb2f9e03f33b7b7`. The four changed test files
+  contain 917 insertions and 10 deletions:
   - `systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py`
   - `systems/dummy/tests/dummy_tests/devices/test_mount_device_processes.py`
   - `systems/dummy/tests/mount_device_installation_probe.py`
   - `systems/dummy/tests/test_backend_installation.py`
-- Last completed step: verified the development base, approved plan, issue
-  checklist, issue approval comment and handoff completion checkpoint on the
-  remote. No Task 4 code, tests or implementation patch have been prepared.
-  No Task 4 test results are available yet.
-- Pending decisions: none within the approved test scope. Any discovered
-  defect requiring a shared component change is a blocker to discuss with
-  the maintainer. Task 5 and opening/merging a PR are not authorized by
-  the Task 4 approval.
+- Scope: add mount to the existing four common conformance cases while
+  preserving receiver/backend checks; test typed two-axis units, ranges and
+  tracking; real NATS fanout, passive versus fresh reads, fixed equivalent
+  acquisition slots and outage/recovery without replay; standalone/opt-in
+  registry, independent Device and hardware-process restart/shutdown;
+  installed mount CLI, motion, ownership and uninstall preservation within
+  the existing opt-in installation test. No production code, shared
+  interfaces, architecture, hardware contract or GUI changed.
+- Test decisions: retain the exported receiver/backend `CASES` tuple and
+  use `CONFORMANCE_CASES` for all three models. The process tests run a real
+  simulator in a separate owned Python process and the actual Device CLI;
+  the installed end-to-end test uses the installed simulator CLI. Test
+  both broker-absent and real-broker variants; the latter require
+  `nats-server` and `nats-py`. For deterministic no-amplification checks,
+  drive equal explicit acquisition slots while the real publisher and
+  broker operate, not a nominal-rate benchmark (Task 5). In the real
+  reconnect test, gate the next connection until observers subscribe
+  without replacing the NATS transport. The installed probe deliberately
+  edits its private broker URL before startup and checks exactly one
+  revision/hash reconciliation, then preservation of the normalized file.
+- Agent verification:
+  - Clean application and staged diff checks passed. On an independent
+    clean application of the delivered patch, common conformance and
+    process tests plus the default installation test: 8 passed, 4 skipped
+    (three actual NATS variants; one opt-in installation), 12 subtests
+    passed. No failures in this focused run.
+  - Real broker prerequisite `nats-server` was absent in the agent
+    environment. `nats-py` was importable. Three actual broker tests were
+    therefore skipped, not passed.
+  - The enabled end-to-end installation test failed on the existing
+    backend simulator startup, before reaching the mount. The same
+    failure was reproduced on the exact Task 3 base: `RUNTIME_FAILURE`,
+    `[Errno 1] Operation not permitted` accessing runtime directory or
+    /proc. The isolated package installation itself reached the probe.
+    A separate package-only smoke with the installed interpreter, actual
+    installed mount Device CLI, and independently started real TCP
+    simulator (not the installed simulator supervisor) passed after
+    correcting the test's expectation of configuration normalization.
+    Source checkout removed, imports verified inside installed site,
+    move (0,45) to (1,45) succeeded, HTTP port released, uninstall preserved
+    normalized configuration and default inventory. This is partial
+    installed evidence, not a passing real end-to-end installation test.
+  - Intermediate Device suite: 246 passed, 1 failed, 6 skipped, 18
+    subtests passed. The failed receiver foreground startup test is also
+    among Task 3's limited-environment failures.
+  - Full regression with the final common/process cases: 1,142 passed,
+    118 failed, 19 errors, 9 skipped, 1 warning. The set of 131 unique
+    failed/error nodes exactly matches the Task 3 sandbox baseline.
+    No new failing nodes detected. The ordinary full suite skipped
+    the opt-in installation; the final installed probe normalization
+    assertion was verified separately as described above.
+- Maintainer verification: still required. No exact local test result
+  or Task 4 remote implementation commit has been reported or verified.
+- Pending: genuine NATS and full enabled installation plus local
+  regression must pass before completion. No Task 5 implementation,
+  pull request or merge has been authorized.
 
 ### Next action and verification gate
 
-1. Verify publication of this `IN_PROGRESS` checkpoint on the remote
-   `handoff` branch and reverify the exact development base before starting
-   implementation. If interrupted before producing a complete patch,
-   resume Task 4 from this base after reconciling actual artifacts and state.
-2. Follow Task 4 of the approved plan. Preserve existing common conformance
-   cases and assertions, reuse existing real broker and owned-process
-   helpers, and add the installed mount probe to the existing installation
-   test without duplicating installation overhead.
-3. Run the focused common conformance and mount process tests:
-   `.venv/bin/pytest -q systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py systems/dummy/tests/dummy_tests/devices/test_mount_device_processes.py`.
-   Run the enabled real installation check:
-   `SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -ra systems/dummy/tests/test_backend_installation.py`.
-   Run `.venv/bin/pytest -q systems/dummy/tests/dummy_tests/devices`
-   and the applicable regression checks. Diagnose failures and distinguish
-   unavailable prerequisites or skipped tests from passing real integration
-   or installation tests. Do not weaken assertions just to pass tests.
-4. Independently validate the complete patch against the exact remote
-   base, publish a separate `PATCH_READY` handoff checkpoint before the
-   maintainer applies the implementation patch, and wait for the required
-   local verification. Record completion only after the implementation
-   commit and checkpoint have been published and verified.
+1. Verify this `PATCH_READY` checkpoint is published in the remote
+   `handoff` branch. In the clean local checkout on the exact development
+   base, verify the implementation patch identity, `git apply --check`,
+   apply once, and run `git diff --check`. Reconcile any already-applied
+   uncommitted changes rather than reapplying blindly.
+2. Require `nats-server` on PATH and an importable `nats` in the venv.
+   Run `.venv/bin/pytest -ra systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py systems/dummy/tests/dummy_tests/devices/test_mount_device_processes.py`
+   with all actual broker cases executed. Run
+   `SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -ra systems/dummy/tests/test_backend_installation.py`
+   and `.venv/bin/pytest -ra` (including the Device suite).
+   Obtain the maintainer's result; if a required case skips or fails,
+   diagnose it before proceeding. Ask for output only as necessary.
+3. When the required local verification passes, provide the full command
+   block to stage the four exact paths, inspect the staged diff, commit
+   `Verify mount common interface and independent deployment`, push
+   `fix-issue-66`, and verify the local/remote SHA and clean checkout.
+4. Independently verify the remote implementation commit/tree and prepare
+   a separate completion handoff patch. Review the remaining issue
+   checklist; Task 5 and final merge require maintainer confirmation.
 
-**Next verification gate:** confirm this initial Task 4 checkpoint is
-published and the verified development base is unchanged, then begin the
-approved Task 4 work. Do not proceed to Task 5 or merge while Task 4 remains
-unverified.
+**Next verification gate:** all required Task 4 local tests, including real
+NATS and the enabled real installation, pass; the expected implementation
+commit/tree and completion checkpoint are independently verified remotely.
+Do not mark Task 4 complete on the basis of the limited agent run.
