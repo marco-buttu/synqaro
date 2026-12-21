@@ -256,9 +256,10 @@ or change the approved contract.
 
 Discrepancies to keep visible: the versioned design still labels itself a
 draft, while the exact revision is explicitly approved in the issue comment.
-The plan still describes its initial proposed status and the issue checklist
-is not up to date with actual progress; use the approval evidence, remote
-commit history, and this checkpoint to reconcile the facts. Do not silently
+The plan still describes its initial proposed status. The maintainer has
+checked the first four items in the issue checklist; the remaining four
+items await the relevant Task 4 and Task 5 verification. Use the approval
+evidence, remote commit history, and this checkpoint to reconcile the facts. Do not silently
 rewrite approved design documents or mark issue tasks complete before their
 acceptance criteria are met.
 
@@ -272,7 +273,7 @@ plan**, not the broader task checklist in the issue.
 | 1 | Provision and run the passive mount Device | `COMPLETED` — remote commit `8c274bf4df37d9633a3fb9b8f65921b4e68f392a`; maintainer confirmed local tests passed before pushing |
 | 2 | Admit and track moves, including tracked cancellation | `COMPLETED` — remote commit `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`; maintainer confirmed local tests passed |
 | 3 | Handle untracked motion, explicit stop and reboot | `COMPLETED` — remote commit `083c1cb3067c96d40038e57644f9a16e8461978a`; maintainer confirmed local tests passed |
-| 4 | Verify common interface, real NATS, optional registry and installation | `NOT_STARTED` |
+| 4 | Verify common interface, real NATS, optional registry and installation | **`IN_PROGRESS`** — authorized by the maintainer; implementation must wait for publication of this checkpoint. |
 | 5 | Measure real nominal 20 Hz and record final acceptance | `NOT_STARTED` |
 
 ### Last completed task — Task 3
@@ -336,36 +337,66 @@ plan**, not the broader task checklist in the issue.
 - Issue #66 is still open, no related pull request was returned by GitHub,
   and the remaining acceptance gates have not been completed.
 
-### Next task — Task 4 (NOT_STARTED)
+### Current task — Task 4 (IN_PROGRESS)
 
 - Task: verify common interface, real NATS, optional registry and installation
-  in the approved implementation plan.
-- Expected development base: `083c1cb3067c96d40038e57644f9a16e8461978a`
-  (tree `583e7818b39e0bd9f4df072c7917b84c40d24f2c`); reverify before work.
-- Scope: extend common Device conformance to the mount without weakening
-  receiver/backend assertions; test real NATS fanout, acquisition independence
-  and broker outage/recovery; optional registry outage/recovery; independent
-  Device and hardware process restart/shutdown; real installed mount
-  provisioning, operation and teardown. Reuse existing test infrastructure.
-  Any shared-interface or architectural change requires maintainer approval.
-- No Task 4 implementation or implementation patch has been prepared.
-  Await the maintainer's explicit authorization before starting this task.
-  The GUI and final merge remain out of scope.
+  in the approved implementation plan. The maintainer explicitly authorized
+  Task 4 on 2026-12-21 after Task 3 completion.
+- Development branch: `fix-issue-66`.
+- Exact implementation base: `083c1cb3067c96d40038e57644f9a16e8461978a`
+  (tree `583e7818b39e0bd9f4df072c7917b84c40d24f2c`).
+- Last verified completion checkpoint: handoff commit
+  `4d0f154b32eb4e2aca60b2e6adc1b3c1f3ce3e50`.
+  Issue #66 is open, the first four issue tasks are checked and no related
+  pull request has been opened.
+- Authority: Task 4 of the approved versioned plan and mount Device design.
+  The plan blob remains `86f4c159e12159799afcf58b252e0ee9e8afaebb`.
+- Approved scope: extend common Device conformance to the mount without
+  weakening receiver/backend assertions; test real NATS fanout, acquisition
+  independence and broker outage/recovery; optional registry outage/recovery;
+  independent Device and hardware process restart/shutdown; real installed
+  mount provisioning, operation and teardown. Reuse existing test
+  infrastructure. Any change to shared behavior, interfaces or architecture
+  requires separate maintainer approval. GUI remains out of scope.
+- Proposed test files, as specified by the plan:
+  - `systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py`
+  - `systems/dummy/tests/dummy_tests/devices/test_mount_device_processes.py`
+  - `systems/dummy/tests/mount_device_installation_probe.py`
+  - `systems/dummy/tests/test_backend_installation.py`
+- Last completed step: verified the development base, approved plan, issue
+  checklist, issue approval comment and handoff completion checkpoint on the
+  remote. No Task 4 code, tests or implementation patch have been prepared.
+  No Task 4 test results are available yet.
+- Pending decisions: none within the approved test scope. Any discovered
+  defect requiring a shared component change is a blocker to discuss with
+  the maintainer. Task 5 and opening/merging a PR are not authorized by
+  the Task 4 approval.
 
 ### Next action and verification gate
 
-1. Confirm this completion checkpoint is published on the remote `handoff`
-   branch, and reconcile the development branch and issue with GitHub.
-2. Ask for authorization to start Task 4, then publish its `IN_PROGRESS`
-   checkpoint before implementation.
-3. Follow the approved Task 4 plan. The required verification includes the
-   expanded common conformance and actual broker/registry/process tests,
-   the real installation test enabled with
-   `SYNQARO_REAL_INSTALL_TEST=1`, the Device test suite, and regression/diff
-   checks. Distinguish passing real tests from missing prerequisites and
-   skipped tests. Do not proceed to Task 5 or merge while Task 4 remains
-   unverified.
+1. Verify publication of this `IN_PROGRESS` checkpoint on the remote
+   `handoff` branch and reverify the exact development base before starting
+   implementation. If interrupted before producing a complete patch,
+   resume Task 4 from this base after reconciling actual artifacts and state.
+2. Follow Task 4 of the approved plan. Preserve existing common conformance
+   cases and assertions, reuse existing real broker and owned-process
+   helpers, and add the installed mount probe to the existing installation
+   test without duplicating installation overhead.
+3. Run the focused common conformance and mount process tests:
+   `.venv/bin/pytest -q systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py systems/dummy/tests/dummy_tests/devices/test_mount_device_processes.py`.
+   Run the enabled real installation check:
+   `SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -ra systems/dummy/tests/test_backend_installation.py`.
+   Run `.venv/bin/pytest -q systems/dummy/tests/dummy_tests/devices`
+   and the applicable regression checks. Diagnose failures and distinguish
+   unavailable prerequisites or skipped tests from passing real integration
+   or installation tests. Do not weaken assertions just to pass tests.
+4. Independently validate the complete patch against the exact remote
+   base, publish a separate `PATCH_READY` handoff checkpoint before the
+   maintainer applies the implementation patch, and wait for the required
+   local verification. Record completion only after the implementation
+   commit and checkpoint have been published and verified.
 
-**Next verification gate:** Task 4 is authorized, its initial checkpoint is
-published, and the exact development base is independently reverified before
-implementation.
+**Next verification gate:** confirm this initial Task 4 checkpoint is
+published and the verified development base is unchanged, then begin the
+approved Task 4 work. Do not proceed to Task 5 or merge while Task 4 remains
+unverified.
