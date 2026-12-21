@@ -277,7 +277,7 @@ plan**, not the broader task checklist in the issue.
 | 2 | Admit and track moves, including tracked cancellation | `COMPLETED` — remote commit `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`; maintainer confirmed local tests passed |
 | 3 | Handle untracked motion, explicit stop and reboot | `COMPLETED` — remote commit `083c1cb3067c96d40038e57644f9a16e8461978a`; maintainer confirmed local tests passed |
 | 4 | Verify common interface, real NATS, optional registry and installation | `COMPLETED` — remote commit `19404b84ef7b31a1e2403931abc6b215bb549af7`; maintainer confirmed required local tests passed |
-| 5 | Measure real nominal 20 Hz and record final acceptance | `NOT_STARTED` |
+| 5 | Measure real nominal 20 Hz and record final acceptance | **`IN_PROGRESS`** — authorized by the maintainer; implementation must wait for publication of this checkpoint. |
 
 ### Last completed task — Task 4
 
@@ -361,50 +361,69 @@ plan**, not the broader task checklist in the issue.
 - Issue #66 is open and no related PR was returned by GitHub. The nominal
   performance and final documentation gates remain open.
 
-### Next task — Task 5 (NOT_STARTED)
+### Current task — Task 5 (IN_PROGRESS)
 
 - Task: measure real nominal 20 Hz and record final acceptance using the
-  approved Task 5 section of the implementation plan.
-- Expected development base: `19404b84ef7b31a1e2403931abc6b215bb549af7`
-  (tree `e174fa7b0790122a0333be38dfb2f9e03f33b7b7`); reverify on GitHub.
+  approved Task 5 section of the implementation plan. The maintainer
+  explicitly authorized Task 5 on 2026-12-21 after Task 4 completion.
+- Development branch: `fix-issue-66`.
+- Exact implementation base: `19404b84ef7b31a1e2403931abc6b215bb549af7`
+  (tree `e174fa7b0790122a0333be38dfb2f9e03f33b7b7`).
+- Verified completion checkpoint: handoff commit
+  `4591f0ebc94d8d8f2aff7cdb9c067e8cdcf5d883`. Issue #66 remains open.
+  The first four issue checklist items were checked at the remote check;
+  items 6 and 7 are supported by Task 4 results but not yet checked.
+- Authority: approved design and Task 5 of the versioned implementation
+  plan, blob `86f4c159e12159799afcf58b252e0ee9e8afaebb`.
 - Approved planned files:
   - `systems/dummy/tools/measure_mount_device.py`
   - `systems/dummy/docs/fictitious_mount_device_operation.md`
 - Scope: real simulator, Mount Device app, TCP HTTP and real Core NATS;
   independent acquisition/publication scheduling at default 50 ms periods;
   stationary and moving windows with one and at least two independent
-  subscribers; actual slot, wire, validated observation and delivered
-  publication counts, jitter/latency distributions, distinct/repeated
-  timestamps, sequence/session evidence, coherent axes and fault/restart
-  evidence. Use measured output, not hardcoded values, and preserve
-  simulator-only scope. Document usage, configuration, operations, limits
-  and measured acceptance. Follow the agreed plan; any shared scheduling,
-  architecture or contract change requires separate approval.
-- No Task 5 measurement tool, implementation patch, measurement output
-  or verification record has been prepared.
-- Await authorization before starting Task 5. No final merge has been
-  authorized.
+  subscribers; actual scheduled, attempted, transmitted, received,
+  validated observation and delivered publication counts, jitter/latency
+  distributions, distinct/repeated timestamps, sequence/session evidence,
+  coherent axes and fault/restart evidence. Use real observations,
+  timestamps and scheduler evidence rather than assumed counts. Record
+  actual installation, usage, configuration, operation, verification and
+  simulator-only limits. Any architectural, shared scheduling, interface
+  or contract change requires separate maintainer approval.
+- Last verified step: confirmed the exact Task 4 remote tree, its
+  completion checkpoint, and issue status, then obtained authorization.
+  No Task 5 implementation, patch, measured output or verification
+  record exists yet. The final merge is not authorized.
+- Delivery decision: because real measured results are required for
+  documentation, prepare the measurement tool first and deliver it as a
+  verified patch against the exact development base. Obtain actual local
+  output before preparing acceptance documentation. Do not pretend a tool
+  has passed real NATS checks when the required broker is unavailable.
+  Use a further durable intermediate checkpoint if measurement and
+  documentation are delivered separately.
 
 ### Next action and verification gate
 
-1. Confirm publication of this completion checkpoint on the remote
-   `handoff` branch. Reconcile the issue checklist and exact development
-   head with GitHub. Obtain the maintainer's authorization for Task 5.
-2. Publish an `IN_PROGRESS` checkpoint before preparing Task 5's
-   measurement patch. Validate the tool against the exact base and use an
-   intermediate `PATCH_READY` checkpoint before the maintainer applies it.
-3. Have the maintainer run the actual real-broker measurement using
-   `PYTHONPATH=src:systems/dummy/src .venv/bin/python systems/dummy/tools/measure_mount_device.py`.
-   Obtain the actual JSON. Record nominal checks, raw measurement results
-   and limits; do not invent values or claim a successful run without
-   evidence. A measured defect requiring a shared change blocks final
-   acceptance pending separate maintainer approval.
-4. Prepare documentation based on the real results and perform the
-   framework, Dummy and real-install-enabled full regression required by
-   Task 5. Verify scope, patch, local results and the remote implementation
-   commit, then publish completion. Review the issue checklist and prepare
-   PR text backed by the evidence; no merge without explicit confirmation.
+1. Verify that this initial `IN_PROGRESS` checkpoint is published on the
+   remote `handoff` branch, and independently reverify the development
+   base. Only then start preparing the approved measurement tool.
+2. Follow Task 5 of the approved plan to implement and validate the tool.
+   Publish a `PATCH_READY` handoff checkpoint before the maintainer
+   applies the measurement patch; record its exact SHA, scope and actual
+   verification or unavailable prerequisites.
+3. Have the maintainer run
+   `PYTHONPATH=src:systems/dummy/src .venv/bin/python systems/dummy/tools/measure_mount_device.py`
+   with real NATS. Obtain the JSON from successful or failed measurements.
+   Use the actual values for the acceptance record, distinguish misses
+   and failures from successful runs, and obtain approval before changing
+   shared behavior or widening scope to resolve any measured defect.
+4. Prepare the usage and final verification documentation against the
+   verified source and measured evidence. The remaining required checks
+   include framework, Dummy and real-install-enabled full regression,
+   and verification of diff scope/contract/shared-interface preservation.
+   Publish completion only after the finalized implementation tree and
+   local verification have been recorded and independently verified.
+   Review the issue checklist and prepare PR text backed by actual evidence.
+   No merge without explicit maintainer confirmation.
 
-**Next verification gate:** Task 5 authorization and published initial
-checkpoint against a reverified development base; then the actual nominal
-measurement and final acceptance checks.
+**Next verification gate:** the authorized Task 5 initial checkpoint is
+published and its exact development base reverified before implementation.
