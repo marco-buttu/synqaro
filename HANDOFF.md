@@ -88,12 +88,16 @@ maintainer's collaboration preferences and approval boundaries.
   `~/repos/synqaro`. Prepare complete downloadable patches against a verified
   remote branch and its exact full base SHA. Use an isolated working copy when
   preparing and validating a patch; do not modify the maintainer's checkout.
-- Give coherent command blocks rather than unnecessarily separating routine
-  actions. A first block may switch/update the branch, verify the clean
-  starting state and exact SHA, check/apply the patch, and run the tests.
-  Stop safely if checks fail. After the maintainer confirms the tests, a
-  second block may stage the exact changed files, check the staged diff,
-  commit, push, and verify the local/remote SHA and status.
+- Provide complete, self-contained, copy-and-paste-ready Bash command
+  blocks, not fragments the maintainer must assemble. Include the working
+  directory, safe branch selection and fast-forward updates when necessary,
+  clean-state and exact base SHA checks, patch application checks, test
+  commands, and verification. Chain dependent commands with `&&` or an
+  equivalent safe fail-fast mechanism so an error prevents dependent steps.
+  After the maintainer confirms tests, provide the full block for staging
+  exactly the intended files, checking the staged diff, committing,
+  pushing and verifying the local/remote SHA and status. Group routine steps
+  where safe; wait for the result when the next step depends on it.
 - Do not require the full output of successful commands by default. A simple
   confirmation is sufficient when it establishes the required result;
   request specific output when it is essential to resolve ambiguity or
@@ -104,11 +108,13 @@ maintainer's collaboration preferences and approval boundaries.
   success, failures, skips, unrun tests, and missing prerequisites. Never
   report an environmental failure as a passing test. Do not claim success
   solely because a patch applies or a commit exists.
-- The maintainer performs code commits, pushes, issue/PR changes, and final
-  merges. Do not directly modify the remote repository or issue/PR state
-  without explicit authorization. The only potentially permitted exception
-  is updating this handoff file on its dedicated branch if the maintainer
-  separately grants that authorization and the available tools support it.
+- The maintainer performs all repository writes: code and handoff commits
+  and pushes, issue creation/updates, PR creation/updates, and final merges.
+  Supply complete patches, test code/commands, Git commands, and ready-to-use
+  issue/PR text as applicable; the maintainer executes or publishes them.
+  Do not directly modify GitHub. A separately authorized attempt to update
+  only HANDOFF.md was rejected by GitHub (403); the maintainer has chosen
+  the manual workflow. Do not assume that a GitHub write permission exists.
 - Obtain explicit maintainer confirmation before implementing architectural
   changes, expanding the agreed scope, changing approved shared interfaces
   or contracts, selecting a new issue, or proceeding with the final merge.
@@ -128,32 +134,54 @@ preserves earlier checkpoints.
 
 The agent is responsible for preparing an updated checkpoint:
 
-- **Before starting a task:** record the issue, exact task number, approved scope,
-  branch and full remote base SHA, inputs, pending decisions, status
-  `IN_PROGRESS`, and first planned verification. Record this on the remote
-  handoff branch before beginning implementation so that an interruption is
-  recoverable.
+- **Before starting a task:** record the issue, exact task number, approved
+  scope, development branch and full remote base SHA, inputs, pending
+  decisions, status `IN_PROGRESS`, and first planned verification. Prepare a
+  dedicated handoff patch. The maintainer applies, commits and pushes it
+  to the `handoff` branch. Verify that checkpoint on the remote **before
+  beginning implementation**; otherwise an interruption cannot reliably
+  be distinguished from a task not yet started.
 - **At a meaningful intermediate checkpoint and on patch delivery:** record
   the last verified step, which artifacts are actually recoverable, patch
-  filename, checksum and exact target branch/base SHA, affected scope,
-  commands and actual test evidence. Use `PATCH_READY` for a complete
-  validated patch awaiting the maintainer's local verification.
+  filename, checksum, exact target branch/base SHA, affected scope, commands
+  and actual test evidence. Use `PATCH_READY` for a complete validated
+  implementation patch awaiting the maintainer's local verification. Publish
+  this handoff checkpoint on the remote **before the maintainer applies the
+  implementation patch**, preferably in one fail-fast command block that
+  first publishes the handoff patch and then switches back to the correct
+  development branch, checks/applies the code patch, and runs tests.
 - **After local verification:** record the maintainer's confirmation and any
-  exceptions with status `TESTED`. Explicitly state whether the change is
-  still uncommitted or unpushed and what the next step is.
+  exceptions (`TESTED`) and whether the code is still uncommitted or
+  unpushed. If the checkout is dirty, do not switch branches or stash just
+  to publish an extra checkpoint. The remote `PATCH_READY` checkpoint
+  remains a recoverable boundary until the code commit/push and completion
+  checkpoint; an incoming agent must reconcile it with actual local and
+  remote evidence. If necessary, record `TESTED` when a safe publication
+  opportunity exists.
 - **At completion:** independently verify the remote implementation commit
   and relevant issue/PR state; record its full SHA and actual test evidence,
-  set the task to `COMPLETED`, and identify the next task or the remaining
-  approval gate. Never equate completion of a task with completion of a
-  whole issue or a merge.
+  set the task to `COMPLETED`, and prepare the final handoff patch for the
+  maintainer to commit and push. Identify the next task or remaining
+  approval gate. If the maintainer has already authorized the next task,
+  the same handoff patch may record completion of the previous task and
+  `IN_PROGRESS` for the next one. Verify publication before starting the
+  next implementation. Never equate task completion with issue completion
+  or a merge.
 
-If direct updates have not been explicitly authorized, or remote write tools
-are unavailable, prepare the updated file or a small patch and give the
-maintainer a safe command block to publish it using the separate handoff
-worktree. Confirm the remote checkpoint was published. Do not claim a
-checkpoint is durable when it exists only in a chat or a temporary workspace.
-If the remote handoff file changed unexpectedly, reconcile it rather than
-overwriting it. Do not put credentials, private links, private storage IDs,
+Prepare every handoff update as a separate downloadable patch against the
+verified full remote HEAD SHA of the `handoff` branch, touching only the
+root `HANDOFF.md`. It must be separate from the implementation patch, which
+targets the development branch. Always supply complete Bash commands for
+applying, checking, staging, committing, pushing, verifying and returning
+to the development branch. The maintainer uses only `~/repos/synqaro`:
+switch branches only with a clean checkout, use fast-forward updates, and
+do not create additional maintainer worktrees or rely on stashing. Verify
+the expected branch and full SHA before applying either patch. If a
+checkpoint or branch is unexpectedly changed or the checkout is dirty,
+resolve it with the maintainer before proceeding. Confirm the published
+remote commit and updated contents. Do not claim a checkpoint is durable
+when it exists only in a chat or temporary workspace. The handoff branch
+must never be merged into the development branch or main. Do not put credentials, private links, private storage IDs,
 machine-specific assistant scratch paths, or secrets into this public
 repository.
 
@@ -192,9 +220,9 @@ action with a concrete verification criterion.
 - Current issue: [#66 — Define and implement the fictitious mount Device](https://github.com/marco-buttu/synqaro/issues/66),
   **open**.
 - Active development branch: [fix-issue-66](https://github.com/marco-buttu/synqaro/tree/fix-issue-66),
-  remote HEAD `8c274bf4df37d9633a3fb9b8f65921b4e68f392a`.
+  remote HEAD `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`.
 - Latest verified implementation commit: same SHA,
-  `Implement mount Device provisioning and coherent position acquisition`.
+  `Implement mount move admission and evidence-based cancellation`.
 - Pull request: no PR for the `fix-issue-66` head was returned by GitHub at
   this check.
 - Other open issues at the time of this check: #22, #31, #43 and #54.
@@ -242,76 +270,78 @@ plan**, not the broader task checklist in the issue.
 | Task | Plan task | Status |
 | --- | --- | --- |
 | 1 | Provision and run the passive mount Device | `COMPLETED` — remote commit `8c274bf4df37d9633a3fb9b8f65921b4e68f392a`; maintainer confirmed local tests passed before pushing |
-| 2 | Admit and track moves, including tracked cancellation | **`PATCH_READY`** — complete patch delivered, awaiting confirmation of maintainer's local verification |
-| 3 | Handle untracked motion, explicit stop and reboot | `NOT_STARTED` — wait for verified completion of Task 2 and confirmation before implementation |
+| 2 | Admit and track moves, including tracked cancellation | `COMPLETED` — remote commit `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`; maintainer confirmed local tests passed |
+| 3 | Handle untracked motion, explicit stop and reboot | **`IN_PROGRESS`** — explicitly authorized by the maintainer; implementation may begin only once the published checkpoint is verified. No Task 3 code or tests have been written yet. |
 | 4 | Verify common interface, real NATS, optional registry and installation | `NOT_STARTED` |
 | 5 | Measure real nominal 20 Hz and record final acceptance | `NOT_STARTED` |
 
-### Latest artifact and verification — Task 2
+### Last completed task — Task 2
 
-- Patch: `issue-66-mount-device-phase-2.patch` (56,335 bytes), previously
-  delivered to the maintainer and saved by filename among their ChatGPT
-  Library files. Recover by filename and checksum, or ask the maintainer to
-  provide the saved patch. It is not stored on GitHub or available as a
-  remote implementation commit yet.
-- Target branch: `fix-issue-66`.
-- Exact base commit: `8c274bf4df37d9633a3fb9b8f65921b4e68f392a`.
-- Corresponding Git tree: `6aa5f923edc52260b698136e45642fb80c637a96`.
-- SHA-256:
+- Remote commit: `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`,
+  parent `8c274bf4df37d9633a3fb9b8f65921b4e68f392a`.
+  The remote commit's tree `466d5dd9d1e9f70a026c6af7d76244afb5a95837`
+  exactly matches the tree reconstructed from the prepared implementation
+  patch. No separate handoff changes are included in the implementation
+  commit.
+- Delivered patch: `issue-66-mount-device-phase-2.patch`, SHA-256
   `25d76e0626fdbdfdd2e6c8e1f07a29b37517c40f0082d584b0bfabd1374f6e13`.
-- Scope: typed move admission and exact coordinate validation, RAM operation
+  The committed implementation is now recoverable from GitHub; the old
+  patch does not need to be applied again.
+- Scope: typed move admission with exact coordinate validation, RAM operation
   register, UUID conflict checks, evidence-based outcome tracking, tracked
-  cancellation, no command replay after uncertain responses, and associated
-  tests. Explicit untracked stop and public reboot commands remain Task 3.
-- The patch contains five changed files (982 inserted lines, 11 deleted
-  lines). The expected paths are:
-  - `systems/dummy/src/synqaro_dummy/devices/mount/api.py`
-  - `systems/dummy/src/synqaro_dummy/devices/mount/operations.py`
-  - `systems/dummy/src/synqaro_dummy/devices/mount/state.py`
-  - `systems/dummy/tests/dummy_tests/devices/test_mount_device_operations.py`
-  - `systems/dummy/tests/dummy_tests/devices/test_mount_device_read_side.py`
-- The agent applied the patch to an independent clean copy matching the
-  verified remote Git tree; `git apply --check` and `git diff --check` passed.
-- Focused verification on the patched copy: 54 tests and 8 subtests passed,
-  including the 14 new operation tests and the mount provisioning, read-side
-  and hardware conformance suites.
-- Full-suite agent verification: 1,121 passed, 118 failed, 19 errors,
-  6 skipped, 570 subtests passed. The set of 131 unique failed/error test
-  nodes was identical to that of the Phase 1 comparison in the agent's
-  limited environment. No new failing nodes were detected, but the full
-  suite did **not** pass in that environment. Previously identified missing
-  infrastructure/prerequisite and process-execution limitations must not
-  be treated as passing verification.
-- Maintainer's Task 2 test result: **not yet reported at this checkpoint**.
-  No Task 2 commit or push was independently verified; do not assume local
-  application, successful tests, or staging.
+  cancellation, uncertainty without command replay, and independent tests.
+- Agent verification: patch application and diff checks passed; 54 tests
+  and 8 subtests passed in the focused suite, including 14 new operation
+  tests. Full-suite limited sandbox run: 1,121 passed, 118 failed, 19 errors,
+  6 skipped, 570 subtests passed; the set of 131 unique failed/error test
+  nodes was identical to the Task 1 comparison. No new failing nodes were
+  detected; the sandbox full suite did not pass.
+- Maintainer verification: explicitly confirmed the local test suite passed,
+  then completed the commit and push. GitHub was independently checked
+  and the expected implementation commit and exact tree were confirmed.
+  No exact counts were supplied for the maintainer's run.
+- Issue #66 remains open; no related pull request has been opened. The
+  remaining tasks and issue acceptance gates have not been completed.
 
-### Open decisions and next action
+### Current task — Task 3 (IN_PROGRESS)
 
-No new design decision is identified as blocking Task 2 at this checkpoint.
-An architectural or scope change still requires separate maintainer approval.
-The maintainer has not authorized Task 3 or a final merge in this checkpoint.
+- Task: handle untracked motion, explicit stop and reboot.
+- Development branch: `fix-issue-66`.
+- Exact implementation base: `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`
+  (tree `466d5dd9d1e9f70a026c6af7d76244afb5a95837`).
+- Authority: the Task 3 section of the approved versioned implementation
+  plan, its referenced design and the issue #66 approval comment above.
+  The maintainer explicitly authorized recording and starting Task 3 after
+  completing Task 2. Start only after independently verifying publication
+  of this handoff checkpoint. No task-specific design expansion is authorized.
+- Last completed step: verified the Task 2 remote commit and reviewed the
+  next plan task. **No Task 3 production changes, tests, patch or test
+  results exist at this checkpoint.**
+- Intended scope: extend the existing mount-specific operation register and
+  typed HTTP API to support explicit stopping of verified untracked movement
+  and explicit firmware reboot, with evidence-based outcomes and recovery.
+  Preserve the approved hardware contract, shared architecture, exclusive
+  control boundary, current observation semantics and no-replay rule.
+  The plan defines the exact interfaces and acceptance cases.
+- First implementation step: add failing independent real TCP/HTTP tests in
+  `systems/dummy/tests/dummy_tests/devices/test_mount_device_recovery.py`
+  according to Task 3, then run
+  `.venv/bin/pytest -q systems/dummy/tests/dummy_tests/devices/test_mount_device_recovery.py`
+  and verify that the expected failures demonstrate absent stop/reboot
+  routes or required semantics. Implement only the approved behavior.
+- Acceptance/verification: rerun Task 3 tests, Task 2 operation/read-side
+  tests and mount client/conformance suites as specified in the plan.
+  Validate boot/identity changes, untracked motion and explicit stop,
+  lost-response uncertainty without replay, retention and independent
+  position recovery. Run applicable full regression, report actual limits,
+  and prepare the complete patch with base SHA and checksum. The maintainer
+  applies/tests it after the remote `PATCH_READY` checkpoint is published.
+- Pending decisions: none identified at the initial checkpoint; report
+  blocking inconsistencies or needed architectural/scope changes before
+  implementing them. No final merge, new issue or GUI work is authorized.
 
-1. Verify whether the maintainer already downloaded/applied the Task 2 patch
-   and ran the full local test suite. If the patch has not been applied,
-   verify the correct branch and exact base SHA and the clean local state,
-   validate the patch checksum, run `git apply --check`, apply it and run
-   `git diff --check` and `.venv/bin/pytest -ra` from the repository root.
-   Follow the plan and applicable repository test prerequisites if setup
-   is needed. Do not blindly reapply a patch to a modified worktree.
-2. Stop for any test failure or discrepancy. If all required tests pass,
-   obtain the maintainer's confirmation, then guide staging of the exact
-   five paths and commit/push on `fix-issue-66`. The intended commit message
-   from the implementation plan is
-   `Implement mount move admission and evidence-based cancellation`.
-3. Confirm that the new local and remote implementation commit SHAs match,
-   the commit actually contains the intended changes, and the working tree
-   is clean. Record the verified Task 2 completion in this handoff file.
-4. Before starting Task 3, read that task and its design references, report
-   any new blocking inconsistency or decision, get the maintainer's
-   confirmation, and publish the new `IN_PROGRESS` checkpoint with the exact
-   new remote base SHA.
-
-**Next verification gate:** the maintainer confirms Task 2 local tests pass
-and the expected Task 2 implementation commit is present on the remote
-`fix-issue-66` branch. Only then is Task 2 `COMPLETED`.
+**Next action:** independently verify this handoff checkpoint exists on the
+remote `handoff` branch and the recorded development base has not changed.
+Then begin the approved Task 3 first failing-test step. If this conversation
+is interrupted before any recoverable Task 3 work exists, restart Task 3
+from this exact verified base, not Task 2 or the beginning of issue #66.
