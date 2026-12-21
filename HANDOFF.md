@@ -220,12 +220,13 @@ action with a concrete verification criterion.
 - Current issue: [#66 — Define and implement the fictitious mount Device](https://github.com/marco-buttu/synqaro/issues/66),
   **open**.
 - Active development branch: [fix-issue-66](https://github.com/marco-buttu/synqaro/tree/fix-issue-66),
-  remote HEAD `8812046bd7eec5f72c0477395bc35d459bb210ef`.
+  remote HEAD `f29f709309fbe1adb943d6e73d4ab393e7e5b922`.
 - Latest verified commit: same SHA,
-  `Eliminate periodic publication drift and verify nominal 20 Hz`.
-  Verified tree `2733d20d9adbb02c12a44e0862c907c0d373cc9c`; actual
-  corrected real NATS acceptance passed. Documentation and final
-  regression remain pending.
+  `Record mount Device nominal 20 Hz acceptance and usage`.
+  Verified tree `64e2d3f1301801b9bd93c96c5c0976e173ef5fef`;
+  real NATS acceptance and final maintainer regression passed.
+  All five implementation tasks are complete. Issue/PR review and
+  explicit merge approval remain pending.
 - Pull request: no PR for the `fix-issue-66` head was returned by GitHub at
   this check.
 - Other open issues at the time of this check: #22, #31, #43 and #54.
@@ -259,15 +260,12 @@ or change the approved contract.
 
 Discrepancies to keep visible: the versioned design still labels itself a
 draft, while the exact revision is explicitly approved in the issue comment.
-The plan still describes its initial proposed status. The maintainer has
-checked the first four issue checklist items as of the last remote check.
-Task 4 verification now supports checking provisioning/process lifecycle/
-optional registry and independent conformance/integration/fault/regression
-tests. The nominal 20 Hz measurement and final usage/verification record
-remain open for Task 5. Reconcile the checklist on the next remote check. Use the approval
-evidence, remote commit history, and this checkpoint to reconcile the facts. Do not silently
-rewrite approved design documents or mark issue tasks complete before their
-acceptance criteria are met.
+The plan still describes its initial proposed status. The first four issue
+checklist items are checked; the remaining four are now supported by
+completed implementation and verification and await the maintainer's
+manual checklist update. Use the approval evidence, remote commit history
+and this checkpoint to reconcile the facts. Do not silently rewrite
+approved design documents.
 
 ### Implementation progress
 
@@ -280,255 +278,55 @@ plan**, not the broader task checklist in the issue.
 | 2 | Admit and track moves, including tracked cancellation | `COMPLETED` — remote commit `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`; maintainer confirmed local tests passed |
 | 3 | Handle untracked motion, explicit stop and reboot | `COMPLETED` — remote commit `083c1cb3067c96d40038e57644f9a16e8461978a`; maintainer confirmed local tests passed |
 | 4 | Verify common interface, real NATS, optional registry and installation | `COMPLETED` — remote commit `19404b84ef7b31a1e2403931abc6b215bb549af7`; maintainer confirmed required local tests passed |
-| 5 | Measure real nominal 20 Hz and record final acceptance | **`PATCH_READY`** — actual corrected NATS acceptance passed; final usage document prepared; final regression and commit pending. |
+| 5 | Measure real nominal 20 Hz and record final acceptance | `COMPLETED` — remote commit `f29f709309fbe1adb943d6e73d4ab393e7e5b922`; real NATS acceptance and final local regression passed. |
 
-### Last completed task — Task 4
+### Last completed task — Task 5 (COMPLETED)
 
-- Remote commit: `19404b84ef7b31a1e2403931abc6b215bb549af7`,
-  parent `083c1cb3067c96d40038e57644f9a16e8461978a`.
-  Its tree `e174fa7b0790122a0333be38dfb2f9e03f33b7b7` exactly matches
-  the independently validated implementation patch applied to the Task 3
-  base tree `583e7818b39e0bd9f4df072c7917b84c40d24f2c`.
-- Authority: Task 4 of the approved implementation plan and design.
-  The `IN_PROGRESS` checkpoint was published in handoff commit
-  `c20fed834f4de2863acdd3aed8d590753afb7c90`; the `PATCH_READY`
-  checkpoint was published in handoff commit
-  `c805b5bd2d14a5b6eab2ca31837033c4c32d5db8`.
-- Delivered patch: `issue-66-mount-device-phase-4.patch`, SHA-256
-  `08121d94d85f11ba32d95d1d689e7bc89f8ac5fccc4d974bf0e046a9268745a0`.
-  The committed work is recoverable from GitHub; do not reapply the patch.
-  Four test files changed (917 insertions, 10 deletions):
-  - `systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py`
-  - `systems/dummy/tests/dummy_tests/devices/test_mount_device_processes.py`
-  - `systems/dummy/tests/mount_device_installation_probe.py`
-  - `systems/dummy/tests/test_backend_installation.py`
-- Scope: add mount to the existing four common conformance cases while
-  preserving receiver/backend checks; test typed two-axis units, ranges and
-  tracking; real NATS fanout, passive versus fresh reads, fixed equivalent
-  acquisition slots and outage/recovery without replay; standalone/opt-in
-  registry, independent Device and hardware-process restart/shutdown;
-  installed mount CLI, motion, ownership and uninstall preservation within
-  the existing opt-in installation test. No production code, shared
-  interfaces, architecture, hardware contract or GUI changed.
-- Test decisions: retain the exported receiver/backend `CASES` tuple and
-  use `CONFORMANCE_CASES` for all three models. The process tests run a real
-  simulator in a separate owned Python process and the actual Device CLI;
-  the installed end-to-end test uses the installed simulator CLI. Test
-  both broker-absent and real-broker variants; the latter require
-  `nats-server` and `nats-py`. For deterministic no-amplification checks,
-  drive equal explicit acquisition slots while the real publisher and
-  broker operate, not a nominal-rate benchmark (Task 5). In the real
-  reconnect test, gate the next connection until observers subscribe
-  without replacing the NATS transport. The installed probe deliberately
-  edits its private broker URL before startup and checks exactly one
-  revision/hash reconciliation, then preservation of the normalized file.
-- Agent verification:
-  - Clean application and staged diff checks passed. On an independent
-    clean application of the delivered patch, common conformance and
-    process tests plus the default installation test: 8 passed, 4 skipped
-    (three actual NATS variants; one opt-in installation), 12 subtests
-    passed. No failures in this focused run.
-  - Real broker prerequisite `nats-server` was absent in the agent
-    environment. `nats-py` was importable. Three actual broker tests were
-    therefore skipped, not passed.
-  - The enabled end-to-end installation test failed on the existing
-    backend simulator startup, before reaching the mount. The same
-    failure was reproduced on the exact Task 3 base: `RUNTIME_FAILURE`,
-    `[Errno 1] Operation not permitted` accessing runtime directory or
-    /proc. The isolated package installation itself reached the probe.
-    A separate package-only smoke with the installed interpreter, actual
-    installed mount Device CLI, and independently started real TCP
-    simulator (not the installed simulator supervisor) passed after
-    correcting the test's expectation of configuration normalization.
-    Source checkout removed, imports verified inside installed site,
-    move (0,45) to (1,45) succeeded, HTTP port released, uninstall preserved
-    normalized configuration and default inventory. This is partial
-    installed evidence, not a passing real end-to-end installation test.
-  - Intermediate Device suite: 246 passed, 1 failed, 6 skipped, 18
-    subtests passed. The failed receiver foreground startup test is also
-    among Task 3's limited-environment failures.
-  - Full regression with the final common/process cases: 1,142 passed,
-    118 failed, 19 errors, 9 skipped, 1 warning. The set of 131 unique
-    failed/error nodes exactly matches the Task 3 sandbox baseline.
-    No new failing nodes detected. The ordinary full suite skipped
-    the opt-in installation; the final installed probe normalization
-    assertion was verified separately as described above.
-- Maintainer verification: the maintainer was given a fail-fast local
-  command block requiring the NATS prerequisites, common and real mount
-  process tests, enabled real installation test, and full regression.
-  The maintainer confirmed successful completion without reporting a
-  required skip or failure, then committed and pushed the exact validated
-  tree. Exact local counts were not supplied. GitHub commit, parent,
-  message and tree were independently verified. The limited agent run
-  remains distinct from the maintainer's reported local results.
-- Issue #66 is open and no related PR was returned by GitHub. The nominal
-  performance and final documentation gates remain open.
+- Final documentation commit: `f29f709309fbe1adb943d6e73d4ab393e7e5b922`,
+  parent `8812046bd7eec5f72c0477395bc35d459bb210ef`,
+  tree `64e2d3f1301801b9bd93c96c5c0976e173ef5fef`. The remote commit,
+  parent, message and tree match the independently applied final
+  documentation patch. The final [operation and verification guide](https://github.com/marco-buttu/synqaro/blob/f29f709309fbe1adb943d6e73d4ab393e7e5b922/systems/dummy/docs/fictitious_mount_device_operation.md)
+  includes provisioning, HTTP examples, configuration, NATS,
+  observed measurements and limits. The guide's final regression gate
+  is phrased as pending at the time of writing; the actual subsequent
+  regression result is recorded below and belongs in the PR evidence.
+- Handoff history: initial Task 5 checkpoint
+  `9b61b0eb82536406cf1fe0c53c8b3389014a5702`, measurement patch-ready
+  `e5873c8486f163842d5684021fe3fabb45a770d6`, final documentation
+  patch-ready `b7d11c3bcfd7ba98dd5c6f64477245edf4f19027`.
+  All delivered implementation/documentation patches are committed;
+  do not reapply them. Previous handoff commits preserve detailed
+  intermediate test and patch evidence, including Task 4.
+- Measurement tool initially committed as
+  `c02b941df895876198a16a942afdfbbe68daf510`. The original real
+  measurement exposed accumulated publication drift: 98, 98, 99,
+  98 dispatches in fixed five-second windows despite all 100
+  consecutive messages eventually being delivered. Nominal acceptance
+  failed. Preserve the original evidence, not just the corrected run.
+- Maintainer explicitly approved a bounded shared scheduler correction:
+  deadlines advance from nominal due slots, overdue instants are
+  skipped rather than sent in catch-up bursts. Also approved the
+  measurement boundary refinement: the independent fixed reference
+  follows actual scheduler deadlines, rejecting missing/duplicate
+  slots and out-of-slot dispatches. No public interface, contract,
+  architecture or GUI changes. Corrected source committed at
+  `8812046bd7eec5f72c0477395bc35d459bb210ef`, tree
+  `2733d20d9adbb02c12a44e0862c907c0d373cc9c`, verified exactly.
+  Do not apply superseded scheduler-only or correction patches.
 
-### Current task — Task 5 (PATCH_READY — final documentation and regression)
+#### Real NATS acceptance
 
-- Task: measure real nominal 20 Hz and record final acceptance using the
-  approved Task 5 section of the implementation plan. The maintainer
-  explicitly authorized Task 5 on 2026-12-21 after Task 4 completion.
-- Development branch: `fix-issue-66`.
-- Development HEAD: `8812046bd7eec5f72c0477395bc35d459bb210ef`,
-  parent `c02b941df895876198a16a942afdfbbe68daf510`, tree
-  `2733d20d9adbb02c12a44e0862c907c0d373cc9c`. Both tool and approved
-  correction are committed and verified on GitHub. Do not reapply
-  either patch. The final documentation patch targets this exact HEAD.
-- Authority: approved design and Task 5 of the versioned implementation
-  plan, blob `86f4c159e12159799afcf58b252e0ee9e8afaebb`. The
-  maintainer explicitly authorized a bounded shared scheduler correction
-  on 2026-12-21, after reviewing the real NATS measurement failure.
-  This approval supersedes the original Dummy-only boundary for this
-  specific correction, not for unrelated framework changes.
-- Handoff history: initial Task 5 checkpoint `9b61b0eb82536406cf1fe0c53c8b3389014a5702`,
-  measurement patch-ready checkpoint `e5873c8486f163842d5684021fe3fabb45a770d6`.
-  Issue #66 remains open, first four checklist items checked, items 5–8
-  unchecked; no related PR was returned by GitHub. Final merge not
-  authorized.
-
-#### Verified measurement evidence before correction
-
-- Measurement tool: `systems/dummy/tools/measure_mount_device.py`;
-  file SHA-256 `2b30e1b572cd21d1bc962797eb16f34d1aeb5b2de20b7aa0389b390d8c93371a`.
-  Maintainer ran it with actual NATS and actual Device/hardware transport,
-  from base `19404b84ef7b31a1e2403931abc6b215bb549af7`, with only
-  that untracked tool. The reported commit and tool hash match those
-  independently verified from the patch and its committed tree.
-- Raw evidence: the maintainer attached the complete terminal output
-  as `Pasted text(7).txt`, saved in their ChatGPT Library, SHA-256
-  `222faa2df91dd4ecd433618cfa7b8083ed07a4401f13a8ecd2d52795715d54cc`.
-  JSON stdout was also saved on the maintainer host at
-  `/tmp/synqaro-mount-device-measurement.json`; that temporary file may
-  be overwritten by a rerun, so retain the attachment. Ask for the raw
-  output if the attachment cannot be retrieved. Do not invent results.
-- Environment: Linux 6.8.0-139, Python 3.12.12, 20 logical CPUs, real
-  NATS Server 2.10.7, nats-py 2.17.0, Uvicorn 0.54.0; IPv4 loopback,
-  one Python process running hardware simulator TCP, Mount Device HTTP
-  and independent subscriber connections, separate owned broker process,
-  real monotonic scheduler and system UTC. Measured 2026-12-21
-  10:54:28–10:54:53 UTC.
-- For idle and moving conditions, each with one or two subscribers,
-  all 100 expected acquisition slots were attempted/transmitted/received/
-  validated with distinct hardware timestamps and zero missed slots.
-  All 100 actual consecutive publication dispatches were flushed and
-  every subscriber received all 100 in sequence with zero missing or
-  duplicate sequences. No additional polling with two subscribers.
-  Publication reference window was fixed independently to five seconds.
-
-| Condition | Subscribers | Acquisition Hz | Dispatch Hz | Dispatches in 5 s | Span of 100 dispatches (s) | Distinct published observations |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| idle | 1 | 19.998549 | 19.584314 | 98 | 5.055066 | 99 |
-| idle | 2 | 19.995206 | 19.553819 | 98 | 5.062950 | 97 |
-| moving | 1 | 19.998734 | 19.608282 | 99 | 5.048887 | 97 |
-| moving | 2 | 20.000524 | 19.587677 | 98 | 5.054198 | 99 |
-
-- Only `nominal_window_publication_count_mismatch` failed (all four
-  conditions; overall `passed: false`). Acquisition checks, stationary
-  and coherent two-axis moving checks including elevation clamp,
-  one-versus-two acquisition comparisons, and outage/restart passed.
-  Eleven hardware position requests while broker offline; offline move
-  succeeded, no replay, same session recovered (observed sequence gap
-  zero), new Device session after restart with sequence 1 and unchanged
-  hardware boot, old operation absent, configuration revision 2
-  persisted. Connection-refused diagnostics occurred during broker
-  startup probes and outage recovery. All real delivery checks passed.
-  This is actual failed nominal acceptance, not an unrun test or proof
-  of any message-loss failure.
-- Agent pre-correction verification: isolated patch application,
-  compilation and missing-prerequisite check passed; focused mount
-  tests 29 passed/3 skipped (agent lacks `nats-server`); scratch
-  diagnostic with substituted broker observed 99 dispatches in all
-  strict reference windows. The maintainer's real measurements above
-  are separately verified evidence. Keep final regression and enabled
-  installation gate open.
-
-#### Approved bounded scheduler correction and measurement refinement
-
-- Root cause: `src/synqaro/device/publication.py`,
-  `DevicePublisher._serve` schedules the next period relative to the
-  prior actual dispatch (`last[kind] = now`). Scheduler lateness
-  therefore accumulates, even though no full interval is missed.
-  Shared Receiver, Backend and Mount use the same component.
-- Implement independent absolute monotonic periodic deadlines per
-  publication kind. Ordinary lateness must not accumulate; skip
-  expired instants rather than sending catch-up bursts. Evaluate
-  configuration changes with explicit, tested period-change semantics;
-  preserve connected-only events, current passive snapshots, health
-  behavior, sequence/session envelopes, outage/reconnect/retry,
-  bounded queues and no replay. No change to public API, contract,
-  hardware acquisition, GUI or architecture, and no new mandatory
-  runtime or generic abstraction. Do not loosen the nominal gate.
-- The initial scheduler-only candidate implemented the fixed deadline
-  policy and six deterministic tests (all six failed on the previous
-  code and passed after correction). It was saved as
-  `issue-66-shared-publication-scheduler.patch` (SHA-256
-  `d3c6898e9cbf782a3cbbc1891d7df6e4078dafbd2355d5397b470213a300e697`);
-  **do not apply it**. It is superseded by the combined patch below.
-- The candidate revealed a measurement boundary flaw: the old tool
-  anchored its five-second publication window to the first actual
-  dispatch, rather than its nominal deadline. With the corrected
-  scheduler, three of four scratch diagnostic windows included 101
-  dispatches without a missing or duplicate subscriber sequence.
-  The old check could also hide a missing slot by counting the extra
-  dispatch. This was not real broker evidence. The maintainer
-  explicitly authorized a simple correction of the measurement tool
-  on 2026-12-21. Do not change the nominal target or add a production
-  telemetry API.
-- The combined implementation keeps the last actual dispatch only
-  for rebasing explicit period changes. A private periodic send
-  method encapsulates the existing send and deadline advancement;
-  the measurement tool observes its actual deadline, period and
-  dispatch without replacing scheduling. The tool anchors the
-  publication window to the measured scheduler phase after warm-up,
-  independently of acquisition. Require 100 actual dispatches
-  and 100 publish calls in the fixed five-second reference, exactly
-  one dispatch per expected due slot, no missing or duplicate slots,
-  each dispatch within its own slot, and the existing quality,
-  correlation, subscriber, outage and restart checks. Preserve
-  interval/jitter distributions, report actual slot lateness
-  separately from interval-minus-period, and retain diagnostic
-  consecutive-dispatch measurements without stretching the window.
-  Four independent timing tests specifically reject an incorrectly
-  shifted window, a hidden missing slot, a duplicate due slot, and a
-  dispatch outside its due slot. All four failed on the old tool
-  and passed after the correction.
-
-#### Verified correction and real acceptance
-
-- Combined correction patch `issue-66-phase-5-scheduler-and-measurement.patch`
-  (SHA-256 `a93b891d8d225ada6b182cd3a87d40b892b5a21701fccc13995270969c3f20fa`)
-  is committed remotely as `8812046bd7eec5f72c0477395bc35d459bb210ef`.
-  Verified parent, message, and complete tree match the independently
-  applied combined patch. Do not reapply it or the superseded candidate.
-  Four modified/new files: shared publisher, publisher tests,
-  `systems/dummy/tools/measure_mount_device.py` and
-  `systems/dummy/tests/dummy_tests/devices/test_mount_device_measurement.py`.
-- Agent verification of that exact tree: staged diff check and
-  compilation passed; 17 timing tests passed; expanded publication/
-  process regression 27 passed, 5 actual broker tests skipped
-  (`nats-server` unavailable). Full sandbox regression: 1,152 passed,
-  118 failed, 19 errors, 9 skipped, 1 warning, 574 subtests passed.
-  All 131 unique failed/error nodes match Task 4's sandbox baseline;
-  this is not a passing full suite. Missing-broker invocation failed
-  with the expected JSON/exit 1. Substituted-broker diagnostics are
-  not actual Core NATS evidence.
-- Maintainer reported the focused regression passed; exact pytest
-  count not supplied. Real NATS measurement then ran successfully
-  on 2026-12-21 at 14:21:08–14:21:32 UTC from base
-  `c02b941df895876198a16a942afdfbbe68daf510`, with precisely the
-  four correction files modified/new. Tool SHA-256
-  `2fb3d68102d411d7b7bb1e5398391ab8b233dc2abecf0f2f5ae09557b583c24c`.
-  Python 3.12.12, NATS Server 2.10.7, nats-py 2.17.0, Uvicorn 0.54.0,
-  Linux 6.8.0-139, 20 logical CPUs, real TCP, IPv4 loopback, independent
-  real subscriber connections and a separate owned broker process.
-- Complete raw output: maintainer attachment `Pasted text(8).txt`,
-  SHA-256 `f1d2b56c8447a1ccf59ee6a687db6479c54fcccae4616b454844a18aee3efdc7`;
-  stdout saved locally as
-  `/tmp/synqaro-mount-device-measurement-corrected.json`.
-  Retain both original and corrected raw evidence; attach to the
-  issue or PR verification record. If missing, ask the maintainer.
-  Overall `passed: true`; all four conditions and comparisons passed.
+The maintainer ran the actual corrected simulator/Device measurement
+on 2026-12-21 at 14:21:08–14:21:32 UTC using Python 3.12.12,
+Linux 6.8.0-139, 20 logical CPUs, NATS Server 2.10.7, nats-py 2.17.0,
+Uvicorn 0.54.0, actual TCP and HTTP over IPv4 loopback, independent
+subscriber connections and separate owned broker process. Source was
+`c02b941df895876198a16a942afdfbbe68daf510` plus the exact four-file
+correction later committed as `8812046bd7eec5f72c0477395bc35d459bb210ef`.
+Tool SHA-256
+`2fb3d68102d411d7b7bb1e5398391ab8b233dc2abecf0f2f5ae09557b583c24c`.
+All four conditions, comparisons and outage/restart checks passed.
 
 | Condition | Subscribers | Acquisition Hz | Dispatch Hz | Dispatches in 5 s | Distinct published observations |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -537,75 +335,98 @@ plan**, not the broader task checklist in the issue.
 | moving | 1 | 20.002714 | 20.001022 | 100 | 99 |
 | moving | 2 | 20.001859 | 20.002016 | 100 | 99 |
 
-- In every condition: 100 acquisition scheduled/attempted/transmitted/
-  validated and distinct hardware timestamps; 100 publication due
-  slots, dispatches, actual publish calls in the fixed window, flushes
-  and deliveries per subscriber. Zero missed/duplicate slots, unanswered
-  requests, gaps or duplicate sequences; all observations valid.
-  No extra hardware acquisition with two subscribers. The moving cases
-  each had one legitimate repeated publication and 12 elevation-clamped
-  samples (coherence passed). Separate outage/restart passed: 10 wire
-  position requests offline, offline move succeeded, no replay, same
-  session recovered, sequence 2→3, gap zero. After restart new session
-  sequence 1, first valid 2, unchanged hardware boot, old operation
-  absent, configuration revision 2 persisted.
+Each condition observed 100 acquisition and publication due slots,
+100 wire requests, validated observations, publish calls, flushes and
+deliveries per subscriber. No extra polling with two subscribers, missed
+or duplicate due slots, unanswered requests or subscriber sequence gaps.
+Each moving case had one legitimate repeated publication and 12
+elevation-clamped samples; coherence passed. Offline scenario: 10 hardware
+position reads, successful offline move, no replay, same session after
+broker recovery (sequence 2 to 3, gap zero). Device restart: new session
+sequence 1, first valid sequence 2, unchanged hardware boot, prior
+operation absent and configuration revision 2 persisted. No physical
+hardware, production real-time or durable-delivery claim.
 
-#### Final documentation patch
+Raw verification evidence (attachments supplied by the maintainer,
+retained in the local verification record; attach to issue/PR if available):
 
-- Filename `issue-66-mount-device-phase-5-documentation.patch`,
-  SHA-256 `0f43d517dd759d39bfe3ac0ea74c0cbb3c2076e045e9b6219356cfa64937b424`.
-  Target `fix-issue-66` at exact remote HEAD
-  `8812046bd7eec5f72c0477395bc35d459bb210ef`; expected staged tree
-  `64e2d3f1301801b9bd93c96c5c0976e173ef5fef`.
-  One new file `systems/dummy/docs/fictitious_mount_device_operation.md`
-  (450 lines), no other changes. Downloadable in the conversation
-  and Library; not yet applied on the maintainer host. If not
-  recoverable, obtain the artifact or recreate from verified evidence.
-- The guide documents exact inventory, explicit HTTP and registry
-  examples, config defaults, observation semantics, motion and restart
-  boundaries, publication/diagnosis, real measurements including full
-  timing distributions, and outstanding final regression. It was
-  independently applied against the verified complete development
-  tree; staged diff check, local links and shell syntax passed.
-  The inventory example passed the actual CLI validation, and Device
-  init created the expected private settings file (0600) in an isolated
-  config root. Run help verified registry flags. The agent did not
-  claim an installed supervisor or new full regression result from this
-  documentation-only check.
-- No API, code, contract, architecture or GUI changes in this patch.
-  Task 5 is not complete until final maintainer regression and
-  documentation commit are verified. Issue #66 remains open, four
-  checklist items checked, remaining four unchecked; no related PR
-  found. Final merge is not authorized.
+- Original failed result: `Pasted text(7).txt`, SHA-256
+  `222faa2df91dd4ecd433618cfa7b8083ed07a4401f13a8ecd2d52795715d54cc`;
+  JSON stdout saved on maintainer host at
+  `/tmp/synqaro-mount-device-measurement.json`.
+- Corrected passing result: `Pasted text(8).txt`, SHA-256
+  `f1d2b56c8447a1ccf59ee6a687db6479c54fcccae4616b454844a18aee3efdc7`;
+  JSON stdout saved on maintainer host at
+  `/tmp/synqaro-mount-device-measurement-corrected.json`.
+  These hashes identify the supplied terminal-output attachments,
+  not necessarily the separate JSON stdout files. Temporary files may
+  be overwritten; if evidence is unavailable, ask the maintainer.
+- Full timing distributions and measurement environment are in the
+  final operation guide; repeat using
+  `PYTHONPATH=src:systems/dummy/src .venv/bin/python systems/dummy/tools/measure_mount_device.py`
+  with real broker prerequisites, not a substituted broker.
 
-### Next action and verification gate
+#### Final regression and scope verification
 
-1. Apply and publish this `PATCH_READY` checkpoint on the remote
-   `handoff` branch (base
-   `03c503cc0475d85d76ead5000533b0aae37a8d3e`). Return to the clean
-   `fix-issue-66` branch, fast-forward, verify exact base
-   `8812046bd7eec5f72c0477395bc35d459bb210ef`, verify the
-   documentation patch checksum, check/apply it and verify the diff.
-2. Require real NATS, nats-py and Google Chrome for the applicable
-   tests. From repository root run:
-   ```sh
-   .venv/bin/pytest -ra tests
-   .venv/bin/pytest -ra systems/dummy/tests
-   SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -ra
-   git diff --check
-   ```
-   All applicable tests must pass, including real broker and real
-   installation gates. Report errors or skipped required prerequisites;
-   on success send the three pytest result summaries for final evidence.
-   Existing GUI regression is allowed, but GUI implementation is out of
-   scope. Review the issue branch diff against the baseline.
-3. On verified results, stage only the documentation file, check staged
-   diff and expected tree, commit `Record mount Device nominal 20 Hz
-   acceptance and usage`, push, and independently verify remote
-   revision. Publish Task 5 completion on `handoff`, reconcile the
-   issue checklist and prepare the PR text with actual final evidence.
-   Do not merge without explicit maintainer confirmation.
+- Maintainer ran the final fail-fast command block from the development
+  checkout, checking NATS executable, nats-py and Google Chrome
+  availability, applying the documentation patch, and running:
+  ```sh
+  .venv/bin/pytest -ra tests
+  .venv/bin/pytest -ra systems/dummy/tests
+  SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -ra
+  git diff --check
+  ```
+  The final enabled full suite reported **1292 passed, 1 warning in
+  327.85 s (0:05:27)**, no failures or skips; final status showed only
+  the expected new guide. Separate framework/Dummy counts were not
+  supplied, but the fail-fast block reached the final suite and status.
+  The warning is StarletteDeprecationWarning from FastAPI TestClient
+  using httpx; no corrective dependency change was made.
+- Independent agent regression of the preceding code tree remains
+  distinct from the maintainer's result: 17 timing tests passed;
+  expanded coverage 27 passed, 5 actual broker tests skipped
+  because nats-server was absent; limited full sandbox suite 1152
+  passed, 118 failed, 19 errors, 9 skipped, 1 warning, 574 subtests
+  passed. All 131 unique failed/error nodes matched Task 4's known
+  sandbox baseline. The later documentation-only verification
+  independently checked patch application, guide links, shell syntax,
+  actual CLI inventory validation and private Device init (mode 0600).
+  Do not treat sandbox skips, failures or substituted broker tests as
+  acceptance. The maintainer's actual enabled full suite and real
+  measurement provide the final evidence.
+- Remote comparison `main...fix-issue-66`: 9 commits ahead, 0 behind,
+  25 changed files. Changes match the planned Dummy Device, CLI
+  integration, tests, plan, design, measurement/operation guide, and
+  separately approved shared publisher correction plus its tests.
+  No GUI, hardware contract, shared public interface or unrelated
+  change identified. No HANDOFF.md on the issue branch diff.
 
-**Next verification gate:** publish this checkpoint, apply the
-final documentation patch, and obtain the final full regression on
-the maintainer host.
+### Current state and next action
+
+No implementation task is in progress. All five tasks for issue #66
+are complete; issue #66 is still open and no PR exists for
+`fix-issue-66` as of this check. The first four issue checklist items
+are checked; the remaining four now have final acceptance evidence.
+The maintainer must manually:
+
+1. Publish the completion checkpoint to `handoff` (base
+   `b7d11c3bcfd7ba98dd5c6f64477245edf4f19027`), then return to
+   `fix-issue-66`.
+2. Check items 5–8 in issue #66 and open a PR
+   with base `main`, head `fix-issue-66`, title
+   "Implement and verify the fictitious mount Device", referencing
+   `Closes #66` and the actual acceptance/regression evidence above.
+   Retain the original and corrected raw measurement evidence.
+   The PR must not include the separate handoff branch.
+3. Send the PR URL; verify its base/head, exact SHA, diff and issue
+   checklist. Review any remaining checks or findings before asking
+   the maintainer for explicit final merge confirmation.
+4. After an authorized merge, verify the merged result on `main`,
+   issue closure and PR state, update this checkpoint, and wait for
+   the maintainer to select the next issue. Do not select or implement
+   a new issue without approval.
+
+**Next verification gate:** completion checkpoint published, all eight
+issue boxes checked, and PR opened at the verified development SHA.
+Final merge has not been authorized.
