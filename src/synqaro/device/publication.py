@@ -169,9 +169,22 @@ class DevicePublisher:
             return self._serialize(self._health())
         return self._snapshot(kind)
 
+    async def _send_periodic(self, kind, payload, due, period):
+        """Send a due snapshot and advance its deadline without replay."""
+        await self._send(kind, payload)
+        # Advance along the original deadline lattice. Skip all deadlines
+        # elapsed through completion of this send rather than catching up.
+        finished = asyncio.get_running_loop().time()
+        next_due = due + (int((finished - due) / period) + 1) * period
+        if next_due <= finished:
+            next_due += period  # Floating-point boundary.
+        return next_due
+
     async def _serve(self):
         loop = asyncio.get_running_loop()
-        last = {}
+        # A connection starts with an independent schedule for each kind.
+        # Keep the last actual dispatch only to rebase explicit policy changes.
+        schedule = {}
         self._last_health = self._health()
         while self.connected and not self._closing:
             self._wake.clear()
@@ -187,15 +200,27 @@ class DevicePublisher:
                 if not self.connected:
                     return
                 now = loop.time()
-                if kind not in last or now - last[kind] >= period:
+                previous_period, due, last_dispatch = schedule.get(kind, (period, now, None))
+                if period != previous_period:
+                    # Preserve the hot-policy rule: a changed interval is
+                    # measured from the last actual dispatch, not the old phase.
+                    due = now if last_dispatch is None else last_dispatch + period
+                schedule[kind] = (period, due, last_dispatch)
+                if now >= due:
                     if kind == "health" and any(k == kind for k, _, _ in self._events):
                         continue
-                    last[kind] = now
-                    await self._send(kind, self._current(kind))
+                    next_due = await self._send_periodic(kind, self._current(kind), due, period)
+                    schedule[kind] = (period, next_due, now)
             if self._events:
                 continue
-            delay = min(self.HEALTH_CHECK_SECONDS, *(max(0, last.get(k, 0) + p - loop.time())
-                                                    for k, p in self._periods().items()))
+            # Policy may have changed while broker I/O was in flight. Wake
+            # immediately to rebase any changed period or new kind.
+            delay = self.HEALTH_CHECK_SECONDS
+            for kind, period in self._periods().items():
+                if kind not in schedule or schedule[kind][0] != period:
+                    delay = 0
+                    break
+                delay = min(delay, max(0, schedule[kind][1] - loop.time()))
             try:
                 await asyncio.wait_for(self._wake.wait(), timeout=delay)
             except TimeoutError:

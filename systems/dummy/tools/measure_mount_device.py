@@ -2,8 +2,9 @@
 """Nominal local mount Device acceptance using real TCP HTTP and Core NATS.
 
 Observe the existing production schedules; do not drive or replace them.
-A strict five-second reference window is reported separately from the
-observed duration of 100 consecutive publication instants. This is a
+A strict five-second reference window begins at a real scheduled deadline,
+not a delayed dispatch, and is reported separately from the observed
+duration of 100 consecutive publication instants. This is a
 local acceptance experiment, not a universal real-time deadline.
 """
 
@@ -132,20 +133,24 @@ class MeasuredMount(MountState):
         self.connect_allowed = connect_allowed
         super().__init__(store, entry, clock=MeasuredClock(trace),
                          broker_connector=self._connect_measured)
-        original_send = self.publisher._send
+        original_periodic = self.publisher._send_periodic
 
-        async def send(kind, payload, sequence=None):
+        async def send_periodic(kind, payload, due, period):
             if kind != "position":
-                return await original_send(kind, payload, sequence)
-            record = {"started": time.monotonic(), "payload": payload, "finished": None, "ok": False}
+                return await original_periodic(kind, payload, due, period)
+            # Capture the production deadline and actual dispatch together.
+            # Do not infer a slot from the previous delayed dispatch.
+            record = {"due": due, "period": period, "started": time.monotonic(),
+                      "payload": payload, "finished": None, "ok": False}
             trace.dispatches.append(record)
             try:
-                await original_send(kind, payload, sequence)
+                next_due = await original_periodic(kind, payload, due, period)
                 record["ok"] = self.publisher.connected
+                return next_due
             finally:
                 record["finished"] = time.monotonic()
 
-        self.publisher._send = send
+        self.publisher._send_periodic = send_periodic
 
     async def _connect_measured(self, url, disconnected):
         if self.connect_allowed is not None:
@@ -409,10 +414,13 @@ def timeseries(stamps):
 
 def select_windows(trace, warm):
     acquisition = next((item for item in trace.schedules if item["due"] >= warm), None)
-    publication = next((item for item in trace.dispatches if item["started"] >= warm), None)
-    if not acquisition or not publication:
+    if not acquisition or not trace.dispatches:
         return None
-    return acquisition, publication
+    # The first deadline is measured during warm-up. Select the first
+    # nominal slot at/after warm, even if that slot is subsequently missed.
+    origin = trace.dispatches[0]["due"]
+    publication_start = origin + max(0, math.ceil((warm - origin) / PERIOD)) * PERIOD
+    return acquisition, publication_start
 
 
 def summarize(trace, condition, slots, warm, session):
@@ -422,9 +430,9 @@ def summarize(trace, condition, slots, warm, session):
     if windows is None:
         return {"condition": condition, "subscriber_count": len(trace.subscribers),
                 "failures": {"missing_schedule": 1}, "passed": False}
-    first, publication = windows
+    first, p0 = windows
     a0, a1 = first["due"], first["due"] + slots * PERIOD
-    p0, p1 = publication["started"], publication["started"] + slots * PERIOD
+    p1 = p0 + slots * PERIOD
     expected = set(range(first["index"], first["index"] + slots))
     schedules = [row for row in trace.schedules if row["index"] in expected]
     acquisitions = [row for row in trace.acquisitions if row["index"] in expected]
@@ -509,14 +517,24 @@ def summarize(trace, condition, slots, warm, session):
         if not any(el < 90 for el in elevations) or not any(el == 90 for el in elevations):
             failures["missing_elevation_clamp_evidence"] += 1
 
-    # The publisher schedules each due dispatch relative to its previous
-    # actual invocation. Count actual dispatches in a strict independent
-    # nominal window, and also inspect the first 100 consecutive actual
-    # instants (including any diagnostic tail outside that window).
+    # Count actual dispatches in the independently anchored deadline window
+    # and check that each corresponds to a different expected due slot.
+    # Keep the first 100 actual instants for diagnostics even on failure.
     consecutive = [row for row in trace.dispatches if row["started"] >= p0][:slots]
     dispatches = [row for row in trace.dispatches if p0 <= row["started"] < p1]
+    slot_indexes = [round((row["due"] - p0) / PERIOD) for row in dispatches]
     if len(dispatches) != slots:
         failures["nominal_window_publication_count_mismatch"] += 1
+    if slot_indexes != list(range(slots)) or any(
+            row["period"] != PERIOD or not math.isclose(row["due"], p0 + index * PERIOD,
+                                                       rel_tol=0, abs_tol=1e-6)
+            for row, index in zip(dispatches, slot_indexes)):
+        failures["publication_due_slot_mismatch"] += 1
+    if any(not row["due"] <= row["started"] < row["due"] + row["period"] for row in dispatches):
+        failures["publication_dispatch_outside_due_slot"] += 1
+    actual_calls_in_window = sum(p0 <= at < p1 for at, _ in trace.publications)
+    if actual_calls_in_window != slots:
+        failures["nominal_window_publish_call_count_mismatch"] += 1
     if len(consecutive) != slots:
         failures["insufficient_consecutive_publication_instants"] += 1
     if any(not row["ok"] or row["finished"] is None for row in consecutive):
@@ -650,17 +668,23 @@ def summarize(trace, condition, slots, warm, session):
             **timeseries([at for at, _ in tx]),
         },
         "publication": {
+            "scheduled_slots": slots,
+            "observed_due_slots": len(set(slot_indexes) & set(range(slots))),
+            "missed_due_slots": len(set(range(slots)) - set(slot_indexes)),
+            "duplicate_due_slots": len(slot_indexes) - len(set(slot_indexes)),
             "dispatches_in_nominal_window": len(dispatches),
             "consecutive_instants_observed": len(consecutive), "actual_publish_calls": len(sent),
-            "actual_publish_calls_in_nominal_window": sum(p0 <= at < p1 for at, _ in trace.publications),
+            "actual_publish_calls_in_nominal_window": actual_calls_in_window,
             "confirmed_flushes": sum(row["ok"] for row in consecutive),
-            "consecutive_span_seconds": round(consecutive[-1]["started"] - p0, 6) if consecutive else None,
+            "consecutive_span_seconds": round(consecutive[-1]["started"] - consecutive[0]["started"], 6)
+            if consecutive else None,
             "missed_intervals": missed_intervals,
             "quality_counts": dict(publication_quality), "distinct_observations": distinct_publications,
             "distinct_hardware_timestamps": len({m.get("acquired_at") for _, _, m in sent}),
             "repeated_observations": len(sent) - distinct_publications,
             "first_sequence": sequence[0] if sequence else None, "last_sequence": sequence[-1] if sequence else None,
-            "dispatch_lateness_ms": distribution([interval - PERIOD for interval in publication_intervals]),
+            "dispatch_lateness_ms": distribution([row["started"] - row["due"] for row in dispatches]),
+            "interval_minus_period_ms": distribution([interval - PERIOD for interval in publication_intervals]),
             "acquisition_to_publication_ms": distribution(acquisition_to_publication),
             "actual_publish_call_timing": timeseries([at for at, _, _ in sent]),
             **timeseries([row["started"] for row in consecutive]),
@@ -696,13 +720,13 @@ async def measure_condition(condition: Literal["idle", "moving"], subscriber_cou
                 warm = time.monotonic()
                 await wait_until(lambda: select_windows(trace, warm) is not None, "independent schedule starts")
                 a, p = select_windows(trace, warm)
-                deadline = max(a["due"], p["started"]) + slots * PERIOD
+                deadline = max(a["due"], p) + slots * PERIOD
                 await asyncio.sleep(max(0, deadline - time.monotonic()))
                 # A bounded diagnostic tail captures 100 actual instants even
                 # when a strict nominal window has too few. Primary counts
                 # remain anchored to the original deadlines.
                 try:
-                    await wait_until(lambda: len([r for r in trace.dispatches if r["started"] >= p["started"]]) >= slots + 1,
+                    await wait_until(lambda: len([r for r in trace.dispatches if r["started"] >= p]) >= slots + 1,
                                      "diagnostic publication tail", timeout=2)
                 except TimeoutError:
                     pass
@@ -879,9 +903,10 @@ def environment():
         "clock": "time.monotonic() and real asyncio scheduler on one host; system UTC for hardware acquisition "
                  "and Device receipt/publication; latency uses same-host monotonic observations",
         "event_loop_debug": asyncio.get_running_loop().get_debug(),
-        "nominal_gate": "100 fixed 50-ms due slots for acquisition and a separately anchored 5-second "
-                        "publication reference; also report 100 actual consecutive publication instants "
-                        "and their measured duration without replacing the fixed reference",
+        "nominal_gate": "100 fixed 50-ms due slots for acquisition and publication, independently "
+                        "anchored to measured scheduler deadlines; require one dispatch per due slot, "
+                        "100 actual publish calls in the fixed reference and matching subscriber delivery; "
+                        "also report 100 consecutive actual publication instants and their measured duration",
     }
 
 
