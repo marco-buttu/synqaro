@@ -1,4 +1,4 @@
-"""Typed passive Mount Device HTTP interface and public policy."""
+"""Typed Mount Device HTTP interface and public policy."""
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -14,7 +14,8 @@ from pydantic import BaseModel
 from synqaro.device.configuration import decode_configuration
 from .config import ConfigurationPatch, PublicConfiguration, RevisionConflict
 from .observations import Observation, PositionValue
-from .operations import MoveRequest, Operation, Rejected, validate_original_move
+from .operations import (MoveRequest, Operation, Rejected, StartRequest, StopRequest,
+                         validate_original_control, validate_original_move)
 from .state import Description, Health, MountState, Snapshot
 
 
@@ -47,7 +48,7 @@ def create_app(device: MountState, *, registration=None) -> FastAPI:
                 await device.close()
 
     app = FastAPI(title="Fictitious mount Device", version="0.1.0",
-                  description="Simulator-only. Coherent position, tracked motion and cancellation.",
+                  description="Simulator-only. Coherent position, tracked motion, explicit stop and firmware reboot.",
                   lifespan=lifespan)
 
     @app.middleware("http")
@@ -80,6 +81,22 @@ def create_app(device: MountState, *, registration=None) -> FastAPI:
         """Admit one two-axis movement, without waiting for hardware completion."""
         angles = validate_original_move(await request.body(), body)
         return await device.operations.start_move(body, angles, request.state.correlation_id)
+
+    @app.post("/stop_move", status_code=202, response_model=Operation,
+              responses={409: {"model": ErrorResponse}, 422: {"model": ErrorResponse},
+                         503: {"model": ErrorResponse}})
+    async def stop_move(body: StopRequest, request: Request):
+        """Stop the verified current untracked movement in the expected boot."""
+        validate_original_control(await request.body(), body)
+        return await device.operations.start_stop(body, request.state.correlation_id)
+
+    @app.post("/reboot", status_code=202, response_model=Operation,
+              responses={409: {"model": ErrorResponse}, 422: {"model": ErrorResponse},
+                         503: {"model": ErrorResponse}})
+    async def reboot(body: StartRequest, request: Request):
+        """Admit an explicit firmware reboot without replay."""
+        validate_original_control(await request.body(), body)
+        return await device.operations.start_reboot(body, request.state.correlation_id)
 
     @app.get("/operations/{operation_id}", response_model=Operation,
              responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})

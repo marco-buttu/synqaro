@@ -195,8 +195,11 @@ class MountState:
         evidence = client.evidence
         marker = evidence[-1] if evidence else None
         response = await client.request(verb, fields)
-        if (self._closing or client is not self.client or generation != self._generation
-                or not client.ready or client.descriptor is not descriptor):
+        # Reboot deliberately disconnects the verified control session after
+        # acceptance. A correlated response already received from that session
+        # remains evidence, even if EOF won the coroutine scheduling race.
+        changed = generation != self._generation or not client.ready or client.descriptor is not descriptor
+        if self._closing or client is not self.client or (changed and verb != "reboot"):
             raise LocalFailure("CONTROL_SESSION_CHANGED", response.request_id)
         evidence = client.evidence
         if marker is not None:
@@ -292,6 +295,12 @@ class MountState:
                 except (LocalFailure, OSError) as exc:
                     self._read_failed("move", exc)
         elif group == "position":
+            if self.operations.position_blocked():
+                # Revalidate the boot without reading old-boot position. The
+                # operation monitor and acquisition remain independent.
+                await self._status_or_none()
+                if self.operations.position_blocked():
+                    return
             # Bootstrap/revalidate a changed connection once. Do not poll
             # status (or any other group) for each 20 Hz position acquisition.
             client = self.client if self._consistent() else await self._status_or_none()

@@ -69,8 +69,8 @@ def test_mount_schema_and_passive_reads(tmp_path):
                 assert position[field]["minimum"] == low and position[field]["maximum"] == high
                 assert position[field]["x-unit"] == "deg"
             assert "/move" in schema["paths"]
-            assert "/stop_move" not in schema["paths"]
-            assert "/reboot" not in schema["paths"]
+            assert "/stop_move" in schema["paths"]
+            assert "/reboot" in schema["paths"]
             count = len(device.client.evidence)
             device.publisher.start()
             subject = f"state.mount.{NAME}.position"
