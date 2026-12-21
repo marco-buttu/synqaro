@@ -278,7 +278,7 @@ plan**, not the broader task checklist in the issue.
 | 2 | Admit and track moves, including tracked cancellation | `COMPLETED` — remote commit `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`; maintainer confirmed local tests passed |
 | 3 | Handle untracked motion, explicit stop and reboot | `COMPLETED` — remote commit `083c1cb3067c96d40038e57644f9a16e8461978a`; maintainer confirmed local tests passed |
 | 4 | Verify common interface, real NATS, optional registry and installation | `COMPLETED` — remote commit `19404b84ef7b31a1e2403931abc6b215bb549af7`; maintainer confirmed required local tests passed |
-| 5 | Measure real nominal 20 Hz and record final acceptance | **`IN_PROGRESS`** — real measurement exposed shared publication drift; maintainer approved bounded scheduler correction; repeat measurement and documentation pending. |
+| 5 | Measure real nominal 20 Hz and record final acceptance | **`PATCH_READY`** — shared scheduling and deadline measurement corrected; real local verification and documentation pending. |
 
 ### Last completed task — Task 4
 
@@ -362,7 +362,7 @@ plan**, not the broader task checklist in the issue.
 - Issue #66 is open and no related PR was returned by GitHub. The nominal
   performance and final documentation gates remain open.
 
-### Current task — Task 5 (IN_PROGRESS — approved scheduler correction)
+### Current task — Task 5 (PATCH_READY — scheduler and measurement correction)
 
 - Task: measure real nominal 20 Hz and record final acceptance using the
   approved Task 5 section of the implementation plan. The maintainer
@@ -442,7 +442,7 @@ plan**, not the broader task checklist in the issue.
   are separately verified evidence. Keep final regression and enabled
   installation gate open.
 
-#### Approved bounded scheduler correction
+#### Approved bounded scheduler correction and measurement refinement
 
 - Root cause: `src/synqaro/device/publication.py`,
   `DevicePublisher._serve` schedules the next period relative to the
@@ -458,47 +458,133 @@ plan**, not the broader task checklist in the issue.
   bounded queues and no replay. No change to public API, contract,
   hardware acquisition, GUI or architecture, and no new mandatory
   runtime or generic abstraction. Do not loosen the nominal gate.
-- Use a separately reviewed patch, only the shared publisher and
-  focused independent scheduling tests (prefer the existing
-  `tests/synqaro/test_device_publication.py`). Cover drift under
-  repeated lateness, skipped expired deadlines without bursts, hot
-  period changes, independent publication kinds and reconnect behavior.
-  Verify existing shared, Receiver, Backend and Mount publication/
-  process regressions, then rerun the unchanged real measurement
-  tool on the maintainer host. The core acceptance criterion is 100
-  acquisitions and 100 dispatches in each nominal reference window,
-  with all delivery/conservation, quality and outage/restart checks
-  passing. No universal hard-real-time guarantee is implied.
-- Scope beyond this correction requires separate approval. No
-  implementation or correction patch exists yet. The final usage
-  document `systems/dummy/docs/fictitious_mount_device_operation.md`
-  still needs to be prepared using actual post-correction evidence.
+- The initial scheduler-only candidate implemented the fixed deadline
+  policy and six deterministic tests (all six failed on the previous
+  code and passed after correction). It was saved as
+  `issue-66-shared-publication-scheduler.patch` (SHA-256
+  `d3c6898e9cbf782a3cbbc1891d7df6e4078dafbd2355d5397b470213a300e697`);
+  **do not apply it**. It is superseded by the combined patch below.
+- The candidate revealed a measurement boundary flaw: the old tool
+  anchored its five-second publication window to the first actual
+  dispatch, rather than its nominal deadline. With the corrected
+  scheduler, three of four scratch diagnostic windows included 101
+  dispatches without a missing or duplicate subscriber sequence.
+  The old check could also hide a missing slot by counting the extra
+  dispatch. This was not real broker evidence. The maintainer
+  explicitly authorized a simple correction of the measurement tool
+  on 2026-12-21. Do not change the nominal target or add a production
+  telemetry API.
+- The combined implementation keeps the last actual dispatch only
+  for rebasing explicit period changes. A private periodic send
+  method encapsulates the existing send and deadline advancement;
+  the measurement tool observes its actual deadline, period and
+  dispatch without replacing scheduling. The tool anchors the
+  publication window to the measured scheduler phase after warm-up,
+  independently of acquisition. Require 100 actual dispatches
+  and 100 publish calls in the fixed five-second reference, exactly
+  one dispatch per expected due slot, no missing or duplicate slots,
+  each dispatch within its own slot, and the existing quality,
+  correlation, subscriber, outage and restart checks. Preserve
+  interval/jitter distributions, report actual slot lateness
+  separately from interval-minus-period, and retain diagnostic
+  consecutive-dispatch measurements without stretching the window.
+  Four independent timing tests specifically reject an incorrectly
+  shifted window, a hidden missing slot, a duplicate due slot, and a
+  dispatch outside its due slot. All four failed on the old tool
+  and passed after the correction.
+
+#### Combined implementation patch
+
+- Filename: `issue-66-phase-5-scheduler-and-measurement.patch`,
+  SHA-256 `a93b891d8d225ada6b182cd3a87d40b892b5a21701fccc13995270969c3f20fa`,
+  size 23,195 bytes. Target branch `fix-issue-66`; exact base
+  `c02b941df895876198a16a942afdfbbe68daf510`; expected staged tree
+  `2733d20d9adbb02c12a44e0862c907c0d373cc9c`.
+  Saved as a downloadable patch in the conversation and ChatGPT
+  Library; not committed or applied on the maintainer's host yet.
+  Ask the maintainer for the artifact or local status if not
+  recoverable; do not blindly reapply it.
+- Four changed files (281 insertions, 31 deletions):
+  - `src/synqaro/device/publication.py`
+  - `tests/synqaro/test_device_publication.py`
+  - `systems/dummy/tools/measure_mount_device.py`
+  - `systems/dummy/tests/dummy_tests/devices/test_mount_device_measurement.py`
+- Revised measurement-tool file SHA-256:
+  `2fb3d68102d411d7b7bb1e5398391ab8b233dc2abecf0f2f5ae09557b583c24c`.
+  Preserve the pre-correction raw real measurement above; do not
+  overwrite it with the new results. No public interface, contract,
+  hardware acquisition, architecture, or GUI change. No usage
+  documentation yet.
+- Independently verified the combined patch applied cleanly to the
+  exact remote base tree, staged diff check and Python compilation
+  passed. Tests for the shared publisher and timing measurement:
+  17 passed. Focused shared, Receiver, Backend and Mount publication,
+  measurement and process regressions: 27 passed, five actual
+  broker tests skipped (`nats-server` absent in agent environment).
+  Full regression of the final independently applied patch: 1,152
+  passed, 118 failed, 19 errors, nine skipped, one warning, 574 subtests
+  passed. The 131 unique failed/error nodes exactly match the recorded
+  Task 4 sandbox baseline; no new failing nodes. Missing-broker
+  invocation produced the expected JSON failure and exit 1. The agent
+  suite is not fully green and cannot replace the maintainer's genuine
+  broker and installed verification.
+- Scratch-only diagnostic of the final combined patch: real TCP
+  simulator, Device, HTTP, actual schedulers and substituted broker
+  adapter. All four conditions observed 100/100 acquisition slots,
+  100/100 publication slots, 100 publish calls in five seconds,
+  zero missed or duplicate due slots and 100 deliveries per
+  subscriber; all checks passed, including comparison and separate
+  outage/restart. Effective dispatch Hz: idle one 20.000138, idle two
+  20.002518, moving one 19.998858, moving two 20.001530. This is
+  **not real Core NATS acceptance evidence**. Actual NATS and
+  real-install gates remain open on the maintainer host.
+- The final usage document
+  `systems/dummy/docs/fictitious_mount_device_operation.md` still
+  needs to be prepared using the full actual post-correction output.
+  No scope expansion beyond the specifically authorized corrections.
+  No final merge approval.
 
 ### Next action and verification gate
 
-1. Verify that this correction-start checkpoint has been published on
-   the remote `handoff` branch and the exact correction base remains
-   `c02b941df895876198a16a942afdfbbe68daf510`. Only then begin the
-   approved scheduler change. Review the shared publisher code,
-   existing tests and documented policies; use test-first verification.
-2. Prepare and independently validate the correction patch against
-   the exact base. Publish its `PATCH_READY` checkpoint with patch
-   checksum, expected tree, scope, limitations and actual tests before
-   the maintainer applies it. Run shared publisher and all three
-   Devices' relevant publication, process and regression tests; report
-   unavailable prerequisites instead of claiming skips as passes.
-3. Obtain the complete real NATS JSON after the maintainer applies the
-   correction, whether successful or failed. Retain the pre-correction
-   evidence and compare both. Do not commit as accepted until the
-   checks pass; if the proposed correction fails or a new scope issue
-   arises, review the measured failure before proceeding.
-4. After successful correction and independently verified remote commit,
-   prepare usage and final verification documentation in the remaining
-   Task 5 scope. Run full framework, Dummy and install-enabled
-   regression; verify exact changed scope and unchanged public
-   interfaces/contract. Only publish a completion checkpoint when all
-   required gates are recorded and verified. Prepare issue and PR
-   text; no merge without explicit maintainer confirmation.
+1. Publish this `PATCH_READY` checkpoint on the remote `handoff`
+   branch (base `2bef55734e97d3628e96d1d93a205de971cd14f2`).
+   Return to the clean development branch, fast-forward and verify
+   the exact base `c02b941df895876198a16a942afdfbbe68daf510`.
+   Verify the combined patch checksum, check/apply it, and verify
+   the diff. Do not apply the superseded scheduler-only patch.
+2. Require real `nats-server` and `nats-py`; run the focused
+   regression covering all three Devices:
+   ```sh
+   .venv/bin/pytest -ra tests/synqaro/test_device_publication.py \
+     systems/dummy/tests/dummy_tests/devices/test_mount_device_measurement.py \
+     systems/dummy/tests/dummy_tests/devices/test_publication_contract.py \
+     systems/dummy/tests/dummy_tests/devices/test_receiver_publication.py \
+     systems/dummy/tests/dummy_tests/devices/test_backend_publication.py \
+     systems/dummy/tests/dummy_tests/devices/test_mount_device_processes.py
+   ```
+   Then run the actual real-broker measurement from repository root:
+   ```sh
+   PYTHONPATH=src:systems/dummy/src .venv/bin/python systems/dummy/tools/measure_mount_device.py
+   ```
+   Save stdout to `/tmp/synqaro-mount-device-measurement-corrected.json`
+   and send the complete JSON regardless of the result. The pre-correction
+   evidence must be retained. Do not stage, commit, switch branch or
+   reapply until the agent has reviewed the output.
+3. Compare actual real NATS results with the pre-correction evidence.
+   Require all four nominal conditions, comparisons and separate
+   outage/restart checks to pass; do not treat skips, failed measurements
+   or diagnostic broker substitutions as acceptance. If successful,
+   stage only the four recorded paths, verify the expected tree,
+   commit/push, and independently verify the remote commit. If
+   unsuccessful, review the actual outcome before changing anything.
+4. Prepare the outstanding usage and verification document based on
+   the exact verified tree and real measured evidence. Run the full
+   framework, Dummy and real-install-enabled regression; check scope
+   and contract/shared-interface preservation. Publish completion
+   only after the final local tests and GitHub commit are verified.
+   Reconcile the issue checklist and prepare PR text with evidence.
+   No merge without explicit maintainer confirmation.
 
-**Next verification gate:** publish this correction-start checkpoint
-and independently verify it before modifying the shared publisher.
+**Next verification gate:** publish this checkpoint, then apply the
+combined patch and obtain the full real NATS measurement on the
+maintainer host.
