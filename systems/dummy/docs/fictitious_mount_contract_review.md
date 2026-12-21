@@ -200,6 +200,12 @@ Evidence: [issue #64](https://github.com/marco-buttu/synqaro/issues/64);
 Because the approval is in the mutable issue description, its exact wording and
 observed update timestamp are preserved here.
 
+On 2026-12-21 the maintainer moved the same approval text from the issue
+description into a [dedicated issue comment](https://github.com/marco-buttu/synqaro/issues/64#issuecomment-7899437689)
+(created 2026-12-21T02:17:16Z), which was verified against the recorded text.
+This is additional evidence of the same approval, not a change in scope or
+contract revision.
+
 Revision 0.2 records this approval without changing the approved behavior. All
 eighteen requirements are confirmed, all have scenario references, and the four
 blocking proposal groups are resolved. The schema validator passed for revision
