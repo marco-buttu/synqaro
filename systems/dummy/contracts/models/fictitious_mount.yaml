@@ -1,0 +1,934 @@
+# Approved contract for issue #64; implementation and conformance not yet verified.
+schema_version: 1
+id: fictitious_mount
+revision: '0.2'
+status: approved
+hardware:
+  model: fictitious_mount
+  description: Simplified simulated two-axis altazimuth mount for Dummy; no physical instrument or verified firmware
+    release.
+  firmware_versions: []
+protocol:
+  name: Synqaro Hardware Protocol
+  version: '1'
+  specification:
+    document: docs/hardware_protocol.md
+    revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+sources:
+  protocol:
+    document: docs/hardware_protocol.md
+    revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  issue:
+    document: https://github.com/marco-buttu/synqaro/issues/64
+    revision: scope retrieved 2026-12-18; updated 2026-12-18T11:11:02Z
+  decisions:
+    document: systems/dummy/docs/fictitious_mount_contract_review.md
+    revision: '0.2'
+  architecture:
+    document: docs/device.md
+    revision: f88bcd796fba6da94647e7546bb02c4eaf48e8e7
+  device_interface:
+    document: docs/device_public_interface.md
+    revision: 9396b62d98af811b77008b70305795796ab3ccd4
+  workflow:
+    document: docs/hardware_integration_workflow.md
+    revision: 967b992a9555c41d2d4acca4510b4d1116f3f30a
+  separation:
+    document: docs/control_system_separation.md
+    revision: 5a103efeecd9358c0e3f32b0eea00d6414229d65
+  receiver:
+    document: systems/dummy/contracts/models/fictitious_receiver.yaml
+    revision: 0.2; blob fe8cc157058c53c01fe353d37055979655704628
+  backend:
+    document: systems/dummy/contracts/models/fictitious_backend.yaml
+    revision: 0.2; blob 2d6555684b91dcd7d1eee59880c2135450098123
+properties:
+  position:
+    description: Coherent actual position of both axes.
+    access: readonly
+    value:
+      type: array
+      unit: deg
+      description: Exactly two numbers in order [azimuth, elevation]. Azimuth [-180,180], elevation [0,90]; order-specific
+        limits are defined by limits/numeric.
+      minItems: 2
+      maxItems: 2
+      items:
+        type: number
+        unit: deg
+        description: One coordinate on the measurement grid.
+        minimum: -180
+        maximum: 180
+        resolution: 0.001
+        representation: Round actual angle to nearest grid point; ties toward positive infinity. Do not infer completed
+          motion.
+    availability: Available while the observation path can provide valid values, regardless of active motion or
+      clock trust. Read fault yields no fabricated or cached position.
+    requirements:
+    - position
+    - limits
+    - numeric
+    - wire
+    - timing
+    - polling
+    - fault_behavior
+    - fault_profile
+    errors:
+    - READ_ONLY_PROPERTY
+    - POSITION_READ_FAILED
+    - VALUE_UNAVAILABLE
+  configuration:
+    description: Read-only descriptor, encoded as one flat wire response.
+    access: readonly
+    value:
+      type: object
+      unit: null
+      description: Required logical fields, not nested JSON.
+      fields:
+        name:
+          type: string
+          unit: null
+          description: Descriptor name.
+          enum:
+          - configuration
+        protocol_version:
+          type: integer
+          unit: null
+          description: Common protocol version.
+          enum:
+          - 1
+        hardware_id:
+          type: string
+          unit: null
+          description: Independently configured apparatus identity.
+          minLength: 1
+        hardware_model:
+          type: string
+          unit: null
+          description: Model identity.
+          enum:
+          - fictitious_mount
+        firmware_version:
+          type: string
+          unit: null
+          description: Simulator firmware release label; no verified physical release.
+          minLength: 1
+        firmware_build:
+          type: string
+          unit: null
+          description: Unambiguous build identifier.
+          minLength: 1
+        readonly_properties:
+          type: array
+          unit: null
+          description: Exact distinct set, order immaterial.
+          items:
+            type: string
+            unit: null
+            description: Capability name.
+            enum:
+            - configuration
+            - position
+          minItems: 2
+          maxItems: 2
+        readwrite_properties:
+          type: array
+          unit: null
+          description: No writable properties.
+          items:
+            type: string
+            unit: null
+            description: Capability name.
+          minItems: 0
+          maxItems: 0
+        supported_procedures:
+          type: array
+          unit: null
+          description: Exact distinct set, order immaterial.
+          items:
+            type: string
+            unit: null
+            description: Capability name.
+            enum:
+            - move
+          minItems: 1
+          maxItems: 1
+        sampled_at_properties:
+          type: array
+          unit: null
+          description: Exact distinct set, order immaterial.
+          items:
+            type: string
+            unit: null
+            description: Capability name.
+            enum:
+            - position
+          minItems: 1
+          maxItems: 1
+        utc_clock_supported:
+          type: boolean
+          unit: null
+          description: UTC capability, not current clock trust.
+          enum:
+          - true
+        position_unit:
+          type: string
+          unit: null
+          description: Unit of both coordinates and move parameters.
+          enum:
+          - deg
+        azimuth_min:
+          type: number
+          unit: deg
+          description: Inclusive azimuth limit.
+          enum:
+          - -180
+        azimuth_max:
+          type: number
+          unit: deg
+          description: Inclusive azimuth limit.
+          enum:
+          - 180
+        elevation_min:
+          type: number
+          unit: deg
+          description: Inclusive elevation limit.
+          enum:
+          - 0
+        elevation_max:
+          type: number
+          unit: deg
+          description: Inclusive elevation limit.
+          enum:
+          - 90
+        position_resolution:
+          type: number
+          unit: deg
+          description: Simulated reported and target grid.
+          enum:
+          - 0.001
+        azimuth_speed:
+          type: number
+          unit: deg/s
+          description: Nominal fixed azimuth speed.
+          enum:
+          - 10
+        elevation_speed:
+          type: number
+          unit: deg/s
+          description: Nominal fixed elevation speed.
+          enum:
+          - 10
+        max_message_bytes:
+          type: integer
+          unit: null
+          description: Frame including LF.
+          enum:
+          - 4096
+        incomplete_message_timeout_ms:
+          type: integer
+          unit: null
+          description: From first byte.
+          enum:
+          - 2000
+        max_pending_requests:
+          type: integer
+          unit: null
+          description: Ordinary pending responses per connection.
+          enum:
+          - 4
+        move_timeout_ms:
+          type: integer
+          unit: null
+          description: Movement execution deadline.
+          enum:
+          - 40000
+        move_cancellation:
+          type: string
+          unit: null
+          description: Cancellation permitted throughout active movement.
+          enum:
+          - always
+    availability: Available when control and descriptor are usable, including during motion or a model fault.
+    requirements:
+    - identity
+    - wire
+    - transport
+    - limits
+    - numeric
+    - timing
+    - position
+    - motion
+    errors:
+    - READ_ONLY_PROPERTY
+procedures:
+  move:
+    description: Position both axes at the requested mechanical coordinates.
+    parameters:
+      azimuth:
+        required: true
+        value:
+          type: number
+          unit: deg
+          description: Target azimuth.
+          minimum: -180
+          maximum: 180
+          resolution: 0.001
+          representation: Exact grid targets only; reject off-grid input.
+      elevation:
+        required: true
+        value:
+          type: number
+          unit: deg
+          description: Target elevation.
+          minimum: 0
+          maximum: 90
+          resolution: 0.001
+          representation: Exact grid targets only; reject off-grid input.
+      unit:
+        required: true
+        value:
+          type: string
+          unit: null
+          description: Explicit angle unit for both parameters.
+          enum:
+          - deg
+    preconditions:
+    - Both target angles and all request fields valid.
+    - No active movement or reboot sequence.
+    - No active movement fault preventing the operation.
+    effects: Accept one invocation; move both axes independently at constant speed, without overshoot. Keep actual
+      position readable where valid. No command queue or automatic replay.
+    states:
+      running: Movement accepted and not yet terminal.
+      cancelling: Cancellation accepted; both axes not yet confirmed stopped, if observable.
+      succeeded: Both axes reached requested coordinates and are stopped.
+      failed: Movement failed; both axes stopped at actual reached position.
+      cancelled: Cancellation won; both axes stopped at actual reached position.
+    initial_state: running
+    terminal_states:
+    - succeeded
+    - failed
+    - cancelled
+    transitions:
+    - from: running
+      to: succeeded
+      condition: Both angles reached (including no-distance target) before interruption.
+    - from: running
+      to: cancelling
+      condition: Cancellation accepted before terminal state.
+    - from: running
+      to: failed
+      condition: Movement fault or execution deadline; both axes frozen.
+    - from: cancelling
+      to: cancelled
+      condition: Cancellation won and both axes confirmed stopped.
+    - from: cancelling
+      to: succeeded
+      condition: Normal completion actually won the race.
+    - from: cancelling
+      to: failed
+      condition: Movement fault or execution deadline won before confirmed stop; both axes frozen.
+    outcomes:
+      succeeded: Both axes stationary at commanded coordinates.
+      failed: Actual stopped position preserved; report specific error_code.
+      cancelled: Actual stopped position preserved; no return or automatic continuation.
+    cancellation:
+      supported: true
+      allowed_states:
+      - running
+      - cancelling
+      semantics: Any client may request cancel of current named attempt; idempotent while pending. Do not report
+        cancelled before both axes stop. Reboot discards the attempt instead of claiming a terminal outcome.
+    timing:
+      completion: Nominal duration is the longer axis travel divided by 10 deg/s; zero-distance target can complete
+        immediately. The deadline includes final stop/completion verification in this simplified model.
+      deadline_ms: 40000
+    requirements:
+    - limits
+    - motion
+    - cancel
+    - position
+    - startup
+    - disconnect
+    - fault_behavior
+    - numeric
+    - wire
+    - lifecycle
+    - status
+    - timing
+    - reboot_wire
+    - fault_profile
+    errors:
+    - BUSY
+    - HARDWARE_FAULT
+    - MOVE_FAILED
+    - MOVE_TIMEOUT
+    - NOT_RUNNING
+    - INVALID_TYPE
+    - MISSING_PARAMETER
+    - UNKNOWN_PARAMETER
+    - DUPLICATE_PARAMETER
+    - OUT_OF_RANGE
+    - INVALID_PARAMETER
+    - UNSUPPORTED_UNIT
+errors:
+  INVALID_ID:
+    description: No reliably recoverable valid request ID.
+    consequence: Uncorrelated diagnostic; no effect.
+    recovery: Correct the request ID.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  ID_NOT_INCREASING:
+    description: Non-increasing connection-local request ID.
+    consequence: Reject only the new occurrence; preserve original pending request.
+    recovery: Use increasing IDs; do not replay.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  MALFORMED_REQUEST:
+    description: Complete request with recoverable ID but invalid syntax.
+    consequence: No effect.
+    recovery: Correct syntax.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  TOO_MANY_PENDING_REQUESTS:
+    description: Connection admission limit exceeded.
+    consequence: Only excess request rejected.
+    recovery: Respect the pending response limit.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  UNKNOWN_VERB:
+    description: Unsupported verb.
+    consequence: No effect.
+    recovery: Use supported verb.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  UNKNOWN_PROPERTY:
+    description: Unsupported property.
+    consequence: No effect.
+    recovery: Inspect descriptor.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  UNKNOWN_PROCEDURE:
+    description: Unsupported procedure.
+    consequence: No effect.
+    recovery: Inspect descriptor.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  READ_ONLY_PROPERTY:
+    description: Attempt to set a read-only property.
+    consequence: No effect.
+    recovery: Use move rather than setting position.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  MISSING_PARAMETER:
+    description: Required field missing.
+    consequence: No effect.
+    recovery: Supply the required field.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  UNKNOWN_PARAMETER:
+    description: Unsupported field.
+    consequence: No effect.
+    recovery: Correct the field set.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  DUPLICATE_PARAMETER:
+    description: Repeated field.
+    consequence: No effect.
+    recovery: Send each field once.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  INVALID_TYPE:
+    description: Wrong value type.
+    consequence: No effect.
+    recovery: Use the declared type.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  OUT_OF_RANGE:
+    description: Value outside inclusive permitted limits.
+    consequence: No movement begins.
+    recovery: Select a valid target.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  INVALID_PARAMETER:
+    description: Other invalid constraint, including off-grid target.
+    consequence: No movement begins.
+    recovery: Correct the constraint violation.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  UNSUPPORTED_UNIT:
+    description: Unsupported unit.
+    consequence: No movement begins.
+    recovery: Use deg.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  BUSY:
+    description: Incompatible operation is active or restart pending.
+    consequence: Reject new operation; do not queue.
+    recovery: Inspect current activity and wait or explicitly cancel.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  HARDWARE_FAULT:
+    description: Active fault prevents the requested operation.
+    consequence: Reject affected operation.
+    recovery: Inspect fault_codes and resolve the condition.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  VALUE_UNAVAILABLE:
+    description: Valid property value cannot be obtained.
+    consequence: No fabricated value.
+    recovery: Inspect diagnostics and retry a read when appropriate.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  STATUS_UNAVAILABLE:
+    description: Usable status cannot be obtained.
+    consequence: No fabricated state.
+    recovery: Inspect diagnostics and recover communication if needed.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  NOT_RUNNING:
+    description: Named procedure no longer active.
+    consequence: No cancellation or modification of retained outcome.
+    recovery: Read named status.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  NOT_CANCELLABLE:
+    description: Procedure or phase does not support cancellation.
+    consequence: No effect.
+    recovery: The mount has no non-cancellable active motion phase; inspect profile if encountered.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+  MOVE_FAILED:
+    description: Confirmed simulated movement failure.
+    consequence: Freeze both axes; fail affected move; block further move while condition remains active.
+    recovery: Inspect fault and current position. Explicit test-harness resolution; no replay.
+  MOVE_TIMEOUT:
+    description: Execution deadline exceeded without verified success.
+    consequence: Freeze both axes and record failed outcome.
+    recovery: Inspect position and cause before issuing a new command.
+  POSITION_READ_FAILED:
+    description: Simulated position observation failure.
+    consequence: Do not provide a position; otherwise independent movement and status remain usable.
+    recovery: Resolve injected observation fault, obtain a fresh read.
+  CLOCK_UNTRUSTED:
+    description: UTC unavailable or untrusted.
+    consequence: Omit new unreliable UTC timestamps, report active fault, preserve monotonic motion and valid coordinates.
+    recovery: Resolve clock condition through test harness; never backfill invented timestamps.
+    specification:
+      document: docs/hardware_protocol.md
+      revision: ce04fb587cacd6c3a9df7336442e9d2d9fcfa635
+requirements:
+  scope:
+    statement: Simulate one two-axis altazimuth mount. There is no physical instrument or verified firmware release.
+      Exclude tracking, motor control, detailed dynamics, physical protection, GUI, and Device implementation.
+    sources:
+    - decisions
+    - issue
+    status: confirmed
+    dependencies: []
+  limits:
+    statement: Azimuth is bounded by -180 and +180 degrees and elevation by 0 and 90 degrees, inclusively. No automatic
+      wrap across azimuth limits. Validate both coordinates before any motion begins; an invalid target changes
+      neither axis.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  motion:
+    statement: A positioning procedure commands both axes together. Move both axes that require displacement simultaneously
+      and independently at 10 degrees per second per axis without acceleration, deceleration or inertia. Each stops
+      at its own destination without overshoot. Success requires both axes at target. Motion evolves with elapsed
+      time independently of client polling.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  cancel:
+    statement: Cancel a movement during any active phase. Stop both axes at their reached position without returning
+      to the start. Reject another positioning request while movement or cancellation is active. No queue or replacement.
+      Position and status reads remain available when valid.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  startup:
+    statement: A fresh simulator instance starts stationary at azimuth 0 and elevation 45 degrees. A simulated firmware
+      reboot interrupts any motion, preserves the reached position, changes boot identity, clears procedure history
+      and does not resume motion.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  position:
+    statement: One read-only position observation supplies both actual axes at the same acquisition instant, in
+      degrees, with simulated 0.001-degree resolution. Supply sampled_at when trustworthy UTC is available; a missing
+      trustworthy timestamp does not invalidate coordinates.
+    sources:
+    - decisions
+    - architecture
+    - device_interface
+    status: confirmed
+    dependencies: []
+  disconnect:
+    statement: Loss of communication does not stop autonomous motion. After reconnect, verify actual state without
+      automatically replaying the earlier command.
+    sources:
+    - decisions
+    - protocol
+    status: confirmed
+    dependencies: []
+  fault_behavior:
+    statement: A movement fault stops both axes and ends the procedure with an error. A position-read fault makes
+      position unavailable. An untrusted UTC clock leaves coordinates readable but omits new untrustworthy timestamps.
+    sources:
+    - decisions
+    status: confirmed
+    dependencies: []
+  wire:
+    statement: Use shared ASCII/TCP protocol v1 as specified, without a shared extension. The model profile has
+      only position and configuration as read-only properties and move as a named procedure. A position response
+      uses one flat list [azimuth, elevation], in that order, and unit=deg. Move takes named azimuth and elevation
+      plus required unit=deg. No implicit unit conversion or unsolicited messages. Configuration uses flat fields
+      described below, with no nested data.
+    sources:
+    - protocol
+    - decisions
+    - receiver
+    - backend
+    status: confirmed
+    dependencies: []
+  numeric:
+    statement: Use the navigation convention of zero azimuth at north, positive clockwise toward east, negative
+      toward west; elevation zero at the horizon and +90 at zenith. Both mechanical coordinates remain distinct
+      at the azimuth endpoints. Accept exact multiples of 0.001 deg within the respective inclusive limits; reject
+      off-grid targets with INVALID_PARAMETER, reason=OFF_GRID. Calculate range and grid decisions without binary-float
+      rounding errors. Actual internal angles may be between grid points; round reported angles to nearest grid
+      point, ties toward positive infinity, without exceeding limits. A rounded observation alone does not establish
+      completion.
+    sources:
+    - decisions
+    - protocol
+    status: confirmed
+    dependencies: []
+    rationale: Explicit fixed-point representation avoids ambiguous targets without adding a rounding policy for
+      writes.
+  transport:
+    statement: 'Reuse the receiver control profile limits: 4096-byte maximum including LF, 2000 ms incomplete-frame
+      deadline, four outstanding requests per TCP connection. Reuse client defaults of 2000 ms complete-response
+      and connection-attempt deadlines, 5000 ms failed-reconnect pause and 500 ms procedure-status polling (configurable
+      client setting). Enforce shared monotonic request IDs, bounded framing, error diagnostics and staged timeout
+      recovery. No replay, implicit queue, blind retry or automatic reboot. Multiple clients may inspect and cancel;
+      no procedure ownership or authentication is added. The simulator is for trusted test environments.'
+    sources:
+    - protocol
+    - receiver
+    - backend
+    - decisions
+    status: confirmed
+    dependencies: []
+  identity:
+    statement: Require an independently configured expected hardware_id and model on initial connection and reconnect.
+      Validate the flat descriptor, version, identity, exact capability sets, limits and general status; refuse
+      incompatible operational writes. Identity is not authentication. Distinguish transport errors, protocol violations,
+      hardware-reported errors and uncertain operation outcomes.
+    sources:
+    - protocol
+    - receiver
+    - backend
+    - decisions
+    status: confirmed
+    dependencies: []
+  lifecycle:
+    statement: run move returns accepted, not completion; acceptance starts one invocation. Named status reports
+      current or latest retained attempt until a new accepted move replaces it, across TCP disconnects. Fresh simulator
+      returns never_started before any attempt; simulated reboot returns unknown until a new move is accepted. Reject
+      concurrent move with BUSY, including a duplicate request with a fresh ID. Any client can cancel the active
+      named move; repeated cancel while cancelling is idempotently accepted. For a completion race, report the actual
+      outcome and NOT_RUNNING if already terminal when cancellation is processed. If cancellation wins, freeze both
+      axes at that instant; stop is instantaneous in this simplified model and cancelled is reported only once stopped.
+      A fault before confirmed stop takes precedence over cancellation. A no-distance move is accepted and may reach
+      succeeded immediately. No execution ID, timestamps or status fields are fabricated for absent attempts.
+    sources:
+    - protocol
+    - decisions
+    status: confirmed
+    dependencies: []
+  status:
+    statement: General status contains health (ok/fault/unknown), activity (idle/moving/unknown), always-present
+      fault_codes (active confirmed conditions only), boot_id (fresh opaque token on each firmware start, unchanged
+      by transport reconnect), and optional trustworthy booted_at. Named move status contains name, state (never_started/unknown/running/cancelling/succeeded/failed/cancelled),
+      optional trustworthy started_at and finished_at, and error_code for failed. No progress percentage is required.
+      A usable status reporting fault is not a failed query; unavailable status returns STATUS_UNAVAILABLE. No coordinates
+      are copied into status. Historical reliable timestamps remain unchanged after clock distrust.
+    sources:
+    - protocol
+    - receiver
+    - backend
+    - decisions
+    status: confirmed
+    dependencies: []
+  timing:
+    statement: Elapsed movement time uses a monotonic clock. For an accepted move the nominal duration is max(abs(target_az-start_az),
+      abs(target_el-start_el))/10 seconds. With the bounded range, nominal duration is at most 36 seconds. The
+      execution deadline is 40000 ms; if completion cannot be established before it, freeze both axes and report
+      MOVE_TIMEOUT/failed. Stop is an atomic model-state transition, not a real stop guarantee. Position is sampled
+      coherently on request, not read from a prior cache; use the ordinary response timeout. The separate 20 Hz
+      test is a nominal measurement objective, not a hard real-time guarantee.
+    sources:
+    - decisions
+    - architecture
+    - protocol
+    status: confirmed
+    dependencies: []
+  polling:
+    statement: Demonstrate the hardware path at representative 20 Hz with one position request per 50 ms slot and
+      one complete response per request. Exercise separately while idle and moving for 5 seconds each (100 requested
+      samples each); under documented nominal local test conditions all requests must complete, without retries
+      or malformed values, and within 50 ms of sending. Record counts, measured latency distribution, interval jitter
+      and environment; do not treat this as a guaranteed production deadline or a Device/NATS test. Independently
+      verify polling does not change motion or sample coherence.
+    sources:
+    - issue
+    - architecture
+    - decisions
+    status: confirmed
+    dependencies: []
+  reboot_wire:
+    statement: Permit reboot while idle or moving, including during a fault if control remains usable. Prevent new
+      operations once accepted; freeze the position at reboot acceptance and prevent further motion, send acceptance
+      before closing as specified, and verify the new boot through descriptor/status after reconnect. Discard retained
+      outcomes, not position; no persistence across fresh simulator process startup is promised. Preserve active
+      injected conditions across simulated firmware reboot until resolved by the harness. No automatic retry or
+      recovery command.
+    sources:
+    - protocol
+    - decisions
+    status: confirmed
+    dependencies: []
+  fault_profile:
+    statement: 'Model separate active MOVE_FAILED, POSITION_READ_FAILED and CLOCK_UNTRUSTED conditions. A movement
+      failure freezes both axes and blocks subsequent move requests with HARDWARE_FAULT while active; a timeout
+      freezes both axes and records failure with MOVE_TIMEOUT, without automatically claiming a continuing fault.
+      Position-read failure is an observation-path fault, not simulated encoder loss: reject position with POSITION_READ_FAILED,
+      keep valid general/named status usable, and do not itself stop movement. Position reads remain possible when
+      movement is faulty unless the read path is faulty. Clock distrust appears in status but does not block UTC-independent
+      movement. Use explicit test-controlled injection and removal; do not clear active faults merely through a
+      successful command or reboot. No operational fault-control verb or advanced protection simulator.'
+    sources:
+    - decisions
+    - protocol
+    - receiver
+    - backend
+    status: confirmed
+    dependencies: []
+scenarios:
+  cold_start:
+    requirements:
+    - scope
+    - startup
+    - identity
+    - status
+    given: A fresh simulator instance on the expected endpoint.
+    when: Read configuration, general/named status and position.
+    then: The profile and identity are validated; new boot_id, idle, never_started, position [0,45], no invented
+      physical compatibility.
+    level: simulator
+  nominal_motion:
+    requirements:
+    - limits
+    - motion
+    - position
+    - lifecycle
+    - numeric
+    - timing
+    - wire
+    given: Start at [0,45] with usable control and no active fault.
+    when: Run move to [20,55], advance monotonic time, read position at 0.5, 1 and 2 seconds after movement starts.
+    then: At 0.5 s [5,50]; at 1 s [10,55]; at 2 s [20,55]; elevation stops first, azimuth continues, final succeeded
+      without overshoot.
+    level: simulator
+  read_independence:
+    requirements:
+    - motion
+    - position
+    - timing
+    - polling
+    given: Two equivalent independent runs with the same monotonic clock schedule.
+    when: Poll one frequently and the other only at checkpoints.
+    then: Positions at equal elapsed times and final result agree; requests do not advance motion or generate independent
+      axis timestamps.
+    level: simulator
+  boundary_targets:
+    requirements:
+    - limits
+    - numeric
+    - wire
+    given: Idle at a valid position.
+    when: Request each pair of inclusive endpoint limits, then out-of-range, off-grid, wrong-unit, missing, duplicate
+      and malformed values.
+    then: Valid targets reach the specified mechanical positions without wrap; invalid targets rejected before either
+      axis moves; correct structured errors. Readonly set rejected.
+    level: simulator
+  zero_distance:
+    requirements:
+    - motion
+    - lifecycle
+    given: Idle at [0,45].
+    when: Run move to [0,45].
+    then: Accepted; terminal succeeded, no position change; cancel afterwards returns NOT_RUNNING.
+    level: simulator
+  cancellation_and_race:
+    requirements:
+    - cancel
+    - motion
+    - lifecycle
+    - status
+    - transport
+    given: An accepted move in progress, with two admitted clients.
+    when: Start a conflicting move; cancel from other client; inspect while cancelling if observable; repeat cancel
+      during pending stop if observable; test cancellation immediately before and after completion.
+    then: BUSY without replacement; stop at actual position; no return. Duplicate pending cancel does not extend
+      or duplicate work. Only actual winning terminal outcome reported. Reads/status valid; post-completion cancel
+      NOT_RUNNING.
+    level: simulator
+  disconnect_and_recovery:
+    requirements:
+    - disconnect
+    - transport
+    - identity
+    - lifecycle
+    - status
+    given: Moving with known descriptor and boot token.
+    when: Drop TCP or lose accepted response; reconnect using configured expected identity and read descriptor/status/position.
+    then: Motion progressed independently; same boot; latest attempt still available. No automatic replay or false
+      success. Identity mismatch or malformed descriptor does not enable writes.
+    level: simulator
+  uncertain_communication:
+    requirements:
+    - transport
+    - identity
+    - disconnect
+    given: An outstanding request on persistent connection.
+    when: Inject timeout, late response, malformed/oversize/incomplete response, then failed and successful status
+      probes and reconnection.
+    then: Connection kept for usable recovery probe, closed for broken framing or failed probe. Requests retain
+      independent deadlines; unknown/late IDs do not silently update state. No replay.
+    level: simulator
+  framing_and_admission:
+    requirements:
+    - transport
+    - wire
+    given: A connected client or raw test peer.
+    when: Send split/coalesced frames, invalid IDs, repeated/decreasing IDs, malformed messages, fifth pending request,
+      oversized and incomplete frames.
+    then: Shared protocol behavior, no invalid hardware effects, correct correlation/structured errors, bounded
+      resources; invalid oversized/incomplete connection closes, ordinary valid errors do not force reconnect.
+    level: simulator
+  reboot:
+    requirements:
+    - startup
+    - reboot_wire
+    - lifecycle
+    - status
+    given: Moving away from initial position with known boot token, or idle at noninitial position.
+    when: Request reboot, inspect acceptance and reconnect; compare boot token and inspect position and named status.
+    then: New boot token, stopped at position reached at reboot acceptance, no resumed motion; old procedure outcome
+      unknown, no false cancelled/succeeded. Fresh process initial position is distinct.
+    level: simulator
+  movement_failure:
+    requirements:
+    - fault_behavior
+    - fault_profile
+    - status
+    - cancel
+    given: Move midway along both axes.
+    when: Inject movement failure, read position/status, try another move, clear injected condition and start a
+      new explicit move.
+    then: Both axes freeze; failed with MOVE_FAILED; fault active, subsequent move rejected until resolved; observation
+      remains valid unless its own path fails; no automatic replay.
+    level: simulator
+  deadline:
+    requirements:
+    - timing
+    - fault_profile
+    - status
+    given: Accepted move with deterministic test-controlled inability to establish completion before its deadline.
+    when: Advance monotonic clock to deadline without verified completion.
+    then: Freeze both axes and report failed/MOVE_TIMEOUT, not success or fabricated position. Normal full-span
+      movement completes within the nominal duration.
+    level: simulator
+  read_fault:
+    requirements:
+    - fault_behavior
+    - fault_profile
+    - position
+    - status
+    given: Moving and observation path initially valid.
+    when: Inject and clear a read-path fault while observing status and movement independently.
+    then: Position query returns POSITION_READ_FAILED with no stale value; status reports active fault. Motion not
+      stopped by this observation-path fault alone; restored reads give fresh position.
+    level: simulator
+  clock_fault:
+    requirements:
+    - fault_behavior
+    - fault_profile
+    - position
+    - status
+    - timing
+    given: Moving with trustworthy timestamped observations.
+    when: Inject untrusted UTC or clock reversal and later restore trust.
+    then: New unreliable timestamps omitted; CLOCK_UNTRUSTED visible; prior trustworthy timestamp retained; movement
+      duration and position remain monotonic-clock based; fresh samples timestamped after trust restored.
+    level: simulator
+  polling_20hz:
+    requirements:
+    - polling
+    - timing
+    - position
+    - motion
+    given: Nominal local test environment with an idle or sufficiently long moving interval.
+    when: Perform scheduled 20 Hz coherent reads for 5 s per condition, record request/response and observation
+      timing.
+    then: 100 complete valid responses in each condition (one per request), no retries, each within the 50
+      ms response objective; report measured latency, intervals, jitter, environment and limitations.
+    level: simulator
+  excluded_surface:
+    requirements:
+    - scope
+    - wire
+    given: Any valid connected simulator.
+    when: Inspect the capability descriptor and attempt a request for a tracking/motor/unsupported property or procedure.
+    then: Only two reads and move advertised; unsupported targets rejected; no special data plane, GUI or Device
+      behavior claimed.
+    level: simulator
+dependencies: {}
+open_items: {}
+approval:
+  by: marco-buttu
+  at: '2026-12-21'
+  revision: '0.2'
+  evidence:
+    document: https://github.com/marco-buttu/synqaro/issues/64
+    revision: Issue body updated 2026-12-21T02:16:10Z; approval of revision 0.1 at commit 908ed6ec48d56ca8a8abcbb62e7ffde6d6664c0d

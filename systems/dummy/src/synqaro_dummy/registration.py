@@ -9,6 +9,10 @@ from synqaro_dummy.hardware.fictitious_backend.config import BackendConfig
 from synqaro_dummy.hardware.fictitious_backend.faults import backend_faults
 from synqaro_dummy.hardware.fictitious_backend.model import FictitiousBackendSimulator
 from synqaro_dummy.profiles.fictitious_backend import ERROR_CATALOG as BACKEND_ERRORS
+from synqaro_dummy.hardware.fictitious_mount.config import MountConfig
+from synqaro_dummy.hardware.fictitious_mount.faults import mount_faults
+from synqaro_dummy.hardware.fictitious_mount.model import FictitiousMountSimulator
+from synqaro_dummy.profiles.fictitious_mount import ERROR_CATALOG as MOUNT_ERRORS
 from synqaro_dummy.hardware.fictitious_receiver.config import ReceiverConfig
 from synqaro_dummy.profiles.fictitious_receiver import ERROR_CATALOG
 from synqaro_dummy.hardware.fictitious_receiver.faults import receiver_faults
@@ -32,6 +36,10 @@ def initialize():
     register_model("fictitious_backend", ModelDefinition(
         BackendConfig, FictitiousBackendSimulator, backend_faults, BACKEND_ERRORS, "backend",
         editable_settings=("hardware_id", "firmware_version", "firmware_build", "data_port")))
+
+    register_model("fictitious_mount", ModelDefinition(
+        MountConfig, FictitiousMountSimulator, mount_faults, MOUNT_ERRORS, "mount",
+        editable_settings=("hardware_id", "firmware_version", "firmware_build")))
 
     register_inventory(builtin_inventory)
     register_frontend(Path(__file__).parent / "web" / "static")
