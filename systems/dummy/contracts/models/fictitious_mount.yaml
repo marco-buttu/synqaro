@@ -1,8 +1,8 @@
-# Draft for issue #64; not authorization to implement.
+# Approved contract for issue #64; implementation and conformance not yet verified.
 schema_version: 1
 id: fictitious_mount
-revision: '0.1'
-status: draft
+revision: '0.2'
+status: approved
 hardware:
   model: fictitious_mount
   description: Simplified simulated two-axis altazimuth mount for Dummy; no physical instrument or verified firmware
@@ -23,7 +23,7 @@ sources:
     revision: scope retrieved 2026-12-18; updated 2026-12-18T11:11:02Z
   decisions:
     document: systems/dummy/docs/fictitious_mount_contract_review.md
-    revision: '0.1'
+    revision: '0.2'
   architecture:
     document: docs/device.md
     revision: f88bcd796fba6da94647e7546bb02c4eaf48e8e7
@@ -342,7 +342,7 @@ procedures:
         cancelled before both axes stop. Reboot discards the attempt instead of claiming a terminal outcome.
     timing:
       completion: Nominal duration is the longer axis travel divided by 10 deg/s; zero-distance target can complete
-        immediately. Proposed deadline includes final stop/completion verification in this simplified model.
+        immediately. The deadline includes final stop/completion verification in this simplified model.
       deadline_ms: 40000
     requirements:
     - limits
@@ -525,7 +525,7 @@ errors:
     consequence: Freeze both axes; fail affected move; block further move while condition remains active.
     recovery: Inspect fault and current position. Explicit test-harness resolution; no replay.
   MOVE_TIMEOUT:
-    description: Proposed execution deadline exceeded without verified success.
+    description: Execution deadline exceeded without verified success.
     consequence: Freeze both axes and record failed outcome.
     recovery: Inspect position and cause before issuing a new command.
   POSITION_READ_FAILED:
@@ -617,7 +617,7 @@ requirements:
     - decisions
     - receiver
     - backend
-    status: proposed
+    status: confirmed
     dependencies: []
   numeric:
     statement: Use the navigation convention of zero azimuth at north, positive clockwise toward east, negative
@@ -630,7 +630,7 @@ requirements:
     sources:
     - decisions
     - protocol
-    status: proposed
+    status: confirmed
     dependencies: []
     rationale: Explicit fixed-point representation avoids ambiguous targets without adding a rounding policy for
       writes.
@@ -646,7 +646,7 @@ requirements:
     - receiver
     - backend
     - decisions
-    status: proposed
+    status: confirmed
     dependencies: []
   identity:
     statement: Require an independently configured expected hardware_id and model on initial connection and reconnect.
@@ -658,7 +658,7 @@ requirements:
     - receiver
     - backend
     - decisions
-    status: proposed
+    status: confirmed
     dependencies: []
   lifecycle:
     statement: run move returns accepted, not completion; acceptance starts one invocation. Named status reports
@@ -673,7 +673,7 @@ requirements:
     sources:
     - protocol
     - decisions
-    status: proposed
+    status: confirmed
     dependencies: []
   status:
     statement: General status contains health (ok/fault/unknown), activity (idle/moving/unknown), always-present
@@ -687,11 +687,11 @@ requirements:
     - receiver
     - backend
     - decisions
-    status: proposed
+    status: confirmed
     dependencies: []
   timing:
     statement: Elapsed movement time uses a monotonic clock. For an accepted move the nominal duration is max(abs(target_az-start_az),
-      abs(target_el-start_el))/10 seconds. With the bounded range, nominal duration is at most 36 seconds. Proposed
+      abs(target_el-start_el))/10 seconds. With the bounded range, nominal duration is at most 36 seconds. The
       execution deadline is 40000 ms; if completion cannot be established before it, freeze both axes and report
       MOVE_TIMEOUT/failed. Stop is an atomic model-state transition, not a real stop guarantee. Position is sampled
       coherently on request, not read from a prior cache; use the ordinary response timeout. The separate 20 Hz
@@ -700,7 +700,7 @@ requirements:
     - decisions
     - architecture
     - protocol
-    status: proposed
+    status: confirmed
     dependencies: []
   polling:
     statement: Demonstrate the hardware path at representative 20 Hz with one position request per 50 ms slot and
@@ -713,7 +713,7 @@ requirements:
     - issue
     - architecture
     - decisions
-    status: proposed
+    status: confirmed
     dependencies: []
   reboot_wire:
     statement: Permit reboot while idle or moving, including during a fault if control remains usable. Prevent new
@@ -725,7 +725,7 @@ requirements:
     sources:
     - protocol
     - decisions
-    status: proposed
+    status: confirmed
     dependencies: []
   fault_profile:
     statement: 'Model separate active MOVE_FAILED, POSITION_READ_FAILED and CLOCK_UNTRUSTED conditions. A movement
@@ -741,7 +741,7 @@ requirements:
     - protocol
     - receiver
     - backend
-    status: proposed
+    status: confirmed
     dependencies: []
 scenarios:
   cold_start:
@@ -911,7 +911,7 @@ scenarios:
     given: Nominal local test environment with an idle or sufficiently long moving interval.
     when: Perform scheduled 20 Hz coherent reads for 5 s per condition, record request/response and observation
       timing.
-    then: 100 complete valid responses in each condition (one per request), no retries, each within proposed 50
+    then: 100 complete valid responses in each condition (one per request), no retries, each within the 50
       ms response objective; report measured latency, intervals, jitter, environment and limitations.
     level: simulator
   excluded_surface:
@@ -924,40 +924,11 @@ scenarios:
       behavior claimed.
     level: simulator
 dependencies: {}
-open_items:
-  model_profile:
-    question: Approve exact wire fields, coordinate convention, command grid and observation rounding?
-    impact: Defines interoperability and boundary checks.
-    owner: hardware team / maintainer
-    requirements:
-    - wire
-    - numeric
-    - identity
-    disposition: blocking
-  lifecycle_profile:
-    question: Approve exact named/general status, cancellation races, disconnect and reboot semantics?
-    impact: Defines observable lifecycle and restart outcomes.
-    owner: hardware team / maintainer
-    requirements:
-    - lifecycle
-    - status
-    - reboot_wire
-    - transport
-    disposition: blocking
-  timing_profile:
-    question: Approve 40000 ms execution deadline and local 20 Hz test criteria?
-    impact: Defines timeout and representative performance acceptance, not hard real time.
-    owner: hardware team / maintainer
-    requirements:
-    - timing
-    - polling
-    disposition: blocking
-  fault_profile:
-    question: Approve independent motion, position-read and clock fault handling, exact error codes and recovery
-      policy?
-    impact: Defines diagnostic behavior and affected operations.
-    owner: hardware team / maintainer
-    requirements:
-    - fault_profile
-    disposition: blocking
-approval: null
+open_items: {}
+approval:
+  by: marco-buttu
+  at: '2026-12-21'
+  revision: '0.2'
+  evidence:
+    document: https://github.com/marco-buttu/synqaro/issues/64
+    revision: Issue body updated 2026-12-21T02:16:10Z; approval of revision 0.1 at commit 908ed6ec48d56ca8a8abcbb62e7ffde6d6664c0d

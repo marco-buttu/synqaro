@@ -1,11 +1,12 @@
-# Fictitious mount hardware contract - draft review 0.1
+# Fictitious mount hardware contract - review and approval 0.2
 
 **Issue:** [#64](https://github.com/marco-buttu/synqaro/issues/64).
-**Date:** 2026-12-18. **Status:** draft, not approved for implementation.
-The [YAML contract](../contracts/models/fictitious_mount.yaml) is the versioned
-candidate. The hardware-team interview decisions below are confirmed; technical
-formalization remains proposed. Confirmation of an interview answer does not
-constitute approval of the complete contract revision.
+**Interview date:** 2026-12-18. **Approval date:** 2026-12-21.
+**Status:** approved for the hardware scope, not yet implemented or verified.
+The [YAML contract](../contracts/models/fictitious_mount.yaml) revision 0.2
+records the approval of the complete draft revision 0.1. It changes approval
+metadata and editorial status wording only; no functional requirement, wire
+field, limit, procedure behavior or verification scenario has been changed.
 
 ## Sources and review boundary
 
@@ -36,11 +37,15 @@ The following materials were consulted at that revision:
 | `src/simquaro/model.py`, simulator boundary | `590068ce2c2802e17e8669063244a1d389f06a25` |
 | `src/synqaro_protocol/client.py`, generic client boundary and limits | `d67325175e6ff6bb59df2b7b037f2f560033541f` |
 | Dummy backend client/model, relevant boundaries | `877b287d7588735410ae639b548553255f029172`, `4e503840ac0606e72219301214c9d9f884b6e89e` |
-| Issue #64 | Retrieved 2026-12-18; last updated 2026-12-18T11:11:02Z |
+| Issue #64 (initial scope) | Retrieved 2026-12-18; last updated 2026-12-18T11:11:02Z |
+| Issue #64 (formal approval, issue description) | Retrieved 2026-12-21; last updated 2026-12-21T02:16:10Z |
 
 Recheck these sources on resume. The interview below records the maintainer's
-individual confirmations in the development conversation on 2026-12-18. It
-does not claim that GitHub currently contains a separate approval comment.
+individual confirmations in the development conversation on 2026-12-18.
+On 2026-12-21 the remote main and fix-issue-64 tips were rechecked; they
+remained at the source baseline and the reviewed draft commit respectively.
+The formal approval is in the issue description, not a separate comment;
+the exact text and reviewed commit are recorded below.
 
 ## Confirmed interview decisions
 
@@ -74,7 +79,7 @@ extension or an assumed real-time guarantee.
 The existing simulator boundary (start, handle, snapshot, reboot, close) and
 profile-driven ProtocolClient are plausible reuse points. The backend precedent
 demonstrates model-specific integration. The shared client currently supports
-4096-byte framing and four pending requests; the proposed mount descriptor fits
+4096-byte framing and four pending requests; the approved mount descriptor fits
 that profile. This is a fit assessment from specifications and interface
 inspection, not implementation or performance evidence. A model-specific
 profile, simulator and client in Dummy are recommended, without new shared
@@ -82,11 +87,12 @@ dependencies, framework abstractions or protocol changes. If implementation
 reveals a shared limitation, pause affected work and obtain separate approval
 for a versioned proposal, including compatibility and verification impact.
 
-## Technical formalization proposed for review
+## Confirmed technical formalization
 
-These details are **not yet approved**. They complete the agreed behavior using
-the existing protocol and should be decided before an approved revision is
-prepared:
+The maintainer reviewed and confirmed the four groups of technical decisions:
+coordinate/protocol profile, operation lifecycle and transport, timing and
+performance, and model fault diagnostics. These details complete the agreed
+behavior using the existing protocol:
 
 1. Fixed coordinate convention (north=0, positive clockwise; elevation above
    horizon), distinct mechanical azimuth endpoints; target grid of 0.001 deg,
@@ -116,7 +122,7 @@ prepared:
    acceptance before closing, and establishes new boot evidence on reconnect.
    There is no durable procedure or position persistence across process startup.
 5. Nominal move duration is the longer axis travel divided by 10 deg/s, at most
-   36 s; proposed execution deadline 40 s (including margin). Failure to establish
+   36 s; execution deadline 40 s (including margin). Failure to establish
    completion by that limit stops both axes and reports MOVE_TIMEOUT.
    Representative hardware-path verification uses 100 scheduled reads at
    50 ms intervals over 5 s each while idle and moving. On the documented
@@ -124,7 +130,7 @@ prepared:
    within 50 ms each, without retries; report latency, interval jitter, losses
    and environment. This is a test objective, not a real-time guarantee. The
    ordinary control timeout remains 2 s. No Device or NATS rate is verified here.
-6. Proposed explicit model diagnostics: MOVE_FAILED active fault halts both axes
+6. Explicit model diagnostics: MOVE_FAILED active fault halts both axes
    and blocks new move until cleared; MOVE_TIMEOUT is a terminal failure but
    alone is not proof of a continuing fault; POSITION_READ_FAILED is an isolated
    observation-path failure (not encoder loss), so it does not by itself stop
@@ -133,7 +139,7 @@ prepared:
    removal are test-harness controls outside the operational wire protocol;
    an ordinary success or simulated reboot does not blindly clear active faults.
 
-For example, the following independent illustrative exchanges use the proposed
+For example, the following independent illustrative exchanges use the approved
 profile (each wire message ends in LF):
 
 ```text
@@ -147,15 +153,15 @@ profile (each wire message ends in LF):
 #accepted <id=4>: name=move
 ```
 
-All wire details are subject to the draft review. A hardware-specific profile
-must specify which fields are required or optional and reject unknown request
-parameters. Responses are correlated by connection-local request ID; an
+The reviewed wire details define the mount-specific profile. The
+implementation must enforce required and optional fields and reject unknown
+request parameters. Responses are correlated by connection-local request ID; an
 accepted response never proves completed movement. Sample and event timestamps
 are UTC only when reliable; motion/timeout logic uses a monotonic clock.
 
 ## Verification and approval gates
 
-The draft includes scenario references for normal motion, grid/limits,
+The contract includes scenario references for normal motion, grid/limits,
 coherence, time-based evolution, concurrent requests, cancellation, disconnect
 and recovery, reboot, faults, malformed/framing/admission problems, 20 Hz
 measurements, and scope exclusion. Conformance tests must derive expected results
@@ -164,10 +170,43 @@ controlled monotonic clock for deterministic state/timing tests and actual TCP
 for framing, recovery and nominal performance evidence. Do not infer physical
 accuracy, stop-time or interlock guarantees from a simulator.
 
-The draft must pass the schema-v1 structure and consistency checks, and the
-hardware team must review the four blocking proposal groups in open_items
-before the contract can be approved. Record exact validation commands/results
-and the subsequent review and approval evidence against an exact revision.
-As of this draft, no production implementation, behavioral tests or GUI changes
-are authorized, and no real-hardware or 20 Hz result is claimed. Approval for
-this hardware contract does not authorize a shared-framework change.
+The schema-v1 structure and consistency validator passed for draft revision
+0.1 in an isolated checkout of the original validator and schema. The maintainer
+also reported successful local execution of:
+
+```sh
+.venv/bin/python tools/validate_contracts.py systems/dummy/contracts/models/fictitious_mount.yaml
+.venv/bin/pytest tests/test_contracts.py -v
+```
+
+Exact test counts and elapsed times were not provided. These checks establish
+authoring consistency, not hardware behavior or performance.
+
+## Formal approval
+
+The issue description, updated 2026-12-21T02:16:10Z, contains the following
+approval from the maintainer, marco-buttu:
+
+> I approve the fictitious mount hardware contract revision 0.1
+> at commit 908ed6ec48d56ca8a8abcbb62e7ffde6d6664c0d,
+> including all reviewed functional and technical decisions.
+>
+> This approval authorizes implementation within the agreed
+> hardware scope only. No shared framework or protocol changes
+> are authorized.
+
+Evidence: [issue #64](https://github.com/marco-buttu/synqaro/issues/64);
+[reviewed draft at the exact commit](https://github.com/marco-buttu/synqaro/blob/908ed6ec48d56ca8a8abcbb62e7ffde6d6664c0d/systems/dummy/contracts/models/fictitious_mount.yaml).
+Because the approval is in the mutable issue description, its exact wording and
+observed update timestamp are preserved here.
+
+Revision 0.2 records this approval without changing the approved behavior. All
+eighteen requirements are confirmed, all have scenario references, and the four
+blocking proposal groups are resolved. The schema validator passed for revision
+0.2 in the isolated authoring checkout; a semantic comparison with the reviewed
+draft confirmed only approval metadata and editorial status wording changed.
+
+Production implementation and conformance tests may now proceed within the
+hardware scope on the approved baseline. No physical-hardware, timing or
+performance result is claimed. GUI, Mount Device, shared framework and shared
+protocol changes are not authorized.
