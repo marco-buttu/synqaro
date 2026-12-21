@@ -277,7 +277,7 @@ plan**, not the broader task checklist in the issue.
 | 2 | Admit and track moves, including tracked cancellation | `COMPLETED` — remote commit `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`; maintainer confirmed local tests passed |
 | 3 | Handle untracked motion, explicit stop and reboot | `COMPLETED` — remote commit `083c1cb3067c96d40038e57644f9a16e8461978a`; maintainer confirmed local tests passed |
 | 4 | Verify common interface, real NATS, optional registry and installation | `COMPLETED` — remote commit `19404b84ef7b31a1e2403931abc6b215bb549af7`; maintainer confirmed required local tests passed |
-| 5 | Measure real nominal 20 Hz and record final acceptance | **`IN_PROGRESS`** — authorized by the maintainer; implementation must wait for publication of this checkpoint. |
+| 5 | Measure real nominal 20 Hz and record final acceptance | **`PATCH_READY`** — measurement tool prepared; real local measurement and documentation pending. |
 
 ### Last completed task — Task 4
 
@@ -361,7 +361,7 @@ plan**, not the broader task checklist in the issue.
 - Issue #66 is open and no related PR was returned by GitHub. The nominal
   performance and final documentation gates remain open.
 
-### Current task — Task 5 (IN_PROGRESS)
+### Current task — Task 5 (PATCH_READY — measurement tool only)
 
 - Task: measure real nominal 20 Hz and record final acceptance using the
   approved Task 5 section of the implementation plan. The maintainer
@@ -389,41 +389,94 @@ plan**, not the broader task checklist in the issue.
   actual installation, usage, configuration, operation, verification and
   simulator-only limits. Any architectural, shared scheduling, interface
   or contract change requires separate maintainer approval.
-- Last verified step: confirmed the exact Task 4 remote tree, its
-  completion checkpoint, and issue status, then obtained authorization.
-  No Task 5 implementation, patch, measured output or verification
-  record exists yet. The final merge is not authorized.
-- Delivery decision: because real measured results are required for
-  documentation, prepare the measurement tool first and deliver it as a
-  verified patch against the exact development base. Obtain actual local
-  output before preparing acceptance documentation. Do not pretend a tool
-  has passed real NATS checks when the required broker is unavailable.
-  Use a further durable intermediate checkpoint if measurement and
-  documentation are delivered separately.
+- Last verified step: the initial `IN_PROGRESS` checkpoint was published
+  at handoff commit `9b61b0eb82536406cf1fe0c53c8b3389014a5702`,
+  and the development base and issue state were reverified. No related PR
+  exists at this check. Issue checklist items 1–4 remain checked and 5–8
+  unchecked.
+- Measurement-tool patch: `issue-66-mount-device-phase-5-measurement.patch`,
+  SHA-256 `ded2cf52f979e87d721cd851971553f8c6514ff9bab9f75b656ce25242d48e4a`,
+  size 49,054 bytes, base `19404b84ef7b31a1e2403931abc6b215bb549af7`.
+  Expected tree after staging the patch:
+  `f0ac3b80e5d4b825ac9acf2a1cb5fc5a090df61b`.
+  The patch creates only `systems/dummy/tools/measure_mount_device.py`
+  (934 lines; file SHA-256
+  `2b30e1b572cd21d1bc962797eb16f34d1aeb5b2de20b7aa0389b390d8c93371a`).
+  It is delivered as a downloadable file in the conversation and saved
+  in the maintainer's ChatGPT Library. It is not yet committed to GitHub.
+  If an incoming agent cannot locate it, ask the maintainer for the patch
+  or their local checkout status rather than reimplementing or reapplying
+  blindly. No production/shared code, GUI, contract or usage document
+  changed.
+- Measurement choices: instrument actual production acquisition waits,
+  request/response, simulator handler times, publication dispatch/flush
+  and subscriber receipts without altering production scheduling; use
+  independent real monotonic windows, passive HTTP state for warm-up,
+  and two real movement outcomes. Use the default 50 ms periods. Report
+  100 consecutive actual publication instants and their span, as well
+  as dispatches in a separate strict nominal five-second reference;
+  if fewer than 100 dispatches occur in that reference, flag
+  `nominal_window_publication_count_mismatch` rather than disguising it
+  by extending the nominal window. This conservative measurement gate
+  is not a hard real-time guarantee. The publisher currently schedules
+  each interval relative to the prior actual invocation, which can
+  accumulate lateness; do not change shared scheduling without approval.
+  Separate outage/recovery/restart from nominal samples; record any
+  observed sequence gap (including zero).
+- Agent verification on an independent clean application against the
+  exact Task 4 tree: patch application, staged whitespace check, tree
+  verification, Python compilation and missing-prerequisite JSON/exit
+  status check passed. Focused mount read-side, operations and processes
+  suites: 29 passed, 3 skipped because `nats-server` is not available.
+  `nats-py` is available. Real Core NATS measurement has not been run.
+  A scratch-only diagnostic substituted an in-memory broker adapter
+  while using the real simulator TCP transport, Device, HTTP and actual
+  schedulers. Across all four conditions it observed 100 scheduled,
+  transmitted and validated acquisitions; 99 publication dispatches
+  per strict five-second reference, 100 consecutive dispatches over
+  5.031737–5.034221 seconds, and 100 receipts per diagnostic consumer
+  with no sequence gaps. Only the strict reference count check failed.
+  One-vs-two acquisition comparisons and the diagnostic outage/restart
+  scenario passed. This is **not real NATS acceptance evidence**, nor
+  a measured discrepancy on the maintainer's host. No shared change
+  was made. Full regression and real-install checks remain deferred
+  to the final documentation/verification step.
+- Delivery is staged: the maintainer's real measured output is essential
+  before preparing factual acceptance documentation. The task remains
+  incomplete and the final merge is not authorized.
 
 ### Next action and verification gate
 
-1. Verify that this initial `IN_PROGRESS` checkpoint is published on the
-   remote `handoff` branch, and independently reverify the development
-   base. Only then start preparing the approved measurement tool.
-2. Follow Task 5 of the approved plan to implement and validate the tool.
-   Publish a `PATCH_READY` handoff checkpoint before the maintainer
-   applies the measurement patch; record its exact SHA, scope and actual
-   verification or unavailable prerequisites.
-3. Have the maintainer run
-   `PYTHONPATH=src:systems/dummy/src .venv/bin/python systems/dummy/tools/measure_mount_device.py`
-   with real NATS. Obtain the JSON from successful or failed measurements.
-   Use the actual values for the acceptance record, distinguish misses
-   and failures from successful runs, and obtain approval before changing
-   shared behavior or widening scope to resolve any measured defect.
-4. Prepare the usage and final verification documentation against the
-   verified source and measured evidence. The remaining required checks
-   include framework, Dummy and real-install-enabled full regression,
-   and verification of diff scope/contract/shared-interface preservation.
-   Publish completion only after the finalized implementation tree and
-   local verification have been recorded and independently verified.
-   Review the issue checklist and prepare PR text backed by actual evidence.
-   No merge without explicit maintainer confirmation.
+1. Publish this measurement-only `PATCH_READY` checkpoint on the
+   remote `handoff` branch before applying the code patch. Return to
+   `fix-issue-66` and fast-forward safely to the recorded exact base.
+   Verify patch SHA-256, check/apply it, and verify the diff. Require
+   `nats-server` and `nats-py`. Run from repository root:
+   ```sh
+   PYTHONPATH=src:systems/dummy/src .venv/bin/python systems/dummy/tools/measure_mount_device.py
+   ```
+   The script prints JSON and exits nonzero on any failed gate or
+   missing prerequisite. Save stdout, including failed runs, and send
+   the complete JSON to the agent. Keep the patch uncommitted while
+   results are reviewed; do not change branches or reapply it blindly.
+2. Verify actual local measurements. If the fixed nominal publication
+   count fails, distinguish scheduling drift from missing acquisition
+   or subscriber delivery, inspect the actual results and obtain the
+   maintainer's decision before any shared scheduling change or change
+   to the acceptance criterion. Do not conceal failures or claim
+   a passing real-broker test from the scratch diagnostic.
+3. Once the real measurement evidence has been reviewed and any
+   discrepancy resolved with approval, prepare the usage and final
+   verification documentation against the verified source and measured
+   evidence. Use a durable intermediate checkpoint when the
+   measurement tool is committed independently; the final documented
+   change still requires full framework, Dummy and install-enabled
+   regression, diff scope and contract/shared-interface verification.
+   Publish completion only after the finalized implementation tree
+   and local verification are recorded and independently verified.
+4. Review the issue checklist and prepare PR text backed by actual
+   evidence. No merge without explicit maintainer confirmation.
 
-**Next verification gate:** the authorized Task 5 initial checkpoint is
-published and its exact development base reverified before implementation.
+**Next verification gate:** publish this checkpoint, then run the tool
+with real NATS on the maintainer's exact development base and obtain its
+complete JSON, whether it passes or fails.
