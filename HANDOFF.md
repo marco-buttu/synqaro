@@ -287,7 +287,7 @@ approved documents are authoritative for exact behavior.
 | 4 — Implement the hardware simulator | `COMPLETED` (remote commit and all seven blobs verified; checklist checked) |
 | 5 — Implement the hardware communication client | `COMPLETED` (remote commit and both blobs verified; checklist checked) |
 | 6 — Implement and execute independent conformance and fault-injection tests | `COMPLETED` (remote commit, both blobs, checklist checked and maintainer full default regression reported) |
-| 7 — Document interface, design decisions and verification results | `IN_PROGRESS` (start checkpoint; no document yet) |
+| 7 — Document interface, design decisions and verification results | `PATCH_READY` (validated document patch; maintainer application/commit pending) |
 
 ### Approval record completion
 
@@ -698,10 +698,10 @@ enablement; no installer changes are in scope, so the agent
 recommended leaving them disabled for this issue and disclosed
 the limitation to the maintainer. Warning details and separate
 target-suite pytest summaries were not supplied; do not infer
-their text or counts. The exact maintainer interpreter/platform
-for the reported run was not supplied with this summary.
-Record that distinction from the agent's Python 3.12.16/Linux
-results; request current environment metadata for Task 7.
+their text or counts. The maintainer subsequently reported current checkout environment:
+Python 3.12.12, `Linux-6.8.0-139-generic-x86_64-with-glibc2.39`.
+Record that as the current environment reported after the
+regression, distinct from the agent's Python 3.12.16/Linux results.
 
 Then the maintainer confirmed commit/push and checklist update.
 Independently verified the exact remote task-6 commit, one
@@ -711,50 +711,104 @@ Issue checklist item 6 checked. Task 6 completed; no production
 changes at this task, no failure-injection controls added to the
 wire API, and no physical compatibility claim.
 
-### Current task — 7, operation and verification documentation (IN_PROGRESS)
+### Current task — 7, operation and verification documentation (PATCH_READY)
 
 Development base: verified remote `fix-issue-68` at
 `2d4307dbfeb319596fbed52aec51da796bfb4802`.
-The maintainer confirmed task-6 completion after being told the
-remaining task is documentation. Follow Task 7 of the unchanged
-approved implementation plan, protocol/contract and actual
-verified source/test implementations. Add only:
+The maintainer confirmed task-6 completion and the Task-7 start
+checkpoint was published and independently verified before writing:
+[6e5c1f6ca489a937310b441af2065566b769b720](https://github.com/marco-buttu/synqaro/blob/6e5c1f6ca489a937310b441af2065566b769b720/HANDOFF.md).
 
-- `systems/dummy/docs/fictitious_gaia_receiver_verification.md`
+#### Artifact and scope
 
-The path is absent from the verified base. Document the standalone
-foreground launch (source and installed interpreter, loopback,
-port zero, readiness and Ctrl-C), executable small asynchronous
-typed client example with cleanup, all twelve methods and
-return types/units, errors/outcome semantics and recovery, source
-references and deliberate differences from actual Gaia behavior,
-and limitations. Use the confirmed contract and the Task-6
-scenario/requirement audit, exact test names and observed
-assertions; report measured agent and maintainer results
-separately, including three explicitly skipped real-installation
-tests, warning details unavailable and no physical verification.
-Evaluate the alternative protocol at the hardware communication
-boundary and identify follow-up questions about Device integration
-and shared management. Do not present a new architecture decision
-as approved. No production, test, protocol, contract, Device,
-GUI or shared framework changes.
+- Patch filename: `issue-68-task7-verification.patch`.
+- SHA-256: `e483b909c28a3e45303cb8b708c99ce303d96fe15639b684326e6b803b8b16af`.
+- Target: `fix-issue-68` at exact full development base above.
+- One new 395-line document, confirmed path absent from base:
+  `systems/dummy/docs/fictitious_gaia_receiver_verification.md`.
+  Expected Git blob `4614d259c3db6fc9d963e9355bd0329b009f1f16`.
+- Covers standalone source/installed interpreter launch, explicit
+  trusted loopback, ephemeral port/readiness/Ctrl-C cleanup; exact
+  runnable asynchronous typed client example; twelve method
+  signatures, return types/units, local/remote errors/cancellation,
+  write outcome and recovery; approved deviations from original
+  Gaia and bounded volatile replay; exact commit/source references,
+  scenario/requirement-to-test map and actual results/limitations.
+  Discusses hardware communication boundary demonstrated, and
+  explicitly unverified open Device/shared-management questions.
+  No new architecture decision; no code, test, protocol, contract,
+  Device, GUI or infrastructure changes.
 
-First planned verification: independently run the documented
-local-only example against an owned ephemeral IPv4 loopback
-foreground simulator, verify identity, write, fresh read,
-enable/disable, cleanup and readiness; verify every documented
-path and method, compare coverage to all 16 approved scenarios
-and 14 requirements, independent review, and patch/whitespace
-verification. Record actual evidence. Documentation-only change
-does not require another full regression unless code changes.
-Prepare exact patch against base above under manual workflow.
+#### Verification and review
 
-**Next action:** publish this combined completion/start checkpoint
-on handoff against verified HEAD
-`462402569bd5c5e5ca1dfafcd3c00389d249066e`, independently verify
-remote commit/blob before writing the document. Obtain maintainer
-current Python/platform metadata (not a claim about past run).
-Use separate PATCH_READY checkpoint, local verification and
-commit/push; then verify task 7 completed, propose PR text and
-obtain explicit approval before final merge. Do not preempt any
-follow-up Device/shared infrastructure work.
+- Reconstructed isolated baseline from 29 exact relevant blobs
+  (28 prior inputs, modified test helper and new conformance test
+  accounting for the net +1 path). Remote one-commit comparison and
+  both task-6 blob hashes verified; refreshed relevant instructions,
+  plan, approved protocol/contract and implementation/testing
+  sources at exact base. No full checkout or maintainer mutation.
+- Checked all relative reference paths; verified
+  `getting_started.md#scope-and-developer-verification` remotely
+  (exact base blob `291e10ad3a1e43dab2d0eed8f78b950dcda52a60`,
+  heading "Scope and developer verification"). Confirmed all
+  twelve public command method names/returns against Python AST;
+  extracted scenario table and compared every scenario's exact
+  requirement ID set to YAML: 16 scenarios, 14 unique requirements,
+  40 exact test names present in source. Independent reviewer
+  examined actual test assertions and approved traceability and
+  documentation acceptance.
+- Python 3.12.16, `Linux-6.18.64-x86_64-with-glibc2.41` agent.
+  Extracted literal documented Python sample and expected output,
+  ran actual foreground simulator subprocess using source
+  checkout, explicit 127.0.0.1 and port zero, observed readiness,
+  passed the actual port to sample in another subprocess. Exact
+  successful ten output lines, no stderr, correct identity, ACK
+  and readback 250, enable 25 mA, disable 0 mA, retained code 250.
+  SIGINT clean exit and released-port bind demonstrated.
+- Independently reviewed complete staged document against Task 7,
+  contract, actual code/tests, source evidence, test logs and
+  maintainer report. No blocking acceptance discrepancy. Applied
+  wording refinements: ACK need not mean prior value different;
+  invalid-frame tests explicitly observe unchanged drain code;
+  correct internal direction reference; at most one send attempt
+  per admitted call (pre-send interruption transmits nothing);
+  cite additional endpoint/launch/client test assertions.
+  Reviewer approved; no remaining important findings.
+- Fresh clean reconstructed base: whitespace-error apply check,
+  application, exact staged diff/patch byte comparison and staged
+  diff check passed. On final applied bytes independently reran
+  the documented example (actual port 48767, exact output,
+  no stderr, clean SIGINT and port rebind) and scenario/requirement/
+  exact test-name checks, all passed.
+- The maintainer's supplied full default regression remains
+  1331 passed, 3 opt-in real installation tests skipped,
+  1 warning (details not provided), 281.98 s. Agent previously
+  observed 42 Gaia cases passing in three runs and 21 contract
+  tests passing, five validated contracts. Current maintainer
+  environment reported Python 3.12.12,
+  `Linux-6.8.0-139-generic-x86_64-with-glibc2.39`.
+  Documentation-only scope; no new full regression claimed or
+  required for changed runtime code because none changed.
+  Installed-interpreter command documented, not newly tested as a
+  real installation; physical hardware/Device integration excluded.
+- Verified main head `01318620d349912cc1c2a52bbcfb0c88b97ed185`
+  and development base above: six ahead, zero behind, 13 additions
+  limited to expected plan, contract, protocol, simulator/client
+  and tests. Issue #68 first six boxes checked; task 7 not yet
+  committed. No merge authorized.
+
+#### Next action
+
+Publish PATCH_READY checkpoint on handoff against verified
+HEAD `6e5c1f6ca489a937310b441af2065566b769b720`, then verify exact
+development base and apply the documentation patch in the
+maintainer checkout. Check patch whitespace and expected new
+file blob; no runtime code changed. Await maintainer confirmation
+before commit/push. Stage exactly the one document, commit
+`Document Gaia-inspired hardware operation and verification`,
+push, independently verify remote commit and complete-branch diff,
+then mark Task 7 checked and link the document in issue #68.
+Record final completion checkpoint. Prepare PR title/body and
+obtain explicit maintainer approval before final merge. Do not
+select or implement follow-up Device/shared infrastructure work
+without the maintainer's decision.
