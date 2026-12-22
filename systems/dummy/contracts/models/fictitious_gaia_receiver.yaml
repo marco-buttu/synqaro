@@ -1,0 +1,635 @@
+# Draft proposal for issue #68; not approved and not a real Gaia specification.
+schema_version: 1
+id: fictitious_gaia_receiver
+revision: '0.1'
+status: draft
+hardware:
+  model: fictitious_gaia_receiver
+  description: Fictitious ten-channel receiver bias controller for Dummy; inspired by the DISCOS Gaia
+    simulator, not a physical Gaia board or a full radio-frequency receiver.
+  firmware_versions: []
+protocol:
+  name: gaia_inspired_udp
+  version: '1'
+  specification:
+    document: systems/dummy/docs/fictitious_gaia_receiver_protocol.md
+    revision: '0.1'
+sources:
+  issue:
+    document: https://github.com/marco-buttu/synqaro/issues/68
+    revision: Issue created 2026-12-22; scope confirmed by maintainer
+  gaia_simulator:
+    document: https://github.com/discos/simulators/blob/c3d05c83fc3de2e5b5f99aeb68602ddc95d5cc0e/simulators/gaia/__init__.py
+    revision: c3d05c83fc3de2e5b5f99aeb68602ddc95d5cc0e
+  gaia_tests:
+    document: https://github.com/discos/simulators/blob/c3d05c83fc3de2e5b5f99aeb68602ddc95d5cc0e/tests/test_gaia.py
+    revision: c3d05c83fc3de2e5b5f99aeb68602ddc95d5cc0e
+  legacy_commands:
+    document: https://github.com/discos/discos/tree/2b2975e3d9255c932cce26d1d1f770605ce2ab9f/SRT/Libraries/GAIABoardCommandLibrary
+    revision: 2b2975e3d9255c932cce26d1d1f770605ce2ab9f
+  draft_protocol:
+    document: systems/dummy/docs/fictitious_gaia_receiver_protocol.md
+    revision: '0.1'
+  workflow:
+    document: docs/hardware_integration_workflow.md
+    revision: 01318620d349912cc1c2a52bbcfb0c88b97ed185
+properties:
+  identity:
+    description: Model and protocol identification via *IDN?.
+    access: readonly
+    value:
+      type: string
+      unit: null
+      description: Fixed fictitious identity, not physical firmware compatibility evidence.
+      enum:
+      - GAIA-INSPIRED RECEIVER 1
+    availability: Readable after startup while the simulator can respond, independently of channel faults.
+    requirements:
+    - identity
+    - fault_isolation
+    errors: []
+  board_name:
+    description: Fixed board label via NAME?.
+    access: readonly
+    value:
+      type: string
+      unit: null
+      description: Fictitious board name.
+      enum:
+      - DUMMY-GAIA-RECEIVER
+    availability: Readable after startup while the simulator can respond, independently of channel faults.
+    requirements:
+    - identity
+    - fault_isolation
+    errors: []
+  drain_code:
+    description: Ten independent drain bias codes; GETVD and SETD address a single channel (indices 1–10).
+      The array describes the collection and is not a bulk wire operation.
+    access: readwrite
+    value:
+      type: array
+      unit: null
+      description: Ten raw drain codes in channel order.
+      minItems: 10
+      maxItems: 10
+      items:
+        type: integer
+        unit: null
+        description: Raw drain DAC code; not a converted voltage.
+        minimum: 0
+        maximum: 1023
+        resolution: 1
+        representation: Exact integer code; reject fractional, noncanonical or out-of-range input; never
+          round or clamp.
+    availability: A selected channel is readable and writable while the simulator responds and that channel
+      is not faulted, including while disabled.
+    write_effect: A successful SETD applies exactly the requested code to the selected channel before
+      acknowledging; all other codes and enabled states remain unchanged.
+    requirements:
+    - bias_codes
+    - startup
+    - atomic_processing
+    - fault_isolation
+    - bounded_replay
+    errors:
+    - ERROR_FIRST_ARG_NOT_NUMBER
+    - ERROR_FIRST_ARG_OUT_OF_RANGE
+    - ERROR_HARDWARE_FAULT
+    - ERROR_SECOND_ARG_NOT_NUMBER
+    - ERROR_SECOND_ARG_OUT_OF_RANGE
+  gate_code:
+    description: Ten independent gate bias codes; GETVG and SETG address a single channel (indices 1–10).
+      No bulk wire operation.
+    access: readwrite
+    value:
+      type: array
+      unit: null
+      description: Ten raw gate codes in channel order.
+      minItems: 10
+      maxItems: 10
+      items:
+        type: integer
+        unit: null
+        description: Raw gate DAC code; not a converted voltage.
+        minimum: 0
+        maximum: 1023
+        resolution: 1
+        representation: Exact integer code; reject fractional, noncanonical or out-of-range input; never
+          round or clamp.
+    availability: A selected channel is readable and writable while the simulator responds and that channel
+      is not faulted, including while disabled.
+    write_effect: A successful SETG applies exactly the requested code to the selected channel before
+      acknowledging; all other codes and enabled states remain unchanged.
+    requirements:
+    - bias_codes
+    - startup
+    - atomic_processing
+    - fault_isolation
+    - bounded_replay
+    errors:
+    - ERROR_FIRST_ARG_NOT_NUMBER
+    - ERROR_FIRST_ARG_OUT_OF_RANGE
+    - ERROR_HARDWARE_FAULT
+    - ERROR_SECOND_ARG_NOT_NUMBER
+    - ERROR_SECOND_ARG_OUT_OF_RANGE
+  enabled:
+    description: Per-channel enable state; ENABLE, DISABLE and GETEN address one channel (indices 1–10).
+      No bulk wire operation.
+    access: readwrite
+    value:
+      type: array
+      unit: null
+      description: Ten independent Boolean enable states in channel order.
+      minItems: 10
+      maxItems: 10
+      items:
+        type: boolean
+        unit: null
+        description: True if enabled; false otherwise. Wire representation 1 or 0.
+    availability: A selected channel is readable and writable while the simulator responds and that channel
+      is not faulted.
+    write_effect: A successful ENABLE or DISABLE sets the requested channel to true or false before acknowledging,
+      without changing its codes or other channels.
+    requirements:
+    - enable_and_current
+    - startup
+    - atomic_processing
+    - fault_isolation
+    - bounded_replay
+    errors:
+    - ERROR_FIRST_ARG_NOT_NUMBER
+    - ERROR_FIRST_ARG_OUT_OF_RANGE
+    - ERROR_HARDWARE_FAULT
+  drain_current:
+    description: Simulated drain current via GETID for a single channel (indices 1–10). This is deliberately
+      not a physical measurement or transfer function.
+    access: readonly
+    value:
+      type: array
+      unit: null
+      description: Ten simulated currents in channel order.
+      minItems: 10
+      maxItems: 10
+      items:
+        type: integer
+        unit: mA
+        description: 0 mA when disabled; 25 mA when enabled.
+        minimum: 0
+        maximum: 25
+        enum:
+        - 0
+        - 25
+    availability: Readable for a selected channel while the simulator responds and that channel is not
+      faulted.
+    requirements:
+    - enable_and_current
+    - fault_isolation
+    errors:
+    - ERROR_FIRST_ARG_NOT_NUMBER
+    - ERROR_FIRST_ARG_OUT_OF_RANGE
+    - ERROR_HARDWARE_FAULT
+  reference_voltage:
+    description: Two fixed simulated reference voltages via GETREF, one index per request.
+    access: readonly
+    value:
+      type: array
+      unit: null
+      description: Reference indices 1 and 2, 2.5 V and 5 V respectively.
+      minItems: 2
+      maxItems: 2
+      items:
+        type: number
+        unit: V
+        description: Fixed reference value for the requested index.
+        enum:
+        - 2.5
+        - 5
+    availability: Readable after startup while the simulator responds, independently of channel faults.
+    requirements:
+    - reference_and_temperature
+    - fault_isolation
+    errors:
+    - ERROR_FIRST_ARG_NOT_NUMBER
+    - ERROR_FIRST_ARG_OUT_OF_RANGE
+  adc_temperature:
+    description: Two fixed simulated ADC temperatures via GETEMP, one index per request.
+    access: readonly
+    value:
+      type: array
+      unit: null
+      description: ADC indices 1 and 2, 32 and 34 Cel respectively.
+      minItems: 2
+      maxItems: 2
+      items:
+        type: integer
+        unit: Cel
+        description: Fixed simulated ADC temperature.
+        minimum: 32
+        maximum: 34
+        enum:
+        - 32
+        - 34
+    availability: Readable after startup while the simulator responds, independently of channel faults.
+    requirements:
+    - reference_and_temperature
+    - fault_isolation
+    errors:
+    - ERROR_FIRST_ARG_NOT_NUMBER
+    - ERROR_FIRST_ARG_OUT_OF_RANGE
+procedures: {}
+errors:
+  ERROR_REQUEST_ID_CONFLICT:
+    description: 'Protocol code 1101: retained peer/ID key used with different request bytes.'
+    consequence: Do not execute this request or replace the original cache entry; no conclusion about
+      the original request.
+    recovery: Use a fresh identifier for a new request and inspect current state if needed.
+  ERROR_COMMAND_UNKNOWN:
+    description: 'Protocol code 1001: command not recognized.'
+    consequence: No hardware state change.
+    recovery: Use a supported command.
+  ERROR_ARGS_NOT_VALID:
+    description: 'Protocol code 1000: wrong argument count in a correlatable request.'
+    consequence: No hardware state change.
+    recovery: Correct the request arity.
+  ERROR_FIRST_ARG_NOT_NUMBER:
+    description: 'Protocol code 1002: first argument is not a canonical decimal integer.'
+    consequence: No hardware state change.
+    recovery: Correct the index representation.
+  ERROR_FIRST_ARG_OUT_OF_RANGE:
+    description: 'Protocol code 1003: index outside the selected command''s range.'
+    consequence: No hardware state change.
+    recovery: Use a permitted index.
+  ERROR_SECOND_ARG_NOT_NUMBER:
+    description: 'Protocol code 1009: second argument is not a canonical decimal integer.'
+    consequence: No hardware state change.
+    recovery: Correct the code representation.
+  ERROR_SECOND_ARG_OUT_OF_RANGE:
+    description: 'Protocol code 1010: second argument outside the code range.'
+    consequence: No hardware state change.
+    recovery: Choose an exact integer from 0 through 1023.
+  ERROR_HARDWARE_FAULT:
+    description: 'Protocol code 1100: selected bias channel is faulted.'
+    consequence: Reject its bias read or write without modifying stored state; unaffected channels and
+      board-level reads remain available.
+    recovery: Clear the simulated fault through the test-side simulator controls and use a fresh request
+      to observe current state.
+requirements:
+  transport:
+    statement: Use the independent Gaia-inspired UDP version 1 framing, ASCII, size, tokenization, endpoint
+      and identifier rules defined by the draft protocol. Silently discard an invalidly framed or uncorrelatable
+      datagram without modifying state or caching a response.
+    sources:
+    - issue
+    - gaia_simulator
+    - gaia_tests
+    - draft_protocol
+    status: proposed
+    dependencies: []
+    rationale: Retain the alternative wire transport and shape; strict framing and ID format are invented
+      for the fictitious model.
+  correlated_errors:
+    statement: For a validly framed request, use the exact documented validation/error order, codes and
+      symbols. Errors reject the request without changing hardware state. Do not copy the original simulator's
+      incomplete behavior or extra error hex representation.
+    sources:
+    - gaia_simulator
+    - gaia_tests
+    - draft_protocol
+    status: proposed
+    dependencies: []
+  identity:
+    statement: Respond to *IDN? and NAME? with the exact documented fictitious strings, not physical firmware
+      metadata. Reject legacy IDN? as unknown.
+    sources:
+    - gaia_simulator
+    - gaia_tests
+    - legacy_commands
+    - draft_protocol
+    status: proposed
+    dependencies: []
+  bias_codes:
+    statement: Maintain ten independent bias channels with exact drain and gate codes 0 through 1023.
+      SETD/SETG apply the selected code and echo the channel; GETVD/GETVG return the currently applied
+      code. Changing either code affects only that code and channel, regardless of enable state; raw codes
+      have no inferred physical voltage conversion.
+    sources:
+    - gaia_simulator
+    - gaia_tests
+    - draft_protocol
+    status: proposed
+    dependencies: []
+  enable_and_current:
+    statement: ENABLE/DISABLE change only the selected enable state and echo the channel; added GETEN
+      returns the current Boolean enable state. GETID returns deterministic simulated current of 0 mA
+      disabled and 25 mA enabled. Codes and other channels are preserved.
+    sources:
+    - gaia_simulator
+    - legacy_commands
+    - draft_protocol
+    status: proposed
+    dependencies: []
+    rationale: The source enable/disable commands are stubs and current is always zero; actual state changes,
+      GETEN and the deterministic current are new proposals.
+  reference_and_temperature:
+    statement: GETREF returns 2.5 V and 5 V at indices 1 and 2 respectively. GETEMP returns fixed simulated
+      ADC temperatures 32 and 34 Cel at indices 1 and 2 respectively. Reject any other index.
+    sources:
+    - gaia_simulator
+    - gaia_tests
+    - draft_protocol
+    status: proposed
+    dependencies: []
+    rationale: Fixed temperatures substitute for random simulated values to permit reproducible oracles.
+  startup:
+    statement: A new simulator process begins with every bias code zero and every channel disabled, and
+      no active injected fault or retained request. State is volatile; no boot identity or wire reboot
+      is provided. No persistent settings or long-running procedures are in scope.
+    sources:
+    - gaia_simulator
+    - issue
+    - draft_protocol
+    status: proposed
+    dependencies: []
+  atomic_processing:
+    statement: Each newly admitted datagram is processed atomically in server processing order; successful
+      replies describe completed effects or values at that instant. Reads have no hardware side effects;
+      independent peers may address the same model, but there is no atomic multi-channel access or sender-order
+      guarantee.
+    sources:
+    - draft_protocol
+    status: proposed
+    dependencies: []
+  fault_isolation:
+    statement: An independently injected bias-channel fault preserves stored state and rejects newly processed,
+      otherwise valid bias commands for that channel with ERROR_HARDWARE_FAULT. Retained duplicate requests
+      replay their original response before fault validation even when the fault state has changed. Other
+      channels and identity/reference/temperature reads remain usable. Clearing the fault restores access
+      to retained state through fresh requests. Fault controls are local/test-only, not protocol commands.
+    sources:
+    - draft_protocol
+    status: proposed
+    dependencies: []
+  bounded_replay:
+    statement: 'Retain exactly the bounded FIFO duplicate-suppression behavior specified in the draft
+      protocol: at most 1024 newly processed distinct peer/identifier keys and original request/response
+      bytes. Identical retained requests replay the normal response without execution, conflicting bytes
+      are rejected, lookups do not refresh order, and eviction/restart/different peer ends protection.
+      No durable exactly-once or ordering guarantee.'
+    sources:
+    - draft_protocol
+    status: proposed
+    dependencies: []
+    rationale: Bound memory while demonstrating datagram duplication; do not assume indefinite deduplication.
+  response_correlation:
+    statement: The independent UDP client permits one active exchange per instance, validates before send,
+      uses a fresh request ID and accepts replies only from the configured endpoint with the active ID
+      and valid command-specific payload (including an acknowledgement's channel matching the requested
+      channel) or known error. Strict framing is required for correlation. Invalidly framed datagrams,
+      even those whose suffix resembles the active ID, wrong-peer, wrong-ID and late/duplicate replies
+      do not complete or extend an exchange. A strictly framed response from the configured peer with
+      the active ID but invalid payload is a protocol failure.
+    sources:
+    - issue
+    - draft_protocol
+    status: proposed
+    dependencies: []
+  timeout_outcome:
+    statement: Send one datagram per admitted call, no automatic retry. Use a positive finite configured
+      monotonic timeout, default 500 ms. Distinguish local pre-send rejection, remote error, timeout,
+      socket failure and invalid response. An attempted write without valid terminal evidence is unknown;
+      fresh readback observes current state only, never attributes execution or guarantees no late effect.
+      Fresh calls do not reuse IDs; socket recovery and close do not replay or cancel hardware. Closing
+      releases the socket, and a closed instance rejects new calls locally.
+    sources:
+    - issue
+    - draft_protocol
+    status: proposed
+    dependencies: []
+  transport_faults:
+    statement: Test request loss before processing and response loss, delay, duplication and corruption
+      after normal execution/cache decision independently of model fault injection. A transport fault
+      does not change hardware state on its own. Fault controls do not use the wire protocol.
+    sources:
+    - issue
+    - draft_protocol
+    status: proposed
+    dependencies: []
+  isolated_validation:
+    statement: Implement and verify the model, standalone simulator and model-specific client in Dummy
+      using actual isolated UDP and independent assertions. Do not adapt to Synqaro Hardware Protocol
+      v1, modify shared interfaces or imply compatibility with physical Gaia hardware. No GUI or Device
+      implementation is included.
+    sources:
+    - issue
+    - workflow
+    - draft_protocol
+    status: proposed
+    dependencies: []
+scenarios:
+  identity_reads:
+    requirements:
+    - identity
+    - startup
+    - transport
+    - isolated_validation
+    given: A freshly started simulator on an isolated loopback UDP endpoint.
+    when: Send exact *IDN? and NAME? datagrams with distinct valid IDs.
+    then: Receive the documented fixed strings and matching IDs without state change.
+    level: simulator
+  raw_codes_and_isolation:
+    requirements:
+    - bias_codes
+    - startup
+    - atomic_processing
+    given: All ten channels disabled with zero codes.
+    when: Set drain channel 1 to 250 and gate channel 10 to 1023; read all affected and representative
+      unaffected values; set both boundary codes 0 and 1023.
+    then: Each acknowledged write echoes only its selected channel and the requested code is returned
+      by a subsequent fresh read. Other codes and states are unchanged.
+    level: simulator
+  enable_disable:
+    requirements:
+    - enable_and_current
+    - bias_codes
+    - startup
+    given: Channel 1 has a nonzero stored drain code and is disabled.
+    when: Enable channel 1, read GETEN/GETID, modify a code while enabled, then disable and read GETEN/GETID
+      and codes.
+    then: GETEN changes 0 to 1 to 0; GETID changes 0 to 25 to 0 mA. Stored codes follow explicit writes
+      and survive disabling; other channels are unchanged.
+    level: simulator
+  fixed_board_reads:
+    requirements:
+    - reference_and_temperature
+    given: The simulator is available.
+    when: Query both reference and ADC indices using fresh IDs.
+    then: GETREF returns 2.5 and 5 V; GETEMP returns 32 and 34 Cel. Reads do not change state.
+    level: simulator
+  invalid_frames:
+    requirements:
+    - transport
+    - correlated_errors
+    given: Known channel state; endpoint receives raw UDP datagrams.
+    when: Send non-ASCII, missing header or LF, multiple messages in one datagram, embedded CR, repeated
+      spaces, invalid/truncated IDs and a datagram larger than 256 octets; then send a valid correlated
+      read.
+    then: No invalid frame replies, state changes or cache entries; valid read succeeds with its own ID.
+    level: simulator
+  invalid_commands_or_arguments:
+    requirements:
+    - correlated_errors
+    - bias_codes
+    - reference_and_temperature
+    - identity
+    given: Known state and a valid independently generated ID for each request.
+    when: Send unknown command and legacy IDN?, wrong arity, noncanonical/negative/out-of-range index
+      and code, conflicting invalid arguments, GETREF/GETEMP at index 0 and 3.
+    then: Receive the exact first applicable documented error code/symbol and echoed ID, with no state
+      changes. Boundary indices 1, 10 or 2 as applicable remain usable.
+    level: simulator
+  channel_fault:
+    requirements:
+    - fault_isolation
+    - bias_codes
+    - enable_and_current
+    - reference_and_temperature
+    - identity
+    given: Channels 1 and 2 have known states; locally mark channel 1 faulted.
+    when: Attempt all bias reads and writes on channel 1, exercise channel 2 and board-level reads, clear
+      fault and read channel 1 using fresh IDs.
+    then: Faulted commands return 1100 without effects; other channels/board reads remain available; clearing
+      restores access to the unchanged state.
+    level: simulator
+  duplicate_request:
+    requirements:
+    - bounded_replay
+    - atomic_processing
+    - correlated_errors
+    given: One peer writes drain channel 1 to 250 with ID A and then to 10 with ID B.
+    when: Resend exact A, then reuse A with different bytes; also repeat a previously rejected request
+      exactly.
+    then: Replay the original response bytes for A and the rejected request without processing again.
+      The code stays 10; the conflicting request returns error 1101 and does not replace the original
+      entry.
+    level: simulator
+  cache_limits_and_restart:
+    requirements:
+    - bounded_replay
+    - startup
+    given: Simulator keeps the original key, then receives 1024 distinct validly framed new keys from
+      test-owned endpoints.
+    when: Confirm retained duplicate suppression and non-refreshing FIFO order, send the evicted original
+      key again, exercise the same ID from another peer, restart and repeat a previously used key.
+    then: Only retained peer/ID keys suppress re-execution; evicted, distinct-peer and restarted keys
+      are treated as new. After restart all codes and enable states initially reset with empty cache.
+    level: simulator
+  multiple_clients:
+    requirements:
+    - atomic_processing
+    - response_correlation
+    given: Two independent UDP clients and known channel state.
+    when: Send competing writes and reads from both clients; also submit an overlapping call on one client.
+    then: Each success describes an atomic action in actual server processing order; final state matches
+      the final applied write. Replies reach the originating endpoint and active ID. Overlapping calls
+      on one instance are rejected locally without transmission.
+    level: simulator
+  client_rejection:
+    requirements:
+    - response_correlation
+    - timeout_outcome
+    given: An instrumented test UDP peer and a configured client.
+    when: Call with invalid arguments or an overlap; inject a known remote error on an admitted request,
+      then an invalid matching success payload.
+    then: No invalid local call transmits. Remote error is distinct from local invalid input or busy rejection;
+      matching invalid payload produces protocol failure, not a successful result.
+    level: simulator
+  discard_unrelated_responses:
+    requirements:
+    - response_correlation
+    - timeout_outcome
+    - transport_faults
+    given: A real UDP exchange with controlled test endpoints.
+    when: Inject a reply from an unexpected peer, a wrong ID, an invalidly framed datagram with a suffix
+      matching the active ID, and a late duplicate from the previous exchange; then deliver the matching
+      response. Repeat with no matching reply before deadline.
+    then: Only the matching, valid reply completes the active call. Unrelated replies neither extend its
+      timeout nor become a later result; the no-matching case reports timeout.
+    level: simulator
+  lost_write_and_readback:
+    requirements:
+    - timeout_outcome
+    - transport_faults
+    - bias_codes
+    - bounded_replay
+    given: A known drain code; configure test route to discard the response after normal write execution.
+    when: Write a different code and let response deadline expire; assert exactly one outgoing write;
+      then obtain a fresh GETVD result. Separately drop a request before execution and allow a delayed
+      request in another test.
+    then: Both response loss and request loss give unknown write outcome; fresh read reports the actual
+      current value and cannot attribute execution. A delayed request can still change state later. No
+      automatic retransmission.
+    level: simulator
+  delayed_duplicate_corrupt_recovery:
+    requirements:
+    - transport_faults
+    - response_correlation
+    - timeout_outcome
+    - bounded_replay
+    given: A test-controlled UDP delivery path.
+    when: Delay a reply beyond timeout, duplicate it, corrupt a matching payload, and subsequently send
+      a valid new exchange; separately close an active client and reopen after a socket failure.
+    then: Old/duplicate replies do not satisfy new calls; matching corrupt payload is protocol failure.
+      Normal cached bytes are unaffected by corruption; fresh call succeeds where endpoint is available;
+      attempted interrupted writes remain unknown and are not replayed.
+    level: simulator
+  simulator_scope:
+    requirements:
+    - isolated_validation
+    given: An isolated development installation with Dummy and no physical Gaia target.
+    when: Start the explicit foreground UDP simulator, create a typed client to its bound endpoint, exercise
+      representative reads/writes and controlled faults, then close both.
+    then: Real UDP exchanges and cleanup succeed without relying on the default TCP hardware codec/session
+      or changing shared framework interfaces. Results are limited to this simulator.
+    level: simulator
+  replay_across_fault_change:
+    requirements:
+    - fault_isolation
+    - bounded_replay
+    given: Channel 1 is available; a peer has cached a successful read and write for the channel. Mark
+      the channel faulted locally.
+    when: Replay the retained successful read/write, try a fresh bias request and retain its fault response,
+      clear the fault, replay that fault response and make a fresh read.
+    then: Retained successes replay their original response without execution even during fault. The fresh
+      faulted request returns 1100; its retained error still replays after clearing. A fresh read after
+      clearing observes the retained state.
+    level: simulator
+dependencies: {}
+open_items:
+  physical_compatibility:
+    question: Which actual Gaia hardware and firmware versions are compatible?
+    impact: No physical compatibility, write safety or physical measurement guarantee can be made.
+    owner: Maintainer and hardware team for any future physical integration
+    requirements: []
+    disposition: excluded
+    exclusion_reason: 'Issue #68 explicitly concerns a fictitious model derived from available source
+      evidence, without the original spec or physical verification.'
+  advanced_receiver_functions:
+    question: What physical RF behavior, remaining Gaia commands, persistent configuration or procedures
+      would a complete receiver provide?
+    impact: The experiment does not implement a full receiver or all Gaia commands.
+    owner: Maintainer for possible follow-up scope
+    requirements: []
+    disposition: excluded
+    exclusion_reason: The selected bias, readback and datagram behaviors suffice for the independent communication-protocol
+      experiment.
+  shared_simulator_management:
+    question: Which common simulator registration, inventory, worker/lifecycle or Device provisioning
+      extensions are justified by the additional protocol?
+    impact: This simulator uses its own explicit foreground launch and endpoint. Common management and
+      Device provisioning remain to be assessed.
+    owner: Synqaro maintainer
+    requirements: []
+    disposition: excluded
+    exclusion_reason: Standalone Dummy UDP experiment requires no shared interface change; separate assessment
+      and explicit approval are required for common integration.
+approval: null
