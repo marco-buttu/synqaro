@@ -218,8 +218,12 @@ action with a concrete verification criterion.
 - Default branch `main` remains
   [01318620d349912cc1c2a52bbcfb0c88b97ed185](https://github.com/marco-buttu/synqaro/commit/01318620d349912cc1c2a52bbcfb0c88b97ed185).
 - Development branch `fix-issue-68` is at
+  [772433131d1bcdb03802d515c6b10ae411e88eaf](https://github.com/marco-buttu/synqaro/commit/772433131d1bcdb03802d515c6b10ae411e88eaf),
+  `Implement standalone Gaia-inspired UDP simulator`. Exactly one commit
+  ahead of plan commit
   [e6a0689fc03f8de90a5bd0e0ca05dad9dba69463](https://github.com/marco-buttu/synqaro/commit/e6a0689fc03f8de90a5bd0e0ca05dad9dba69463),
-  `Add Gaia-inspired receiver implementation plan`. Verified one new commit
+  zero behind. All seven added file blobs and 822 insertions match
+  the verified task-4 patch. The plan commit was one new commit
   ahead of approval-record commit
   [c76666df0e30264b2b68e6d0390ad53f44d79456](https://github.com/marco-buttu/synqaro/commit/c76666df0e30264b2b68e6d0390ad53f44d79456),
   zero behind; adds only the expected plan. The approval-record commit
@@ -228,8 +232,9 @@ action with a concrete verification criterion.
   zero behind, changing only the protocol and contract. The two remote
   blobs exactly match the validated approval patch's expected blobs.
 - [Issue #68](https://github.com/marco-buttu/synqaro/issues/68) is open.
-  First three checklist boxes checked; tasks 4–7 unchecked. No
-  production implementation has been committed.
+  First three checklist boxes checked; task 4 has been completed and
+  its remote commit verified, but its checklist box is still unchecked.
+  Tasks 5–7 unchecked; no client implementation has been committed.
 - Previous issue #66 closed, PR #67 merged; previous closure checkpoint
   [a86f1dd0de37abb99327731b3c19c5fa1017da79](https://github.com/marco-buttu/synqaro/blob/a86f1dd0de37abb99327731b3c19c5fa1017da79/HANDOFF.md).
   Receiver, Backend and Mount Devices already exist in Dummy.
@@ -283,8 +288,8 @@ approved documents are authoritative for exact behavior.
 | 1 — Define and document the UDP-based communication protocol | `COMPLETED` |
 | 2 — Draft and validate the hardware contract | `COMPLETED` |
 | 3 — Obtain explicit hardware contract approval | `COMPLETED` |
-| 4 — Implement the hardware simulator | `PATCH_READY` (verified agent patch, awaiting maintainer local tests and commit) |
-| 5 — Implement the hardware communication client | `NOT_STARTED` |
+| 4 — Implement the hardware simulator | `COMPLETED` (remote commit and all seven blobs verified; mark fourth checklist box) |
+| 5 — Implement the hardware communication client | `IN_PROGRESS` (start checkpoint; no implementation yet) |
 | 6 — Implement and execute independent conformance and fault-injection tests | `NOT_STARTED` |
 | 7 — Document interface, design decisions and verification results | `NOT_STARTED` |
 
@@ -327,14 +332,16 @@ changes outside it. The issue's third checklist item is now checked.
   No runtime verification was applicable to this documentation-only
   change.
 
-### Current task — 4, hardware simulator (PATCH_READY)
+### Hardware simulator task 4 (COMPLETED)
 
-Development branch `fix-issue-68` still at the exact verified remote
-base `e6a0689fc03f8de90a5bd0e0ca05dad9dba69463`. The task-4
+Verified implementation commit: [772433131d1bcdb03802d515c6b10ae411e88eaf](https://github.com/marco-buttu/synqaro/commit/772433131d1bcdb03802d515c6b10ae411e88eaf).
+Development base was `e6a0689fc03f8de90a5bd0e0ca05dad9dba69463`. The task-4
 start checkpoint was published and verified at
 [3d76ca94b4f16e1f558a827246ec10716e01d789](https://github.com/marco-buttu/synqaro/blob/3d76ca94b4f16e1f558a827246ec10716e01d789/HANDOFF.md)
-before implementation. Follow the approved plan and contract;
-the following is evidence, not a new specification.
+before implementation. Patch-ready checkpoint was published at
+[9daa9a16a195c91ff624ac3af544b12ff19225b7](https://github.com/marco-buttu/synqaro/blob/9daa9a16a195c91ff624ac3af544b12ff19225b7/HANDOFF.md).
+Follow the approved plan and contract; the following is evidence,
+not a new specification.
 
 #### Artifact and implemented scope
 
@@ -342,7 +349,7 @@ the following is evidence, not a new specification.
 - SHA-256: `c4380af37ed4547680b0d4c95f13f8ba9b72feb2093048f8a56df49d6d5b2c63`.
 - Target: `fix-issue-68` at exact full remote base above.
 - Only seven new files (822 insertions), all absent from the
-  verified remote tree; expected resulting Git blobs:
+  verified base tree; actual committed Git blobs independently verified:
 
   | Repository-relative path | Blob SHA |
   | --- | --- |
@@ -426,24 +433,71 @@ All remain accurately scoped; no deferred review defects.
   regression suite was not executed, because no full checkout
   or pytest/dependencies here; final issue acceptance requires
   the applicable maintainer full suite. No physical verification.
-- Maintainer local tests pending. Task 4 not yet complete and
-  issue checklist item 4 remains unchecked.
+- Maintainer confirmed the fail-fast local block succeeded:
+  `.venv/bin/pytest -ra systems/dummy/tests/test_gaia_simulator.py tests/test_contracts.py`,
+  all five selected contract validations and whitespace check.
+  No exact local pytest test count or timing was supplied; do not
+  invent one. Then confirmed commit/push. Independently verified
+  the exact remote development SHA, comparison against the plan
+  base (one commit ahead, zero behind, only the seven additions,
+  822 insertions) and all seven expected blob hashes. Task 4
+  is complete; mark issue checklist item 4. The full repository
+  regression remains pending for issue acceptance.
 
-**Next action:** publish this separate PATCH_READY handoff
-checkpoint first. On the clean `fix-issue-68` branch at the exact
-development base, check and apply the simulator patch, then run
+### Current task — 5, typed asynchronous UDP client (IN_PROGRESS)
 
-```sh
-.venv/bin/pytest -ra systems/dummy/tests/test_gaia_simulator.py tests/test_contracts.py
-.venv/bin/python tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
-git diff --check
-```
+Development base: exact verified remote head
+`772433131d1bcdb03802d515c6b10ae411e88eaf` on `fix-issue-68`.
+The maintainer confirmed task-4 completion after being told the
+next phase is client implementation. Read task 5 of the approved
+plan, its global constraints, the approved protocol/contract and
+the actual task-4 implementation/test support. Follow the plan
+and the repository's manual workflow.
 
-Check expected paths/blobs and whitespace in the new files.
-After local confirmation, stage exactly those seven additions,
-verify the staged diff, commit `Implement standalone Gaia-inspired UDP simulator`,
-push and independently verify the remote SHA and blobs. Mark task
-4 complete only after that verification. Prepare completion and
-task-5 start checkpoint separately according to the approved
-plan before any client implementation. The maintainer performs
-all repository writes.
+Task 5 scope: add only
+- `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/client.py`
+- `systems/dummy/tests/test_gaia_client.py`
+
+Both paths absent from the verified tree. Reuse model-local
+`protocol.py` and existing test-owned `gaia_test_support.py`;
+production client must not import the server, model or shared
+Synqaro control stack. No shared-interface, GUI, Device, protocol
+or contract changes; no real hardware traffic. Full end-to-end
+transport fault conformance remains task 6.
+
+Implement the approved typed asynchronous Python methods, explicit
+IPv4 unicast peer and owned nonblocking ephemeral UDP socket, one
+active exchange per instance, strict validation before send,
+fresh UUID4 hex request ID per admitted call, one transmission,
+fixed positive finite monotonic deadline (default 0.5 seconds),
+matching peer/ID and response grammar/command-specific decoding.
+No automatic retry. Preserve distinct input/busy/closed/remote/
+timeout/socket/protocol/cancellation errors and exact write
+outcomes not_sent, rejected, unknown; read errors do not claim a
+write outcome. Close is permanent/idempotent, aborts local active
+exchange and releases socket; cancellation preserves asyncio
+semantics. Explicit reopen recovers failed socket only, never
+replays a pending write. See exact signatures and all planned
+requirements in Task 5; software behavior is governed by the
+approved specification, not this summary.
+
+First planned verification: independent scripted UDP peer tests
+with literal captured request/reply bytes, all twelve typed methods,
+invalid input/no transmission, all eight remote errors, malformed
+and matching invalid payloads, wrong peers/IDs, one active request,
+deadline/no retransmit, socket failure, cancellation, close and
+reopen. Run
+`.venv/bin/pytest -ra systems/dummy/tests/test_gaia_client.py`
+to establish expected red before writing implementation. Execute
+target client and simulator tests, contract checks, independent
+review and isolated patch validation. If pytest or full checkout
+dependencies are unavailable in the agent environment, report
+the limitation and use compatible unittest tests or maintainer
+verification; do not claim an unexecuted test passed.
+
+**Next action:** publish this combined task-4 completion/task-5
+start checkpoint on handoff and independently verify its remote
+commit/blob before writing client code/tests. Mark task 4 checked
+in issue #68. Follow mandatory separate PATCH_READY checkpoint
+and local test/commit/push steps before task 6. No client code or
+tests have yet been started.
