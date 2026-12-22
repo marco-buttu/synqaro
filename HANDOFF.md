@@ -218,23 +218,22 @@ action with a concrete verification criterion.
 - Default branch `main` remains
   [01318620d349912cc1c2a52bbcfb0c88b97ed185](https://github.com/marco-buttu/synqaro/commit/01318620d349912cc1c2a52bbcfb0c88b97ed185).
 - Development branch `fix-issue-68` is at
+  [3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7](https://github.com/marco-buttu/synqaro/commit/3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7),
+  `Implement typed Gaia-inspired UDP communication client`. Exactly
+  one commit ahead of simulator commit
   [772433131d1bcdb03802d515c6b10ae411e88eaf](https://github.com/marco-buttu/synqaro/commit/772433131d1bcdb03802d515c6b10ae411e88eaf),
-  `Implement standalone Gaia-inspired UDP simulator`. Exactly one commit
-  ahead of plan commit
+  zero behind. Both added file blobs and 836 insertions match
+  the verified task-5 patch. The simulator commit was one commit
+  ahead of the plan commit
   [e6a0689fc03f8de90a5bd0e0ca05dad9dba69463](https://github.com/marco-buttu/synqaro/commit/e6a0689fc03f8de90a5bd0e0ca05dad9dba69463),
-  zero behind. All seven added file blobs and 822 insertions match
-  the verified task-4 patch. The plan commit was one new commit
-  ahead of approval-record commit
-  [c76666df0e30264b2b68e6d0390ad53f44d79456](https://github.com/marco-buttu/synqaro/commit/c76666df0e30264b2b68e6d0390ad53f44d79456),
-  zero behind; adds only the expected plan. The approval-record commit
-  is exactly one commit ahead of the verified draft commit
-  [a68b769e57f1b5f7b1eec8fae09faa587cb563c9](https://github.com/marco-buttu/synqaro/commit/a68b769e57f1b5f7b1eec8fae09faa587cb563c9),
-  zero behind, changing only the protocol and contract. The two remote
-  blobs exactly match the validated approval patch's expected blobs.
+  zero behind; all seven added blobs and 822 insertions matched
+  the task-4 patch. The earlier approval record and draft history
+  are preserved in the previous checkpoints.
 - [Issue #68](https://github.com/marco-buttu/synqaro/issues/68) is open.
-  First three checklist boxes checked; task 4 has been completed and
-  its remote commit verified, but its checklist box is still unchecked.
-  Tasks 5–7 unchecked; no client implementation has been committed.
+  First five checklist boxes checked; tasks 6 and 7 unchecked.
+  Task-4 and task-5 commits independently verified. The approved
+  implementation plan blob is unchanged; issue comments contain
+  no subsequent change of scope.
 - Previous issue #66 closed, PR #67 merged; previous closure checkpoint
   [a86f1dd0de37abb99327731b3c19c5fa1017da79](https://github.com/marco-buttu/synqaro/blob/a86f1dd0de37abb99327731b3c19c5fa1017da79/HANDOFF.md).
   Receiver, Backend and Mount Devices already exist in Dummy.
@@ -288,9 +287,9 @@ approved documents are authoritative for exact behavior.
 | 1 — Define and document the UDP-based communication protocol | `COMPLETED` |
 | 2 — Draft and validate the hardware contract | `COMPLETED` |
 | 3 — Obtain explicit hardware contract approval | `COMPLETED` |
-| 4 — Implement the hardware simulator | `COMPLETED` (remote commit and all seven blobs verified; mark fourth checklist box) |
-| 5 — Implement the hardware communication client | `PATCH_READY` (validated patch; maintainer local verification and commit pending) |
-| 6 — Implement and execute independent conformance and fault-injection tests | `NOT_STARTED` |
+| 4 — Implement the hardware simulator | `COMPLETED` (remote commit and all seven blobs verified; checklist checked) |
+| 5 — Implement the hardware communication client | `COMPLETED` (remote commit and both blobs verified; checklist checked) |
+| 6 — Implement and execute independent conformance and fault-injection tests | `IN_PROGRESS` (start checkpoint; no implementation yet) |
 | 7 — Document interface, design decisions and verification results | `NOT_STARTED` |
 
 ### Approval record completion
@@ -441,16 +440,20 @@ All remain accurately scoped; no deferred review defects.
   the exact remote development SHA, comparison against the plan
   base (one commit ahead, zero behind, only the seven additions,
   822 insertions) and all seven expected blob hashes. Task 4
-  is complete; mark issue checklist item 4. The full repository
+  is complete; issue checklist item 4 now checked. The full repository
   regression remains pending for issue acceptance.
 
-### Current task — 5, typed asynchronous UDP client (PATCH_READY)
+### Typed asynchronous UDP client task 5 (COMPLETED)
 
-Development base: exact verified remote head
+Verified implementation commit:
+[3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7](https://github.com/marco-buttu/synqaro/commit/3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7).
+Development base was
 `772433131d1bcdb03802d515c6b10ae411e88eaf` on `fix-issue-68`.
 The maintainer confirmed task-4 completion and the task-5 start
 checkpoint, published and independently verified before client work:
 [9ea98bd5df3c280943138c887c787d22caa4af1f](https://github.com/marco-buttu/synqaro/blob/9ea98bd5df3c280943138c887c787d22caa4af1f/HANDOFF.md).
+Patch-ready checkpoint was published and verified at
+[0585876d06fc21a220623679957eb3892177d857](https://github.com/marco-buttu/synqaro/blob/0585876d06fc21a220623679957eb3892177d857/HANDOFF.md).
 The approved plan and protocol govern behavior; this is verification
 evidence, not a new specification.
 
@@ -460,7 +463,7 @@ evidence, not a new specification.
 - SHA-256: `94e3f9209a74ef67cf14ef55e79aac4727cd99cefc6cbb66b70b74d89fcc2283`.
 - Target: `fix-issue-68` at the exact full development base above.
 - Only two new files (836 insertions), both absent from the
-  verified base tree. Expected Git blobs after application:
+  verified base tree. Actual committed Git blobs independently verified:
 
   | Repository-relative path | Blob SHA |
   | --- | --- |
@@ -533,24 +536,70 @@ evidence, not a new specification.
   No full regression or browser tests here, no physical
   verification, and no task-6 fault-conformance claim.
 
-#### Next action
+#### Maintainer verification and completion
 
-Publish this handoff checkpoint against verified handoff HEAD
-`9ea98bd5df3c280943138c887c787d22caa4af1f` before applying the
-implementation patch; verify exact development base and apply in
-the maintainer's clean checkout. Run:
+The maintainer confirmed the fail-fast local application and test
+block succeeded: targeted pytest cases in `test_gaia_client.py`,
+`test_gaia_simulator.py` and `tests/test_contracts.py`, all five
+selected contract validations and whitespace check. Exact local
+pytest count/timing was not supplied. The first remote verification
+after checklist updates showed the code commit absent; the maintainer
+then performed the commit/push. Independently verified the resulting
+remote development SHA above, exactly one commit ahead of the
+simulator, zero behind, exactly two additions/836 insertions, and
+both exact expected blobs. Issue checklist items 4 and 5 are
+checked. Task 5 is complete, not the whole issue. The full repository
+regression remains pending.
 
-```sh
-.venv/bin/pytest -ra systems/dummy/tests/test_gaia_client.py systems/dummy/tests/test_gaia_simulator.py tests/test_contracts.py
-.venv/bin/python tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
-git diff --check
-```
+### Current task — 6, independent conformance and transport faults (IN_PROGRESS)
 
-Await maintainer confirmation. No code committed or pushed yet.
-After successful local verification, stage exactly the two new
-paths, verify expected blobs, commit
-`Implement typed Gaia-inspired UDP communication client`, push,
-and independently verify the remote commit and issue checklist.
-Mark task 4 checked in issue #68 (still unchecked as of this
-checkpoint); mark task 5 only after its successful completion.
-Then record task-5 completion before proceeding to task 6.
+Development base: verified remote `fix-issue-68` at
+`3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7`. The maintainer
+explicitly authorized proceeding and confirmed task-5 commit/push.
+Follow Task 6 of the approved implementation plan, protocol and
+contract; read the actual current inputs and applicable repository
+instructions before implementing.
+
+Scope: add `systems/dummy/tests/test_gaia_conformance.py` (absent
+from current base); extend `systems/dummy/tests/gaia_test_support.py`
+only if needed for a test-owned real UDP forwarding endpoint.
+Production changes only to correct a confirmed approved-spec defect
+with an independent failing regression and separate review, not to
+relax expectations or expand contract scope. No Device, GUI, shared
+framework, approved contract, or physical hardware changes.
+
+Implement real loopback UDP tests integrating the server/model and
+typed client with a test-owned route, literal wire observations,
+recorded source and direction, explicit event barriers, and
+independently controlled request/response delivery. Verify all
+12 methods and raw readbacks; state isolation and channel faults;
+lost request versus lost acknowledgement, delayed execution after
+readback, foreign peer/wrong ID/malformed/noisy frames with absolute
+deadline, delayed/duplicate/corrupt replies, replay using original
+cached response, cancellation/close/recovery and independent
+concurrent clients. Never infer definitive write success/failure
+from a timeout or later read alone; no automatic retry. Verify
+the full 16 contract scenarios and 14 requirements against actual
+assertions across simulator, client and conformance tests, including
+all eight wire errors. Task 7 will document the traceability map
+and actual verification results.
+
+First planned verification: run the new independent integration
+tests with the existing simulator/client suites, then three
+separate target-suite invocations, contract validation/tests,
+independent review, and the applicable full repository regression
+(`.venv/bin/pytest -ra`) including browser and NATS prerequisites.
+Expect green if the implementation already conforms; diagnose
+failures and record actual evidence, without masking a flaky test
+or claiming skipped/unrun tests passed. The agent environment
+previously lacked pytest/full checkout; arrange maintainer execution
+where necessary, and distinguish independent unittest verification
+from maintainer pytest results.
+
+**Next action:** publish this combined task-5 completion/task-6
+start checkpoint on handoff against verified HEAD
+`0585876d06fc21a220623679957eb3892177d857`, then independently
+verify its remote commit/blob before writing conformance tests.
+Follow the mandatory PATCH_READY/local verification/commit
+and completion checkpoint workflow. No task-6 tests or production
+changes have been started.
