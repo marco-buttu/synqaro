@@ -1,8 +1,8 @@
-# Draft proposal for issue #68; not approved and not a real Gaia specification.
+# Approved fictitious-model contract for issue #68; not a real Gaia specification.
 schema_version: 1
 id: fictitious_gaia_receiver
 revision: '0.1'
-status: draft
+status: approved
 hardware:
   model: fictitious_gaia_receiver
   description: Fictitious ten-channel receiver bias controller for Dummy; inspired by the DISCOS Gaia
@@ -283,7 +283,7 @@ requirements:
     - gaia_simulator
     - gaia_tests
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
     rationale: Retain the alternative wire transport and shape; strict framing and ID format are invented
       for the fictitious model.
@@ -295,7 +295,7 @@ requirements:
     - gaia_simulator
     - gaia_tests
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
   identity:
     statement: Respond to *IDN? and NAME? with the exact documented fictitious strings, not physical firmware
@@ -305,7 +305,7 @@ requirements:
     - gaia_tests
     - legacy_commands
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
   bias_codes:
     statement: Maintain ten independent bias channels with exact drain and gate codes 0 through 1023.
@@ -316,7 +316,7 @@ requirements:
     - gaia_simulator
     - gaia_tests
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
   enable_and_current:
     statement: ENABLE/DISABLE change only the selected enable state and echo the channel; added GETEN
@@ -326,7 +326,7 @@ requirements:
     - gaia_simulator
     - legacy_commands
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
     rationale: The source enable/disable commands are stubs and current is always zero; actual state changes,
       GETEN and the deterministic current are new proposals.
@@ -337,7 +337,7 @@ requirements:
     - gaia_simulator
     - gaia_tests
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
     rationale: Fixed temperatures substitute for random simulated values to permit reproducible oracles.
   startup:
@@ -348,7 +348,7 @@ requirements:
     - gaia_simulator
     - issue
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
   atomic_processing:
     statement: Each newly admitted datagram is processed atomically in server processing order; successful
@@ -357,7 +357,7 @@ requirements:
       guarantee.
     sources:
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
   fault_isolation:
     statement: An independently injected bias-channel fault preserves stored state and rejects newly processed,
@@ -367,7 +367,7 @@ requirements:
       to retained state through fresh requests. Fault controls are local/test-only, not protocol commands.
     sources:
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
   bounded_replay:
     statement: 'Retain exactly the bounded FIFO duplicate-suppression behavior specified in the draft
@@ -377,7 +377,7 @@ requirements:
       No durable exactly-once or ordering guarantee.'
     sources:
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
     rationale: Bound memory while demonstrating datagram duplication; do not assume indefinite deduplication.
   response_correlation:
@@ -391,7 +391,7 @@ requirements:
     sources:
     - issue
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
   timeout_outcome:
     statement: Send one datagram per admitted call, no automatic retry. Use a positive finite configured
@@ -403,7 +403,7 @@ requirements:
     sources:
     - issue
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
   transport_faults:
     statement: Test request loss before processing and response loss, delay, duplication and corruption
@@ -412,7 +412,7 @@ requirements:
     sources:
     - issue
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
   isolated_validation:
     statement: Implement and verify the model, standalone simulator and model-specific client in Dummy
@@ -423,7 +423,7 @@ requirements:
     - issue
     - workflow
     - draft_protocol
-    status: proposed
+    status: confirmed
     dependencies: []
 scenarios:
   identity_reads:
@@ -632,4 +632,10 @@ open_items:
     disposition: excluded
     exclusion_reason: Standalone Dummy UDP experiment requires no shared interface change; separate assessment
       and explicit approval are required for common integration.
-approval: null
+approval:
+  by: Marco Buttu (marco-buttu)
+  at: '2026-12-22'
+  revision: '0.1'
+  evidence:
+    document: https://github.com/marco-buttu/synqaro/issues/68#issuecomment-7944014427
+    revision: a68b769e57f1b5f7b1eec8fae09faa587cb563c9

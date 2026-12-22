@@ -1,8 +1,17 @@
 # Fictitious Gaia-inspired receiver — UDP protocol specification
 
-**Status:** draft 0.1, 2026-12-22. Wire protocol version 1 is proposed,
-not yet approved or implemented. See [the hardware contract](../contracts/models/fictitious_gaia_receiver.yaml)
+**Status:** approved specification revision 0.1, 2026-12-22. Wire protocol
+version 1 is approved for the fictitious model, not yet implemented or
+verified. See [the hardware contract](../contracts/models/fictitious_gaia_receiver.yaml)
 and [issue #68](https://github.com/marco-buttu/synqaro/issues/68).
+
+**Approval:** Marco Buttu approved this exact specification and contract
+at draft commit `a68b769e57f1b5f7b1eec8fae09faa587cb563c9` in the
+[approval comment](https://github.com/marco-buttu/synqaro/issues/68#issuecomment-7944014427)
+on 2026-12-22. The approved scope is the standalone Dummy simulator
+and communication client; shared infrastructure, Device and GUI
+changes, and physical hardware verification are excluded. Only status
+and approval evidence have been updated here.
 
 ## 1. Intent and source evidence
 
@@ -36,9 +45,9 @@ The following inputs are versioned:
 
 The maintainer chose a fictitious protocol inspired by those sources,
 not compatibility with actual boards. No original GAIA specification
-or verified physical firmware is available. All details below are
-proposals for the new fictitious model, including those derived from
-the simulator. No external code need be copied or installed.
+or verified physical firmware is available. The details below are
+approved requirements for the new fictitious model, including those
+derived from the simulator. No external code need be copied or installed.
 
 ## 2. Datagram syntax and endpoint
 
@@ -273,7 +282,7 @@ is proposed here.
   repeated close is harmless. A later client instance can use the same
   explicitly configured endpoint.
 
-## 6. Synqaro fit assessment and proposed scope
+## 6. Synqaro fit assessment and approved scope
 
 The operational need is to test a non-default hardware communication
 protocol with a separate hardware model and then a Device, not to
@@ -305,7 +314,7 @@ Alternatives:
    evidence. Such changes need a separate scope and maintainer
    approval, including migration/regression criteria.
 
-Option 2 is recommended for issue #68, pending review of this draft.
+Option 2 is approved for issue #68 by the maintainer's approval comment.
 Keep only the protocol-specific simulator/client and tests in Dummy.
 Do not register a UDP model behind a TCP listener or silently change
 shared interfaces. Test the new simulator through its own explicit
@@ -331,10 +340,10 @@ cleanup, concurrent clients and recovery. Use isolated loopback UDP
 and test-owned endpoints. Do not report simulator conformance as
 physical hardware verification.
 
-No runtime behavior, test result or approval is claimed by this
-draft. Firmware compatibility remains undeclared; physical
+No runtime behavior or conformance test result is claimed by this
+approval record. Firmware compatibility remains undeclared; physical
 hardware, advanced Gaia commands, persistence, long-running
 procedures and real-time guarantees are outside the agreed
-experiment. Exact protocol/contract approval is required before
-implementation; any future change to shared Synqaro infrastructure
+experiment. Implementation follows the approved contract and reviewed
+implementation plan; any future change to shared Synqaro infrastructure
 requires separate maintainer approval.
