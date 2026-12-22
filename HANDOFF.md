@@ -211,239 +211,110 @@ completed implementation commit, current task/status, approved inputs,
 artifact details, verification evidence, open decisions/blockers, and the next
 action with a concrete verification criterion.
 
-## 4. Current checkpoint — 2026-12-21
+## 4. Current checkpoint — 2026-12-22
 
-### Remote state (checked 2026-12-21)
+### Remote state (checked 2026-12-22)
 
-- Default branch: `main`, HEAD
-  [01318620d349912cc1c2a52bbcfb0c88b97ed185](https://github.com/marco-buttu/synqaro/commit/01318620d349912cc1c2a52bbcfb0c88b97ed185).
-- Active issue: **none**. No development task or patch is pending.
-  The maintainer has not selected the next issue.
-- Last completed issue: [#66 — Define and implement the fictitious mount Device](https://github.com/marco-buttu/synqaro/issues/66),
-  **closed as completed**, all eight task boxes checked.
-- [PR #67](https://github.com/marco-buttu/synqaro/pull/67) merged into
-  `main` on 2026-12-21 at 15:14:06 UTC, following explicit maintainer
-  confirmation. The merge commit has parents
-  `498cc2257c5d7ada6c74049dfd56bfa38cac11cb` (previous main) and
-  `f29f709309fbe1adb943d6e73d4ab393e7e5b922` (verified development HEAD).
-  The actual main/merge tree is
-  `64e2d3f1301801b9bd93c96c5c0976e173ef5fef`, exactly the fully
-  verified development tree. All nine development commits are
-  preserved. Issue #66 closed at 15:14:07 UTC.
-- Former development branch `fix-issue-66` has been deleted remotely
-  (GitHub returned Branch not found); this is consistent with the
-  completed merge. Do not recreate it or reapply any old patch.
-- Handoff completion checkpoint before merge:
-  `a94d815499154e0a1e1f58ece6c6852b33ef6b05`.
-  This separate coordination branch has not been merged into main.
-- Open issues at this check (not a priority order):
-  [#22](https://github.com/marco-buttu/synqaro/issues/22) — Explain how to
-  verify the fictitious receiver through CLI, GUI, and automated tests;
-  [#31](https://github.com/marco-buttu/synqaro/issues/31) — Refresh
-  Configuration runtime observation when opening the workspace;
-  [#43](https://github.com/marco-buttu/synqaro/issues/43) — Enforce
-  hardware integration context loading and approval gates;
-  [#54](https://github.com/marco-buttu/synqaro/issues/54) — Evaluate GUI
-  frontend for receiver and backend hardware. Review current issue
-  contents, comments and dependencies before proposing a next step.
-  GUI implementation remains out of scope unless the maintainer
-  explicitly changes that boundary.
-- Issue #62 (Device registry), #64 (fictitious mount hardware) and
-  #66 (fictitious mount Device) are completed. Receiver, Backend and
-  Mount Devices are implemented in the Dummy system.
+- Default branch `main` and development branch `fix-issue-68` both
+  point to [01318620d349912cc1c2a52bbcfb0c88b97ed185](https://github.com/marco-buttu/synqaro/commit/01318620d349912cc1c2a52bbcfb0c88b97ed185).
+- Active issue: [#68 — Define and implement the fictitious Gaia-inspired receiver hardware](https://github.com/marco-buttu/synqaro/issues/68),
+  open; all seven task boxes unchecked. No implementation commits or
+  pending implementation patch yet. The maintainer created and pushed
+  `fix-issue-68`; its exact remote base was independently verified.
+- Previous issue [#66](https://github.com/marco-buttu/synqaro/issues/66)
+  is closed, [PR #67](https://github.com/marco-buttu/synqaro/pull/67)
+  merged. The complete closure checkpoint and evidence, including the
+  real NATS 20 Hz measurements and the maintainer's final regression
+  (1292 passed, 1 warning, no failures or skips), are preserved at
+  [a86f1dd0de37abb99327731b3c19c5fa1017da79](https://github.com/marco-buttu/synqaro/blob/a86f1dd0de37abb99327731b3c19c5fa1017da79/HANDOFF.md).
+  Receiver, Backend and Mount Devices are already implemented in Dummy.
+- The separate `handoff` branch remains a coordination branch. Other
+  open issues #22, #31, #43 and #54 are not part of #68.
 
-### Approved inputs for issue #66
+### Approved scope and inputs
 
-These are historical references for the completed issue #66, now on
-`main`. Read them if relevant to subsequent work and prefer their
-exact recorded versions when verifying the historical baseline.
+The maintainer selected this issue to exercise hardware communication
+using a protocol independent of Synqaro Hardware Protocol v1 before
+integrating multiple Devices or adding a State Service. The hardware
+and protocol are fictitious and Gaia-inspired; compatibility with
+physical Gaia boards or firmware is explicitly not required. No
+original Gaia specification is available. The maintainer authorized
+the agent to derive behavior from the DISCOS simulator and propose
+reasonable missing details, documenting differences and assumptions.
+This authorizes protocol and contract drafting, not the exact final
+contract or unapproved implementation. The maintainer approved the
+issue scope by creating #68 and authorized proceeding in the project
+conversation.
 
-| Input | Authoritative reference |
+Inputs (read and refresh applicable instructions/references before
+drafting):
+
+- Repository `AGENTS.md`, `README.md`, and
+  `docs/hardware_integration_workflow.md` at the verified base above.
+- `docs/hardware_contract.md`, `contracts/README.md`,
+  `contracts/schema-v1.json`, and the applicable system conventions,
+  existing contracts, protocol and simulator/client precedents at
+  that base.
+- DISCOS simulator revision
+  [c3d05c83fc3de2e5b5f99aeb68602ddc95d5cc0e](https://github.com/discos/simulators/commit/c3d05c83fc3de2e5b5f99aeb68602ddc95d5cc0e):
+  [Gaia simulator](https://github.com/discos/simulators/blob/c3d05c83fc3de2e5b5f99aeb68602ddc95d5cc0e/simulators/gaia/__init__.py)
+  (blob `ef44563d016bc1dc5a57689843c5ef9baa78e2b3`) and
+  [tests](https://github.com/discos/simulators/blob/c3d05c83fc3de2e5b5f99aeb68602ddc95d5cc0e/tests/test_gaia.py)
+  (blob `fe9a7615ce942a0bdfe4327ba1af3c0423097ec2`).
+  Evidence: UDP port 12400, textual request/response framing with
+  `#` and newline, request identifier echoed in successful replies,
+  ten channels in the simulator, partial hardware behavior and
+  structured errors. Several commands are stubs, so their actual
+  effects cannot be inferred from the simulator.
+- The legacy DISCOS
+  [command library](https://github.com/discos/discos/tree/2b2975e3d9255c932cce26d1d1f770605ce2ab9f/SRT/Libraries/GAIABoardCommandLibrary)
+  is additional evidence, not the authoritative protocol. It differs
+  in identification command, generated command identifiers and test
+  channel numbering. Its
+  [implementation commit](https://github.com/discos/discos/commit/16df094082b6c69b67ca161020ec81dd051b0a2f)
+  deliberately excludes potentially damaging commands. Record the
+  chosen fictitious semantics rather than claiming real compatibility.
+
+Issue boundaries: keep production implementation in Dummy. Exclude
+GUI, Receiver Device implementation, real hardware verification,
+and unapproved changes to shared infrastructure or existing interfaces.
+Assess existing simulator registration/transport conventions explicitly
+before proposing any changes; do not assume that TCP infrastructure
+supports UDP. No real hardware tests are authorized.
+
+### Current task — protocol and hardware contract drafts (IN_PROGRESS)
+
+Status at start: no draft artifact yet, no implementation experiments
+or tests run, no code changes.
+
+The issue checklist defines seven tasks, with tasks 1 and 2 forming a
+related drafting stage:
+
+| Issue task | Status |
 | --- | --- |
-| Repository instructions | `AGENTS.md`, and all applicable instructions/references it identifies |
-| Project context | `README.md`, `docs/ai_project_context.md` |
-| Device architecture and interface | `docs/device.md`, `docs/device_public_interface.md` |
-| Hardware integration workflow | `docs/hardware_integration_workflow.md` |
-| Hardware contract | `systems/dummy/contracts/models/fictitious_mount.yaml` (contract 0.2) |
-| Hardware verification | `systems/dummy/docs/fictitious_mount_verification.md` (issue #64) |
-| Approved mount Device design | `systems/dummy/docs/fictitious_mount_device_design.md`, revision 0.1; design commit `39c7a266c09d010757db8b9fcf53f3abceb06b81`, blob `081cba3e94f0e66b40c0628e66751c43c969a766`; [approval comment](https://github.com/marco-buttu/synqaro/issues/66#issuecomment-7901213366) |
-| Implementation plan | `docs/superpowers/plans/2026-12-21-fictitious-mount-device.md`; plan commit `d82f62c4b19fe60083180583fc24f3f13649a29c`, blob `86f4c159e12159799afcf58b252e0ee9e8afaebb`; maintainer reviewed and authorized execution in the previous conversation |
+| 1 — Define and document the UDP-based communication protocol | `IN_PROGRESS` |
+| 2 — Draft and validate the hardware contract | `IN_PROGRESS` (paired drafting; validation pending) |
+| 3 — Obtain explicit hardware contract approval | `NOT_STARTED` |
+| 4 — Implement the hardware simulator | `NOT_STARTED` |
+| 5 — Implement the hardware communication client | `NOT_STARTED` |
+| 6 — Implement and execute independent conformance and fault-injection tests | `NOT_STARTED` |
+| 7 — Document interface, design decisions and verification results | `NOT_STARTED` |
 
-The approved scope is in issue #66, its comment, the approved design, and
-the plan. It is a simulator-only Dummy mount Device problem, not a GUI,
-astronomical-tracking, physical hardware or shared-framework redesign.
-Consult the design's full source record for additional referenced documents,
-protocol and implementation precedents. Do not infer missing capabilities
-or change the approved contract.
+First planned verification: inspect available specifications and the
+applicable code on the verified development base, draft a separately
+versioned protocol specification and schema-conforming hardware
+contract, distinguish source-derived from proposed semantics, and
+validate the draft against Synqaro's contract validator. Cover
+representative reads and bounded writes, explicit units/ranges,
+request identifiers, malformed messages, delayed/duplicate responses,
+timeout/retry safety, state, faults and recovery. Record unresolved
+decisions and verification limits.
 
-Discrepancies to keep visible: the versioned design still labels itself a
-draft, while the exact revision is explicitly approved in the issue comment.
-The plan still describes its initial proposed status. All eight issue
-checklist items are checked and the issue is closed. Use the approval
-evidence, remote commit history and this checkpoint to reconcile the
-facts. Do not silently rewrite approved design documents.
-
-### Implementation progress
-
-The following numbers refer to the five **tasks in the approved implementation
-plan**, not the broader task checklist in the issue.
-
-| Task | Plan task | Status |
-| --- | --- | --- |
-| 1 | Provision and run the passive mount Device | `COMPLETED` — remote commit `8c274bf4df37d9633a3fb9b8f65921b4e68f392a`; maintainer confirmed local tests passed before pushing |
-| 2 | Admit and track moves, including tracked cancellation | `COMPLETED` — remote commit `9c752814b6c0b282a4b36edca7ebdf9fa1b186b1`; maintainer confirmed local tests passed |
-| 3 | Handle untracked motion, explicit stop and reboot | `COMPLETED` — remote commit `083c1cb3067c96d40038e57644f9a16e8461978a`; maintainer confirmed local tests passed |
-| 4 | Verify common interface, real NATS, optional registry and installation | `COMPLETED` — remote commit `19404b84ef7b31a1e2403931abc6b215bb549af7`; maintainer confirmed required local tests passed |
-| 5 | Measure real nominal 20 Hz and record final acceptance | `COMPLETED` — remote commit `f29f709309fbe1adb943d6e73d4ab393e7e5b922`; real NATS acceptance and final local regression passed. |
-
-### Last completed task — Task 5 (COMPLETED)
-
-- Final documentation commit: `f29f709309fbe1adb943d6e73d4ab393e7e5b922`,
-  parent `8812046bd7eec5f72c0477395bc35d459bb210ef`,
-  tree `64e2d3f1301801b9bd93c96c5c0976e173ef5fef`. The remote commit,
-  parent, message and tree match the independently applied final
-  documentation patch. The final [operation and verification guide](https://github.com/marco-buttu/synqaro/blob/f29f709309fbe1adb943d6e73d4ab393e7e5b922/systems/dummy/docs/fictitious_mount_device_operation.md)
-  includes provisioning, HTTP examples, configuration, NATS,
-  observed measurements and limits. The guide's final regression gate
-  is phrased as pending at the time of writing; the actual subsequent
-  regression result is recorded below and belongs in the PR evidence.
-- Handoff history: initial Task 5 checkpoint
-  `9b61b0eb82536406cf1fe0c53c8b3389014a5702`, measurement patch-ready
-  `e5873c8486f163842d5684021fe3fabb45a770d6`, final documentation
-  patch-ready `b7d11c3bcfd7ba98dd5c6f64477245edf4f19027`.
-  All delivered implementation/documentation patches are committed;
-  do not reapply them. Previous handoff commits preserve detailed
-  intermediate test and patch evidence, including Task 4.
-- Measurement tool initially committed as
-  `c02b941df895876198a16a942afdfbbe68daf510`. The original real
-  measurement exposed accumulated publication drift: 98, 98, 99,
-  98 dispatches in fixed five-second windows despite all 100
-  consecutive messages eventually being delivered. Nominal acceptance
-  failed. Preserve the original evidence, not just the corrected run.
-- Maintainer explicitly approved a bounded shared scheduler correction:
-  deadlines advance from nominal due slots, overdue instants are
-  skipped rather than sent in catch-up bursts. Also approved the
-  measurement boundary refinement: the independent fixed reference
-  follows actual scheduler deadlines, rejecting missing/duplicate
-  slots and out-of-slot dispatches. No public interface, contract,
-  architecture or GUI changes. Corrected source committed at
-  `8812046bd7eec5f72c0477395bc35d459bb210ef`, tree
-  `2733d20d9adbb02c12a44e0862c907c0d373cc9c`, verified exactly.
-  Do not apply superseded scheduler-only or correction patches.
-
-#### Real NATS acceptance
-
-The maintainer ran the actual corrected simulator/Device measurement
-on 2026-12-21 at 14:21:08–14:21:32 UTC using Python 3.12.12,
-Linux 6.8.0-139, 20 logical CPUs, NATS Server 2.10.7, nats-py 2.17.0,
-Uvicorn 0.54.0, actual TCP and HTTP over IPv4 loopback, independent
-subscriber connections and separate owned broker process. Source was
-`c02b941df895876198a16a942afdfbbe68daf510` plus the exact four-file
-correction later committed as `8812046bd7eec5f72c0477395bc35d459bb210ef`.
-Tool SHA-256
-`2fb3d68102d411d7b7bb1e5398391ab8b233dc2abecf0f2f5ae09557b583c24c`.
-All four conditions, comparisons and outage/restart checks passed.
-
-| Condition | Subscribers | Acquisition Hz | Dispatch Hz | Dispatches in 5 s | Distinct published observations |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| idle | 1 | 19.999510 | 19.999285 | 100 | 100 |
-| idle | 2 | 20.003689 | 20.002160 | 100 | 100 |
-| moving | 1 | 20.002714 | 20.001022 | 100 | 99 |
-| moving | 2 | 20.001859 | 20.002016 | 100 | 99 |
-
-Each condition observed 100 acquisition and publication due slots,
-100 wire requests, validated observations, publish calls, flushes and
-deliveries per subscriber. No extra polling with two subscribers, missed
-or duplicate due slots, unanswered requests or subscriber sequence gaps.
-Each moving case had one legitimate repeated publication and 12
-elevation-clamped samples; coherence passed. Offline scenario: 10 hardware
-position reads, successful offline move, no replay, same session after
-broker recovery (sequence 2 to 3, gap zero). Device restart: new session
-sequence 1, first valid sequence 2, unchanged hardware boot, prior
-operation absent and configuration revision 2 persisted. No physical
-hardware, production real-time or durable-delivery claim.
-
-Raw verification evidence (attachments supplied by the maintainer,
-retained in the local verification record; attach to issue/PR if available):
-
-- Original failed result: `Pasted text(7).txt`, SHA-256
-  `222faa2df91dd4ecd433618cfa7b8083ed07a4401f13a8ecd2d52795715d54cc`;
-  JSON stdout saved on maintainer host at
-  `/tmp/synqaro-mount-device-measurement.json`.
-- Corrected passing result: `Pasted text(8).txt`, SHA-256
-  `f1d2b56c8447a1ccf59ee6a687db6479c54fcccae4616b454844a18aee3efdc7`;
-  JSON stdout saved on maintainer host at
-  `/tmp/synqaro-mount-device-measurement-corrected.json`.
-  These hashes identify the supplied terminal-output attachments,
-  not necessarily the separate JSON stdout files. Temporary files may
-  be overwritten; if evidence is unavailable, ask the maintainer.
-- Full timing distributions and measurement environment are in the
-  final operation guide; repeat using
-  `PYTHONPATH=src:systems/dummy/src .venv/bin/python systems/dummy/tools/measure_mount_device.py`
-  with real broker prerequisites, not a substituted broker.
-
-#### Final regression and scope verification
-
-- Maintainer ran the final fail-fast command block from the development
-  checkout, checking NATS executable, nats-py and Google Chrome
-  availability, applying the documentation patch, and running:
-  ```sh
-  .venv/bin/pytest -ra tests
-  .venv/bin/pytest -ra systems/dummy/tests
-  SYNQARO_REAL_INSTALL_TEST=1 .venv/bin/pytest -ra
-  git diff --check
-  ```
-  The final enabled full suite reported **1292 passed, 1 warning in
-  327.85 s (0:05:27)**, no failures or skips; final status showed only
-  the expected new guide. Separate framework/Dummy counts were not
-  supplied, but the fail-fast block reached the final suite and status.
-  The warning is StarletteDeprecationWarning from FastAPI TestClient
-  using httpx; no corrective dependency change was made.
-- Independent agent regression of the preceding code tree remains
-  distinct from the maintainer's result: 17 timing tests passed;
-  expanded coverage 27 passed, 5 actual broker tests skipped
-  because nats-server was absent; limited full sandbox suite 1152
-  passed, 118 failed, 19 errors, 9 skipped, 1 warning, 574 subtests
-  passed. All 131 unique failed/error nodes matched Task 4's known
-  sandbox baseline. The later documentation-only verification
-  independently checked patch application, guide links, shell syntax,
-  actual CLI inventory validation and private Device init (mode 0600).
-  Do not treat sandbox skips, failures or substituted broker tests as
-  acceptance. The maintainer's actual enabled full suite and real
-  measurement provide the final evidence.
-- Pre-merge remote comparison `main...fix-issue-66`: 9 commits ahead,
-  0 behind, 25 changed files. Changes match the planned Dummy Device, CLI
-  integration, tests, plan, design, measurement/operation guide, and
-  separately approved shared publisher correction plus its tests.
-  No GUI, hardware contract, shared public interface or unrelated
-  change identified. No HANDOFF.md on the issue branch diff.
-
-### Current state and next action
-
-No implementation task is in progress. All five tasks for issue #66
-are complete, the PR #67 is merged, the issue is closed and the actual
-main tree matches the locally tested development tree. The maintainer
-explicitly authorized and performed the merge.
-
-- Publish this final closure checkpoint to `handoff`, based on
-  `a94d815499154e0a1e1f58ece6c6852b33ef6b05`. Return to `main`
-  and fast-forward the local copy; verify it matches
-  `01318620d349912cc1c2a52bbcfb0c88b97ed185`.
-- No additional implementation or regression is required just to
-  update this coordination file. Retain the measurement records and
-  the exact enabled full regression result above. No new test run
-  after merge is claimed: the merge tree is identical to the
-  previously verified development tree.
-- Await the maintainer's selection of the next issue. On takeover,
-  inspect the latest main, open issues and relevant comments as
-  described in section 1; report the current state and any concrete
-  findings. Do not reopen issue #66, choose a new task, change scope,
-  create a branch or start implementation without direction.
-- When the maintainer selects and approves a new task, record the
-  exact new development branch/base and publish an IN_PROGRESS
-  checkpoint before implementing it. Continue the manual patch,
-  local test, commit and push workflow.
-
-**Next verification gate:** final closure checkpoint published,
-local main aligned with the verified merged tree, and explicit
-maintainer selection of a new issue before any new development.
+**Next action:** verify publication of this checkpoint on `handoff`
+before preparing the draft. Present protocol and contract decisions
+for maintainer review and exact contract approval. Save the draft
+patch against the verified development base, then update the remote
+checkpoint before the maintainer applies it. Do not begin production
+implementation or applicable behavioral tests until the exact hardware
+contract is approved and any required shared changes receive separate
+approval.
