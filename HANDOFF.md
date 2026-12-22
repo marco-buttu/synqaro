@@ -218,8 +218,8 @@ action with a concrete verification criterion.
 - Default branch `main` and development branch `fix-issue-68` both
   point to [01318620d349912cc1c2a52bbcfb0c88b97ed185](https://github.com/marco-buttu/synqaro/commit/01318620d349912cc1c2a52bbcfb0c88b97ed185).
 - Active issue: [#68 — Define and implement the fictitious Gaia-inspired receiver hardware](https://github.com/marco-buttu/synqaro/issues/68),
-  open; all seven task boxes unchecked. No implementation commits or
-  pending implementation patch yet. The maintainer created and pushed
+  open; all seven task boxes unchecked. No implementation commits;
+  the protocol/contract draft patch is ready for maintainer review. The maintainer created and pushed
   `fix-issue-68`; its exact remote base was independently verified.
 - Previous issue [#66](https://github.com/marco-buttu/synqaro/issues/66)
   is closed, [PR #67](https://github.com/marco-buttu/synqaro/pull/67)
@@ -282,39 +282,112 @@ Assess existing simulator registration/transport conventions explicitly
 before proposing any changes; do not assume that TCP infrastructure
 supports UDP. No real hardware tests are authorized.
 
-### Current task — protocol and hardware contract drafts (IN_PROGRESS)
+### Current task — protocol and hardware contract drafts (PATCH_READY)
 
-Status at start: no draft artifact yet, no implementation experiments
-or tests run, no code changes.
-
-The issue checklist defines seven tasks, with tasks 1 and 2 forming a
-related drafting stage:
+Issue checklist tasks 1 and 2 form a paired drafting stage. No production
+code, simulator or behavioral test changes have been prepared. Contract
+revision 0.1 and protocol specification revision 0.1 are still drafts;
+approval has not been granted.
 
 | Issue task | Status |
 | --- | --- |
-| 1 — Define and document the UDP-based communication protocol | `IN_PROGRESS` |
-| 2 — Draft and validate the hardware contract | `IN_PROGRESS` (paired drafting; validation pending) |
+| 1 — Define and document the UDP-based communication protocol | `PATCH_READY` |
+| 2 — Draft and validate the hardware contract | `PATCH_READY` |
 | 3 — Obtain explicit hardware contract approval | `NOT_STARTED` |
 | 4 — Implement the hardware simulator | `NOT_STARTED` |
 | 5 — Implement the hardware communication client | `NOT_STARTED` |
 | 6 — Implement and execute independent conformance and fault-injection tests | `NOT_STARTED` |
 | 7 — Document interface, design decisions and verification results | `NOT_STARTED` |
 
-First planned verification: inspect available specifications and the
-applicable code on the verified development base, draft a separately
-versioned protocol specification and schema-conforming hardware
-contract, distinguish source-derived from proposed semantics, and
-validate the draft against Synqaro's contract validator. Cover
-representative reads and bounded writes, explicit units/ranges,
-request identifiers, malformed messages, delayed/duplicate responses,
-timeout/retry safety, state, faults and recovery. Record unresolved
-decisions and verification limits.
+#### Exact draft artifact
 
-**Next action:** verify publication of this checkpoint on `handoff`
-before preparing the draft. Present protocol and contract decisions
-for maintainer review and exact contract approval. Save the draft
-patch against the verified development base, then update the remote
-checkpoint before the maintainer applies it. Do not begin production
-implementation or applicable behavioral tests until the exact hardware
-contract is approved and any required shared changes receive separate
-approval.
+- Patch filename: `issue-68-protocol-contract-draft.patch`.
+- SHA-256: `905b23688fa828585eb5cde71135134759c87225c6363684744206c930ceb2e5`.
+- Target: `fix-issue-68` at full remote base
+  `01318620d349912cc1c2a52bbcfb0c88b97ed185`. Both new paths were
+  confirmed absent from the remote tree. Patch adds only:
+  - `systems/dummy/docs/fictitious_gaia_receiver_protocol.md`,
+    spec revision 0.1, proposed Gaia-inspired UDP wire version 1,
+    blob `7c9bfea716b985819a4cabbfa4b86549b709faac`.
+  - `systems/dummy/contracts/models/fictitious_gaia_receiver.yaml`,
+    draft contract revision 0.1, blob
+    `b3cd29d43e59c11097ae86615de539a2b8b6f1a0`.
+- Both artifacts are in the same downloadable patch for the maintainer.
+  The draft is not on GitHub yet. If the patch becomes unavailable,
+  request the saved file and verify its checksum; do not claim remote
+  availability or silently reconstruct it.
+
+#### Proposed decisions and architectural finding
+
+The draft selects ten independent bias channels with raw drain/gate
+codes (0–1023), enabled state and deterministic simulated current,
+reference voltages and ADC temperatures; no physical voltage conversion
+for raw codes or physical firmware compatibility. It adds observable
+enable readback, excludes unused configuration/memory commands and
+long-running procedures, and defines ASCII UDP datagrams with strict
+framing, UUID-size correlation, explicit error codes, no automatic
+retry and a bounded 1024-entry per-process duplicate cache. A write
+without valid terminal evidence is unknown; readback only observes
+current state. These are proposals for review, not claims about real
+GAIA or approved behavior.
+
+At the verified base, `src/simquaro/server.py` uses TCP
+(`asyncio.start_server`), `src/simquaro/worker.py` unconditionally
+constructs that server, and `src/simquaro/model.py` uses the default
+Request/Response types. The proposed scope is a standalone foreground
+UDP simulator/client in Dummy, with explicit endpoint configuration.
+No shared-interface, inventory/registration/lifecycle or GUI changes,
+and no Device implementation in #68. Common integration will be
+evaluated subsequently. The protocol document records alternatives
+and trade-offs. Any shared change needs separate maintainer approval.
+
+#### Verification completed for this draft
+
+- Independent review of the draft identified two ambiguities: malformed
+  response framing versus correlation, and replay precedence across
+  channel fault transitions. Both were clarified in the specification,
+  requirements and independent scenario list before final validation.
+- Used a local isolated checkout containing seven necessary validation
+  inputs materialized from the exact remote base. Each input's Git
+  blob SHA was independently checked against remote evidence. No full
+  repository clone or full regression is claimed. Both files were
+  absent from the full remote tree listing.
+- Applied the final two-file patch to a clean reconstruction of those
+  inputs using `git apply --check` and `git apply`; checked exact
+  output bytes against the draft. `git diff --check` passed.
+- On Python 3.12.16 with PyYAML/jsonschema, using the actual unchanged
+  validator from the remote base:
+  ```sh
+  python3 tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
+  python3 -m unittest discover -s tests -p test_contracts.py -q
+  ```
+  All five explicitly selected contracts passed structure/consistency
+  validation; all **21** existing unittest cases in
+  `tests/test_contracts.py` passed on the applied patch. Pytest was
+  unavailable in the assistant environment (`No module named pytest`);
+  the maintainer will run the repository's normal pytest command.
+  No simulator or real hardware conformance tests were run. No
+  production code was changed.
+- Separately checked all eight wire error codes/symbols match between
+  specification and contract; all 14 proposed requirements have at
+  least one scenario (16 scenarios, 8 properties). Exact draft
+  approval remains `null`; schema validation is not contract approval.
+
+**Next action:** publish this checkpoint on `handoff` before applying
+the draft patch. On the clean `fix-issue-68` branch at the exact base,
+check the patch, apply it, and run the following local checks:
+
+```sh
+.venv/bin/python tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
+.venv/bin/pytest -ra tests/test_contracts.py
+git diff --check
+```
+
+Verify exactly the two intended files and their blob SHAs; after the
+maintainer confirms the local verification, provide the staged-diff,
+commit, push and remote verification commands. Then present the exact
+remote draft revision and request explicit hardware contract approval
+in issue #68. Do not infer approval from validation or merge the patch
+to main. Do not implement any production behavior until the exact
+contract is approved and the next implementation plan/scope is
+reviewed. Update the checkpoint after verifying the draft commit.
