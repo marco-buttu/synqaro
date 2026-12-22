@@ -218,22 +218,19 @@ action with a concrete verification criterion.
 - Default branch `main` remains
   [01318620d349912cc1c2a52bbcfb0c88b97ed185](https://github.com/marco-buttu/synqaro/commit/01318620d349912cc1c2a52bbcfb0c88b97ed185).
 - Development branch `fix-issue-68` is at
+  [2d4307dbfeb319596fbed52aec51da796bfb4802](https://github.com/marco-buttu/synqaro/commit/2d4307dbfeb319596fbed52aec51da796bfb4802),
+  `Verify Gaia-inspired UDP conformance and transport faults`.
+  Exactly one commit ahead of client commit
   [3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7](https://github.com/marco-buttu/synqaro/commit/3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7),
-  `Implement typed Gaia-inspired UDP communication client`. Exactly
-  one commit ahead of simulator commit
-  [772433131d1bcdb03802d515c6b10ae411e88eaf](https://github.com/marco-buttu/synqaro/commit/772433131d1bcdb03802d515c6b10ae411e88eaf),
-  zero behind. Both added file blobs and 836 insertions match
-  the verified task-5 patch. The simulator commit was one commit
-  ahead of the plan commit
-  [e6a0689fc03f8de90a5bd0e0ca05dad9dba69463](https://github.com/marco-buttu/synqaro/commit/e6a0689fc03f8de90a5bd0e0ca05dad9dba69463),
-  zero behind; all seven added blobs and 822 insertions matched
-  the task-4 patch. The earlier approval record and draft history
-  are preserved in the previous checkpoints.
+  zero behind. Both expected test blobs and 614 insertions
+  match the task-6 patch. Client and simulator commits were
+  previously checked against their exact respective bases and
+  blobs; see the completion sections below.
 - [Issue #68](https://github.com/marco-buttu/synqaro/issues/68) is open.
-  First five checklist boxes checked; tasks 6 and 7 unchecked.
-  Task-4 and task-5 commits independently verified. The approved
-  implementation plan blob is unchanged; issue comments contain
-  no subsequent change of scope.
+  First six checklist boxes checked; task 7 unchecked.
+  Task-4, task-5 and task-6 commits independently verified.
+  Approved plan blob unchanged; issue comments contain no change
+  of scope since approval. No merge authorized or performed.
 - Previous issue #66 closed, PR #67 merged; previous closure checkpoint
   [a86f1dd0de37abb99327731b3c19c5fa1017da79](https://github.com/marco-buttu/synqaro/blob/a86f1dd0de37abb99327731b3c19c5fa1017da79/HANDOFF.md).
   Receiver, Backend and Mount Devices already exist in Dummy.
@@ -289,8 +286,8 @@ approved documents are authoritative for exact behavior.
 | 3 — Obtain explicit hardware contract approval | `COMPLETED` |
 | 4 — Implement the hardware simulator | `COMPLETED` (remote commit and all seven blobs verified; checklist checked) |
 | 5 — Implement the hardware communication client | `COMPLETED` (remote commit and both blobs verified; checklist checked) |
-| 6 — Implement and execute independent conformance and fault-injection tests | `PATCH_READY` (validated patch; maintainer verification including full regression pending) |
-| 7 — Document interface, design decisions and verification results | `NOT_STARTED` |
+| 6 — Implement and execute independent conformance and fault-injection tests | `COMPLETED` (remote commit, both blobs, checklist checked and maintainer full default regression reported) |
+| 7 — Document interface, design decisions and verification results | `IN_PROGRESS` (start checkpoint; no document yet) |
 
 ### Approval record completion
 
@@ -551,14 +548,18 @@ both exact expected blobs. Issue checklist items 4 and 5 are
 checked. Task 5 is complete, not the whole issue. The full repository
 regression remains pending.
 
-### Current task — 6, independent conformance and transport faults (PATCH_READY)
+### Independent conformance and transport faults task 6 (COMPLETED)
 
-Development base: verified remote `fix-issue-68` at
+Verified implementation commit:
+[2d4307dbfeb319596fbed52aec51da796bfb4802](https://github.com/marco-buttu/synqaro/commit/2d4307dbfeb319596fbed52aec51da796bfb4802).
+Development base was `fix-issue-68` at
 `3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7`.
 The maintainer explicitly authorized proceeding and the task-6
 start checkpoint was published and independently verified before
 implementation at
 [f063bd152e9018bf00536c9d0b7275b8d6e729ee](https://github.com/marco-buttu/synqaro/blob/f063bd152e9018bf00536c9d0b7275b8d6e729ee/HANDOFF.md).
+Patch-ready checkpoint published and independently verified at
+[462402569bd5c5e5ca1dfafcd3c00389d249066e](https://github.com/marco-buttu/synqaro/blob/462402569bd5c5e5ca1dfafcd3c00389d249066e/HANDOFF.md).
 
 #### Artifact and scope
 
@@ -568,7 +569,7 @@ implementation at
 - Two test paths only, 614 insertions, no deletions. New test path
   absent in the verified base; existing test helper base blob
   `cf2f399e0ff482374cff1f82cb8bbd84da46811c`.
-  Expected Git blobs after patch application:
+  Actual committed Git blobs independently verified:
 
   | Repository-relative path | Blob SHA |
   | --- | --- |
@@ -672,29 +673,88 @@ performance guarantee.
   All five selected contracts validated and 21 existing contract
   tests passed using `python3 tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml`
   and `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_contracts.py -q`.
-  No applicable full regression claimed; maintainer must run
-  target suite three times and full suite in actual repository.
+  Full regression was not run in the agent reconstruction;
+  the maintainer's full default-suite result is recorded below.
 
-#### Next action
+#### Maintainer verification and completion
 
-Publish this PATCH_READY checkpoint first against verified
-handoff HEAD `f063bd152e9018bf00536c9d0b7275b8d6e729ee`, verify
-exact development base and apply the test patch. In the maintainer
-checkout, execute the three target files three separate times:
+The maintainer reported successful execution of the complete
+fail-fast application and verification block: three separate
+invocations of the three Gaia pytest files, selected contract
+validation, `tests/test_contracts.py`, full `.venv/bin/pytest -ra`,
+and whitespace check. The maintainer supplied the actual full
+pytest short summary (not independently run by the agent):
 
-```sh
-.venv/bin/pytest -ra systems/dummy/tests/test_gaia_simulator.py systems/dummy/tests/test_gaia_client.py systems/dummy/tests/test_gaia_conformance.py
-.venv/bin/python tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
-.venv/bin/pytest -ra tests/test_contracts.py
-.venv/bin/pytest -ra
-git diff --check
+```text
+SKIPPED [1] tests/synqaro/test_device_framework_only.py:43: enable explicitly for real pip/venv installation
+SKIPPED [1] tests/test_installation.py:536: enable explicitly for real pip/venv installation
+SKIPPED [1] systems/dummy/tests/test_backend_installation.py:224: enable explicitly for real pip/venv installation
+1331 passed, 3 skipped, 1 warning in 281.98s (0:04:41)
 ```
 
-Record full pytest summary, failures/skips and reasons, missing
-prerequisites if any (Chrome, NATS or other applicable services).
-Do not declare issue acceptance until the applicable full suite
-passes. No Task-6 code committed or pushed. After successful local
-verification stage exactly the two test paths, verify expected
-blobs, commit `Verify Gaia-inspired UDP conformance and transport faults`,
-push, independently verify commit, mark issue task 6 checked, record
-completion and obtain/verify next Task-7 checkpoint.
+No failures. The three opt-in real installation cases were not
+run and are not counted as passes. They require explicit
+enablement; no installer changes are in scope, so the agent
+recommended leaving them disabled for this issue and disclosed
+the limitation to the maintainer. Warning details and separate
+target-suite pytest summaries were not supplied; do not infer
+their text or counts. The exact maintainer interpreter/platform
+for the reported run was not supplied with this summary.
+Record that distinction from the agent's Python 3.12.16/Linux
+results; request current environment metadata for Task 7.
+
+Then the maintainer confirmed commit/push and checklist update.
+Independently verified the exact remote task-6 commit, one
+commit ahead of task 5 and zero behind, only two expected test
+paths (614 insertions), and both exact expected blobs.
+Issue checklist item 6 checked. Task 6 completed; no production
+changes at this task, no failure-injection controls added to the
+wire API, and no physical compatibility claim.
+
+### Current task — 7, operation and verification documentation (IN_PROGRESS)
+
+Development base: verified remote `fix-issue-68` at
+`2d4307dbfeb319596fbed52aec51da796bfb4802`.
+The maintainer confirmed task-6 completion after being told the
+remaining task is documentation. Follow Task 7 of the unchanged
+approved implementation plan, protocol/contract and actual
+verified source/test implementations. Add only:
+
+- `systems/dummy/docs/fictitious_gaia_receiver_verification.md`
+
+The path is absent from the verified base. Document the standalone
+foreground launch (source and installed interpreter, loopback,
+port zero, readiness and Ctrl-C), executable small asynchronous
+typed client example with cleanup, all twelve methods and
+return types/units, errors/outcome semantics and recovery, source
+references and deliberate differences from actual Gaia behavior,
+and limitations. Use the confirmed contract and the Task-6
+scenario/requirement audit, exact test names and observed
+assertions; report measured agent and maintainer results
+separately, including three explicitly skipped real-installation
+tests, warning details unavailable and no physical verification.
+Evaluate the alternative protocol at the hardware communication
+boundary and identify follow-up questions about Device integration
+and shared management. Do not present a new architecture decision
+as approved. No production, test, protocol, contract, Device,
+GUI or shared framework changes.
+
+First planned verification: independently run the documented
+local-only example against an owned ephemeral IPv4 loopback
+foreground simulator, verify identity, write, fresh read,
+enable/disable, cleanup and readiness; verify every documented
+path and method, compare coverage to all 16 approved scenarios
+and 14 requirements, independent review, and patch/whitespace
+verification. Record actual evidence. Documentation-only change
+does not require another full regression unless code changes.
+Prepare exact patch against base above under manual workflow.
+
+**Next action:** publish this combined completion/start checkpoint
+on handoff against verified HEAD
+`462402569bd5c5e5ca1dfafcd3c00389d249066e`, independently verify
+remote commit/blob before writing the document. Obtain maintainer
+current Python/platform metadata (not a claim about past run).
+Use separate PATCH_READY checkpoint, local verification and
+commit/push; then verify task 7 completed, propose PR text and
+obtain explicit approval before final merge. Do not preempt any
+follow-up Device/shared infrastructure work.
