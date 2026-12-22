@@ -283,7 +283,7 @@ approved documents are authoritative for exact behavior.
 | 1 — Define and document the UDP-based communication protocol | `COMPLETED` |
 | 2 — Draft and validate the hardware contract | `COMPLETED` |
 | 3 — Obtain explicit hardware contract approval | `COMPLETED` |
-| 4 — Implement the hardware simulator | `IN_PROGRESS` (start checkpoint; no implementation yet) |
+| 4 — Implement the hardware simulator | `PATCH_READY` (verified agent patch, awaiting maintainer local tests and commit) |
 | 5 — Implement the hardware communication client | `NOT_STARTED` |
 | 6 — Implement and execute independent conformance and fault-injection tests | `NOT_STARTED` |
 | 7 — Document interface, design decisions and verification results | `NOT_STARTED` |
@@ -327,46 +327,123 @@ changes outside it. The issue's third checklist item is now checked.
   No runtime verification was applicable to this documentation-only
   change.
 
-### Current task — 4, hardware simulator (IN_PROGRESS)
+### Current task — 4, hardware simulator (PATCH_READY)
 
-Development base: exact verified remote head
-`e6a0689fc03f8de90a5bd0e0ca05dad9dba69463` on `fix-issue-68`.
-Read the approved plan's Task 4, its global constraints, both
-approved documents, and applicable repository instructions in full.
-Follow the plan, including independent failing tests before
-production code and subsequent verification and review.
+Development branch `fix-issue-68` still at the exact verified remote
+base `e6a0689fc03f8de90a5bd0e0ca05dad9dba69463`. The task-4
+start checkpoint was published and verified at
+[3d76ca94b4f16e1f558a827246ec10716e01d789](https://github.com/marco-buttu/synqaro/blob/3d76ca94b4f16e1f558a827246ec10716e01d789/HANDOFF.md)
+before implementation. Follow the approved plan and contract;
+the following is evidence, not a new specification.
 
-Task 4 scope (only new Dummy paths):
-- `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/`:
-  `__init__.py`, `protocol.py`, `model.py`, `server.py`,
-  `__main__.py`.
-- `systems/dummy/tests/gaia_test_support.py` and
-  `systems/dummy/tests/test_gaia_simulator.py`.
+#### Artifact and implemented scope
 
-Implement the strict wire framing, atomic model with ten bias
-channels and exact error ordering, bounded FIFO peer/ID replay,
-local channel-fault controls, IPv4 UDP listener and explicit
-foreground launch/cleanup. No client implementation in task 4,
-no shared runtime/API changes, no production fault wire commands,
-no hardware traffic other than owned local simulated endpoints.
+- Patch filename: `issue-68-task4-simulator.patch`.
+- SHA-256: `c4380af37ed4547680b0d4c95f13f8ba9b72feb2093048f8a56df49d6d5b2c63`.
+- Target: `fix-issue-68` at exact full remote base above.
+- Only seven new files (822 insertions), all absent from the
+  verified remote tree; expected resulting Git blobs:
 
-First planned verification: write independent literal raw-wire
-tests for startup/identity, codes and enable state, board reads,
-malformed and oversized frames, argument/error priority, faults,
-replay/eviction/restart and multiple peers; run
-`.venv/bin/pytest -ra systems/dummy/tests/test_gaia_simulator.py`
-and establish expected red before introducing implementation.
-Then verify the CLI, socket release and full task tests, contract
-validation, independent review, and patch diff check. If the agent
-environment lacks pytest or checkout dependencies, record the
-actual limitation and use an available equivalent or the
-maintainer's reported exact local results; never treat absence of a
-prerequisite as a passing test. No tests or implementation have yet
-been started for this task.
+  | Repository-relative path | Blob SHA |
+  | --- | --- |
+  | `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/__init__.py` | `3e48fb502ea110624ce577e07b20e0622db33408` |
+  | `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/__main__.py` | `610923301b65771b4bdaae1c206c3311b6698206` |
+  | `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/model.py` | `e2bf3642c8b212aa1b8d970b972611ce2fc431a7` |
+  | `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/protocol.py` | `9f87fd378aeb7882e3ba4a9b5e220e116e94ed70` |
+  | `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/server.py` | `dda53589bd4b016c209cb475b03681278dfa6ed3` |
+  | `systems/dummy/tests/gaia_test_support.py` | `cf2f399e0ff482374cff1f82cb8bbd84da46811c` |
+  | `systems/dummy/tests/test_gaia_simulator.py` | `98064d56b07450caa49e43a0079824b673917dd3` |
 
-**Next action:** publish this start checkpoint on `handoff` and
-verify its remote commit/blob before implementing task 4. Then
-prepare and independently verify the task-4 patch against the
-exact development SHA, record the patch-ready checkpoint before
-the maintainer applies it, and follow the manual test/commit/push
-workflow. Keep later tasks unstarted until this one is verified.
+- Strict complete-datagram framing and canonical integer parsing;
+  12 commands, ten independent stateful bias channels, exact eight
+  error pairs and validation precedence; deterministic board readings;
+  local fault control, atomic execution and bounded peer/ID FIFO
+  replay; standalone IPv4 UDP listener, foreground module/cleanup.
+  No change to approved spec, contract, shared framework, Device,
+  GUI/registration/management, or real hardware. The separate client
+  and full end-to-end transport fault suite remain later tasks.
+
+#### Independent review and ruling
+
+A fresh independent read-only code reviewer inspected the seven-file
+candidate, ran all 13 original simulator tests successfully, and
+independently reproduced one Important issue (no Critical or Minor
+findings): a wildcard or directed-broadcast bind on Linux accepted
+broadcast datagrams and could execute a simulated write. Unicast is
+an approved contract constraint, so fix rather than broaden the
+scope. Two new negative tests reproduced wildcard and directed-
+broadcast acceptance before the fix; a third verified a concrete
+nondefault loopback endpoint and broadcast isolation. The listener
+now requires a concrete IPv4 unicast bind address (no wildcard,
+multicast or limited broadcast); checks the OS's directed-broadcast
+classification using a temporary local UDP socket bound to the
+selected address, with broadcast disabled and no datagram sent,
+closed before listening. Verified on Linux; other OS kernel behavior
+is not claimed. All 16 final tests passed after the fix; no shared
+interface or approved protocol/contract changes. Reviewer declined
+to judge the planned later client/transport-failure tests, real
+hardware (excluded), full regression (unrun) and historical
+test-first evidence (independently not observable from diff).
+All remain accurately scoped; no deferred review defects.
+
+#### Verification evidence and limits
+
+- Work in an isolated reconstructed Git repository on a local
+  `fix-issue-68` branch containing 19 current inputs (approved
+  protocol/contract, plan, instructions, package initializers,
+  pyprojects, conftest, validator/schema and existing tests/contracts);
+  each reconstructed input blob verified against the exact remote
+  development tree. No full repository clone, no maintainer checkout
+  mutation. The agent's synthetic Git commit is not the remote SHA.
+  Compared full remote tree: all seven patch paths absent.
+- Python 3.12.16, Linux, real owned loopback UDP sockets. pytest
+  is unavailable in the agent environment; `python3 -m pytest -ra`
+  actually fails with `No module named pytest`, not evidence of a
+  suite pass. Test implementation uses stdlib unittest compatible
+  with the repository's pytest collection (no new dependency or
+  plugin). Existing validator tests were green before new work.
+- TDD: wrote 11 independent tests first; expected red was missing
+  simulator package, then all 11 passed. Wrote CLI tests before
+  foreground module, red with missing `__main__`, then all 13
+  passed. Independent reviewer reproduced the unicast defect;
+  added two failing tests and nondefault loopback regression,
+  fixed the defect and all 16 passed. Tests use literal request
+  and expected reply bytes, not production codec as oracle for
+  server behavior. CLI subprocess confirmed readiness, actual
+  UDP exchange, SIGINT exit, port release and bind errors.
+- Final patch checked and applied in a fresh clean copy of the
+  isolated reconstructed base. Staged diff exactly matches patch,
+  only expected seven additions, `git diff --cached --check`
+  passed. Fresh verification on the applied bytes:
+  ```sh
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=systems/dummy/src:systems/dummy/tests python3 -W error::ResourceWarning -m unittest discover -s systems/dummy/tests -p test_gaia_simulator.py -v
+  python3 tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
+  python3 -m unittest discover -s tests -p test_contracts.py -q
+  ```
+  **16 simulator tests passed** (2.188 s) with no failures or
+  skips; **five contracts validated**; **21 existing contract
+  tests passed** (1.030 s). The full repository and browser
+  regression suite was not executed, because no full checkout
+  or pytest/dependencies here; final issue acceptance requires
+  the applicable maintainer full suite. No physical verification.
+- Maintainer local tests pending. Task 4 not yet complete and
+  issue checklist item 4 remains unchecked.
+
+**Next action:** publish this separate PATCH_READY handoff
+checkpoint first. On the clean `fix-issue-68` branch at the exact
+development base, check and apply the simulator patch, then run
+
+```sh
+.venv/bin/pytest -ra systems/dummy/tests/test_gaia_simulator.py tests/test_contracts.py
+.venv/bin/python tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
+git diff --check
+```
+
+Check expected paths/blobs and whitespace in the new files.
+After local confirmation, stage exactly those seven additions,
+verify the staged diff, commit `Implement standalone Gaia-inspired UDP simulator`,
+push and independently verify the remote SHA and blobs. Mark task
+4 complete only after that verification. Prepare completion and
+task-5 start checkpoint separately according to the approved
+plan before any client implementation. The maintainer performs
+all repository writes.
