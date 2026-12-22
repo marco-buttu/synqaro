@@ -289,7 +289,7 @@ approved documents are authoritative for exact behavior.
 | 3 — Obtain explicit hardware contract approval | `COMPLETED` |
 | 4 — Implement the hardware simulator | `COMPLETED` (remote commit and all seven blobs verified; checklist checked) |
 | 5 — Implement the hardware communication client | `COMPLETED` (remote commit and both blobs verified; checklist checked) |
-| 6 — Implement and execute independent conformance and fault-injection tests | `IN_PROGRESS` (start checkpoint; no implementation yet) |
+| 6 — Implement and execute independent conformance and fault-injection tests | `PATCH_READY` (validated patch; maintainer verification including full regression pending) |
 | 7 — Document interface, design decisions and verification results | `NOT_STARTED` |
 
 ### Approval record completion
@@ -551,55 +551,150 @@ both exact expected blobs. Issue checklist items 4 and 5 are
 checked. Task 5 is complete, not the whole issue. The full repository
 regression remains pending.
 
-### Current task — 6, independent conformance and transport faults (IN_PROGRESS)
+### Current task — 6, independent conformance and transport faults (PATCH_READY)
 
 Development base: verified remote `fix-issue-68` at
-`3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7`. The maintainer
-explicitly authorized proceeding and confirmed task-5 commit/push.
-Follow Task 6 of the approved implementation plan, protocol and
-contract; read the actual current inputs and applicable repository
-instructions before implementing.
+`3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7`.
+The maintainer explicitly authorized proceeding and the task-6
+start checkpoint was published and independently verified before
+implementation at
+[f063bd152e9018bf00536c9d0b7275b8d6e729ee](https://github.com/marco-buttu/synqaro/blob/f063bd152e9018bf00536c9d0b7275b8d6e729ee/HANDOFF.md).
 
-Scope: add `systems/dummy/tests/test_gaia_conformance.py` (absent
-from current base); extend `systems/dummy/tests/gaia_test_support.py`
-only if needed for a test-owned real UDP forwarding endpoint.
-Production changes only to correct a confirmed approved-spec defect
-with an independent failing regression and separate review, not to
-relax expectations or expand contract scope. No Device, GUI, shared
-framework, approved contract, or physical hardware changes.
+#### Artifact and scope
 
-Implement real loopback UDP tests integrating the server/model and
-typed client with a test-owned route, literal wire observations,
-recorded source and direction, explicit event barriers, and
-independently controlled request/response delivery. Verify all
-12 methods and raw readbacks; state isolation and channel faults;
-lost request versus lost acknowledgement, delayed execution after
-readback, foreign peer/wrong ID/malformed/noisy frames with absolute
-deadline, delayed/duplicate/corrupt replies, replay using original
-cached response, cancellation/close/recovery and independent
-concurrent clients. Never infer definitive write success/failure
-from a timeout or later read alone; no automatic retry. Verify
-the full 16 contract scenarios and 14 requirements against actual
-assertions across simulator, client and conformance tests, including
-all eight wire errors. Task 7 will document the traceability map
-and actual verification results.
+- Patch filename: `issue-68-task6-conformance.patch`.
+- SHA-256: `06736b2d226c4c5eddebf0e166c04ab7d7c001387faf4e9c8b80564151e19d8a`.
+- Target: `fix-issue-68` at exact full development base above.
+- Two test paths only, 614 insertions, no deletions. New test path
+  absent in the verified base; existing test helper base blob
+  `cf2f399e0ff482374cff1f82cb8bbd84da46811c`.
+  Expected Git blobs after patch application:
 
-First planned verification: run the new independent integration
-tests with the existing simulator/client suites, then three
-separate target-suite invocations, contract validation/tests,
-independent review, and the applicable full repository regression
-(`.venv/bin/pytest -ra`) including browser and NATS prerequisites.
-Expect green if the implementation already conforms; diagnose
-failures and record actual evidence, without masking a flaky test
-or claiming skipped/unrun tests passed. The agent environment
-previously lacked pytest/full checkout; arrange maintainer execution
-where necessary, and distinguish independent unittest verification
-from maintainer pytest results.
+  | Repository-relative path | Blob SHA |
+  | --- | --- |
+  | `systems/dummy/tests/gaia_test_support.py` | `7fe9c726a5b249ffe4c0cf94451bb1c2685fb80d` |
+  | `systems/dummy/tests/test_gaia_conformance.py` | `4b8cde1ee8b31ae1f8447ff46a8e8da2691071dc` |
 
-**Next action:** publish this combined task-5 completion/task-6
-start checkpoint on handoff against verified HEAD
-`0585876d06fc21a220623679957eb3892177d857`, then independently
-verify its remote commit/blob before writing conformance tests.
-Follow the mandatory PATCH_READY/local verification/commit
-and completion checkpoint workflow. No task-6 tests or production
-changes have been started.
+- Test-owned opaque loopback UDP route records received and
+  forwarded datagrams, direction and endpoints. One-shot hold
+  futures prove real receipt, without blocking unrelated forwarding.
+  Drop/hold/release/duplicate/replace/inject are out-of-band test
+  operations, not model commands. Real server, real typed client and
+  separate literal raw UDP peer. Nine independent integration cases:
+  all twelve methods and channel/board state, default and configured
+  absolute deadline, lost write request versus lost ACK, delayed
+  execution after fresh read, unexpected peer/ID/framing/duplicate
+  noise, delayed/duplicate/corrupt replies and original cache replay,
+  cancellation/close/socket failure/reopen, concurrent clients and
+  actual foreground launch with typed client and response loss.
+  Exact received requests and source/ID/payload comparisons, count
+  of requests and independent readbacks support write-outcome and
+  no-retry assertions. No production modifications, no new
+  dependency, no shared framework, Device or GUI changes, no
+  physical Gaia traffic or compatibility claim.
+
+#### Coverage audit for Task 7
+
+Scenario IDs from the unchanged approved contract (16 total).
+The prior simulator/client tests remain part of the evidence.
+Use these actual test assertions for the Task-7 traceability table.
+
+| Contract scenario | Test evidence |
+| --- | --- |
+| `identity_reads` | Simulator `test_identity_and_startup`: literal fixed strings and ten zero/disabled channels. Conformance `test_end_to_end_all_methods`: typed results and captured bytes. |
+| `raw_codes_and_isolation` | Simulator `test_codes_enable_and_isolation`: both boundary codes, all channels, exact ACKs and affected/unaffected values. Conformance `test_end_to_end_all_methods`: independent raw reads. |
+| `enable_disable` | `test_codes_enable_and_isolation` and `test_end_to_end_all_methods`: Boolean enabled, 0/25 mA, nonzero codes preserved on disable. |
+| `fixed_board_reads` | `test_identity_and_startup` and `test_end_to_end_all_methods`: both exact refs/temperatures, typed values, independent full state readback before/after. |
+| `invalid_frames` | Simulator `test_invalid_frames`: literal malformed, oversized, ID and framing cases, silence, unchanged readback and reusable IDs. |
+| `invalid_commands_or_arguments` | Simulator `test_validation_order`: exact pairs/priority, wrong commands, arity, indexed ranges and canonical integers, unchanged state. |
+| `channel_fault` | Simulator `test_channel_fault_and_priority`, conformance `test_end_to_end_all_methods`: faulted-channel rejection, independent channels/board, unchanged state after clearing, typed error metadata. |
+| `duplicate_request` | Simulator `test_replay_and_conflict`: exact successes/rejections, conflicting same key 1101, no reexecution/replacement; conformance `test_delayed_duplicate_corrupt_response` proves cached original bytes after corruption and changed state. |
+| `cache_limits_and_restart` | Simulator `test_fifo_and_restart` and `test_two_peers`: 1024-key FIFO, no refresh, invalid frame, eviction, peer isolation and fresh startup. |
+| `multiple_clients` | Simulator `test_two_peers`, conformance `test_concurrent_clients`: independent peers, known processing order via held ACK, busy local rejection and no extra datagram, later final readback. |
+| `client_rejection` | Client `test_invalid_local_input`, `test_one_active_call`, `test_known_errors_and_validation`, `test_invalid_matching_payloads`: exact local/remote errors/outcomes and no transmission for local rejection. |
+| `discard_unrelated_responses` | Client `test_wrong_peer_id_and_malformed_frames_ignored`, `test_noise_does_not_extend_deadline`; conformance `test_unrelated_frames_and_fixed_deadline`: each discarded separately, actual matching response, bounded noisy timeout and one deadline. |
+| `lost_write_and_readback` | Conformance `test_lost_response_and_lost_request`, `test_delayed_request_after_readback`: both unknown outcomes, one transmission, different observed values, delayed execution still possible. |
+| `delayed_duplicate_corrupt_recovery` | Conformance `test_delayed_duplicate_corrupt_response`, `test_close_and_recovery_integration`, client socket/cancel/close tests: old ACKs rejected, wrong ACK channel protocol error, raw applied state, cached original unaffected, cancellation/close and explicit reopen outcomes. |
+| `simulator_scope` | Simulator `test_foreground_cli_and_cleanup` and conformance `test_foreground_simulator_with_typed_client`: subprocess readiness and actual typed UDP with dropped response, fresh read, exit, port release. |
+| `replay_across_fault_change` | Simulator `test_replay_and_conflict` observes exact cached successful read/write during fault, cached 1100 after clearing, fresh read unchanged. |
+
+Cross-checked all 14 requirement IDs: transport, correlated_errors,
+identity, bias_codes, enable_and_current, reference_and_temperature,
+startup, atomic_processing, fault_isolation, bounded_replay,
+response_correlation, timeout_outcome, transport_faults,
+isolated_validation. All eight documented code/symbol pairs are
+covered by simulator validation/replay/fault tests and independent
+scripted-client known-error tests. The UUID4 version/variant and
+fresh IDs are checked on actual received client datagrams.
+`test_default_timeout_deadline` observes actual default 0.5 s
+monotonic deadline and real timeout; configured noisy case observes
+one deadline and actual timeout while noise continues. The test
+observer calls the real asyncio timeout context and does not
+replace timeout or UDP behavior; generous margin, not a realtime
+performance guarantee.
+
+#### Verification and review evidence
+
+- Isolated reconstruction containing 28 verified baseline blobs:
+  previous 26 matched base tree and two task-5 blobs matched the
+  remote one-commit advance. No full checkout, no changes to
+  maintainer checkout; synthetic local Git commit not remote SHA.
+- Python 3.12.16/Linux, actual owned IPv4 loopback sockets. No
+  pytest or .venv in agent environment (`No module named pytest`);
+  no full repository/browser/NATS regression here. New cases use
+  stdlib unittest compatible with pytest, no new dependency.
+- First 8 integration tests: 7 passed, cancellation test's
+  harness used shield which converts an original cancelled
+  task's subclass into plain CancelledError. Corrected the test
+  observer to wait for completion then await original task
+  without cancelling it, preserving GaiaCancelledError metadata.
+  All 8 passed; no production defect or change.
+- Independent reviewer audited all 16 scenarios and 14
+  requirements, eight error pairs, independent wire assertions,
+  receipt barriers, count checks and cleanup; 41 tests passed
+  independently (6.441 s). Found no blocking implementation
+  defect but noted coverage gaps for UUID4 version/variant,
+  default/configured deadline and explicit board state around
+  fixed reads. Added these checks in the conformance suite;
+  nine new cases passed. The same reviewer inspected the
+  amendments and approved all three coverage improvements and
+  the final staged diff; no remaining blocking findings.
+- Fresh clean reconstructed base: patch apply check with
+  whitespace errors enabled, apply, staged diff check, exact
+  staged diff/patch byte comparison passed. Three separate
+  final runs on applied bytes, each:
+  ```sh
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=systems/dummy/src:systems/dummy/tests python3 -W error::ResourceWarning -m unittest discover -s systems/dummy/tests -p 'test_gaia_*.py' -v
+  ```
+  **42 Gaia cases passed in each run** (7.179 s, 7.406 s,
+  6.999 s; 16 simulator, 17 client, nine conformance), no failures
+  or skips in these runs.
+  All five selected contracts validated and 21 existing contract
+  tests passed using `python3 tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml`
+  and `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_contracts.py -q`.
+  No applicable full regression claimed; maintainer must run
+  target suite three times and full suite in actual repository.
+
+#### Next action
+
+Publish this PATCH_READY checkpoint first against verified
+handoff HEAD `f063bd152e9018bf00536c9d0b7275b8d6e729ee`, verify
+exact development base and apply the test patch. In the maintainer
+checkout, execute the three target files three separate times:
+
+```sh
+.venv/bin/pytest -ra systems/dummy/tests/test_gaia_simulator.py systems/dummy/tests/test_gaia_client.py systems/dummy/tests/test_gaia_conformance.py
+.venv/bin/python tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
+.venv/bin/pytest -ra tests/test_contracts.py
+.venv/bin/pytest -ra
+git diff --check
+```
+
+Record full pytest summary, failures/skips and reasons, missing
+prerequisites if any (Chrome, NATS or other applicable services).
+Do not declare issue acceptance until the applicable full suite
+passes. No Task-6 code committed or pushed. After successful local
+verification stage exactly the two test paths, verify expected
+blobs, commit `Verify Gaia-inspired UDP conformance and transport faults`,
+push, independently verify commit, mark issue task 6 checked, record
+completion and obtain/verify next Task-7 checkpoint.
