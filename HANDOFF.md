@@ -218,16 +218,18 @@ action with a concrete verification criterion.
 - Default branch `main` remains
   [01318620d349912cc1c2a52bbcfb0c88b97ed185](https://github.com/marco-buttu/synqaro/commit/01318620d349912cc1c2a52bbcfb0c88b97ed185).
 - Development branch `fix-issue-68` is at
+  [e6a0689fc03f8de90a5bd0e0ca05dad9dba69463](https://github.com/marco-buttu/synqaro/commit/e6a0689fc03f8de90a5bd0e0ca05dad9dba69463),
+  `Add Gaia-inspired receiver implementation plan`. Verified one new commit
+  ahead of approval-record commit
   [c76666df0e30264b2b68e6d0390ad53f44d79456](https://github.com/marco-buttu/synqaro/commit/c76666df0e30264b2b68e6d0390ad53f44d79456),
-  approval-record commit `Record approved Gaia-inspired receiver hardware contract`.
-  It is exactly one commit ahead of the verified draft commit
+  zero behind; adds only the expected plan. The approval-record commit
+  is exactly one commit ahead of the verified draft commit
   [a68b769e57f1b5f7b1eec8fae09faa587cb563c9](https://github.com/marco-buttu/synqaro/commit/a68b769e57f1b5f7b1eec8fae09faa587cb563c9),
   zero behind, changing only the protocol and contract. The two remote
   blobs exactly match the validated approval patch's expected blobs.
 - [Issue #68](https://github.com/marco-buttu/synqaro/issues/68) is open.
-  First two checklist boxes checked, third still unchecked but approval
-  is complete and independently verified; maintainer should mark it.
-  No related open PR or production code exists.
+  First three checklist boxes checked; tasks 4–7 unchecked. No
+  production implementation has been committed.
 - Previous issue #66 closed, PR #67 merged; previous closure checkpoint
   [a86f1dd0de37abb99327731b3c19c5fa1017da79](https://github.com/marco-buttu/synqaro/blob/a86f1dd0de37abb99327731b3c19c5fa1017da79/HANDOFF.md).
   Receiver, Backend and Mount Devices already exist in Dummy.
@@ -235,7 +237,9 @@ action with a concrete verification criterion.
   draft/approval artifacts, exact decisions and validation history,
   is preserved at
   [f1f1010f3c081ae83711d778054e7b5d604b6937](https://github.com/marco-buttu/synqaro/blob/f1f1010f3c081ae83711d778054e7b5d604b6937/HANDOFF.md).
-  Do not reapply either committed patch.
+  The subsequent plan-ready checkpoint is preserved at
+  [b6047b8346cba573c8129124f0d34c577ad51682](https://github.com/marco-buttu/synqaro/blob/b6047b8346cba573c8129124f0d34c577ad51682/HANDOFF.md).
+  Do not reapply committed patches.
 
 ### Approved scope and decisions
 
@@ -278,8 +282,8 @@ approved documents are authoritative for exact behavior.
 | --- | --- |
 | 1 — Define and document the UDP-based communication protocol | `COMPLETED` |
 | 2 — Draft and validate the hardware contract | `COMPLETED` |
-| 3 — Obtain explicit hardware contract approval | `COMPLETED` (mark third issue checklist item) |
-| 4 — Implement the hardware simulator | `NOT_STARTED` |
+| 3 — Obtain explicit hardware contract approval | `COMPLETED` |
+| 4 — Implement the hardware simulator | `IN_PROGRESS` (start checkpoint; no implementation yet) |
 | 5 — Implement the hardware communication client | `NOT_STARTED` |
 | 6 — Implement and execute independent conformance and fault-injection tests | `NOT_STARTED` |
 | 7 — Document interface, design decisions and verification results | `NOT_STARTED` |
@@ -302,46 +306,67 @@ approved documents are authoritative for exact behavior.
   changes. See the preceding checkpoint for exact patch SHA-256
   and detailed verification.
 
-### Current administrative task — implementation plan (PATCH_READY)
+### Implementation plan (COMPLETED)
 
-Maintainer authorized proceeding with plan preparation after the
-approval commit. Prepared a proposed plan covering issue tasks 4–7
-in one new file, with exact internal APIs, tests, verification,
-review and acceptance gates. No production work started. The
-proposed public-to-Dummy Python API and module layout are plan
-decisions for review, not new shared Synqaro interfaces.
+The maintainer confirmed the application of the plan patch, and then
+confirmed completion of the commit/push after being explicitly asked
+to execute it if approving the plan. The remote commit and exact
+file blob were independently verified. The approved scope is the
+plan covering issue tasks 4–7; no production or shared-interface
+changes outside it. The issue's third checklist item is now checked.
 
-- Artifact: `issue-68-implementation-plan.patch`.
-- SHA-256: `f922989a498f15f74bb9a6062e8677a7d6eeb3d405642e1c8c16e6c48cf392bd`.
-- Target `fix-issue-68`, expected exact remote base
-  `c76666df0e30264b2b68e6d0390ad53f44d79456`.
-- Adds only `docs/superpowers/plans/2026-12-22-fictitious-gaia-receiver.md`,
-  expected blob `3a048f4ed2338eae2f6fe393ded8189441902c28`.
-  Its path and all proposed implementation/test paths were absent
-  from the inspected remote tree. The plan cites the approved inputs
-  and existing package, client, test and simulator precedents, defines
-  a standalone foreground module, typed client, independent wire
-  assertions and fault-delivery test harness. It explicitly maps
-  all 16 scenario IDs and covers the 14 requirements and eight errors.
-- Agent reviewed plan against the exact approved contract and
-  protocol, checked all 16 scenario IDs and eight error symbols
-  appear, compared path/interface consistency, applied the one-file
-  patch in an isolated reconstruction with the two exact approved
-  blobs verified; `git apply --check`, actual apply,
-  `git diff --cached --check`, exact plan bytes and sole added path
-  verified. That is documentation/patch validation, not behavioral
-  conformance. No full checkout or runtime test run is claimed.
-- The plan is not yet reviewed/committed on the remote. It must be
-  approved before production implementation. No expansion of
-  scope or edits to approved behavior authorized.
+- Plan:
+  [docs/superpowers/plans/2026-12-22-fictitious-gaia-receiver.md](https://github.com/marco-buttu/synqaro/blob/e6a0689fc03f8de90a5bd0e0ca05dad9dba69463/docs/superpowers/plans/2026-12-22-fictitious-gaia-receiver.md).
+  Blob `3a048f4ed2338eae2f6fe393ded8189441902c28`; verified expected
+  plan-only addition (458 lines).
+- Plan patch SHA-256
+  `f922989a498f15f74bb9a6062e8677a7d6eeb3d405642e1c8c16e6c48cf392bd`.
+  It was verified in the previous checkpoint against the approved
+  inputs, with a scenario/error coverage and plan consistency review.
+  The maintainer confirmed staged diff check and commit/push.
+  No runtime verification was applicable to this documentation-only
+  change.
 
-**Next action:** publish this handoff checkpoint first, then apply
-the plan patch on the clean development branch at the exact base,
-check the new plan blob and review it. Mark issue checklist task 3
-complete. After maintainer review, commit/push the plan, verify
-remote content and full SHA. Publish a separate task-4 IN_PROGRESS
-checkpoint on handoff at the resulting development SHA before
-writing tests/code for the standalone hardware simulator. Use the
-maintainer's manual patch/test/commit/push workflow. In later
-tasks retain the separate approval boundary for substantive
-contract/shared interface changes and final merge.
+### Current task — 4, hardware simulator (IN_PROGRESS)
+
+Development base: exact verified remote head
+`e6a0689fc03f8de90a5bd0e0ca05dad9dba69463` on `fix-issue-68`.
+Read the approved plan's Task 4, its global constraints, both
+approved documents, and applicable repository instructions in full.
+Follow the plan, including independent failing tests before
+production code and subsequent verification and review.
+
+Task 4 scope (only new Dummy paths):
+- `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/`:
+  `__init__.py`, `protocol.py`, `model.py`, `server.py`,
+  `__main__.py`.
+- `systems/dummy/tests/gaia_test_support.py` and
+  `systems/dummy/tests/test_gaia_simulator.py`.
+
+Implement the strict wire framing, atomic model with ten bias
+channels and exact error ordering, bounded FIFO peer/ID replay,
+local channel-fault controls, IPv4 UDP listener and explicit
+foreground launch/cleanup. No client implementation in task 4,
+no shared runtime/API changes, no production fault wire commands,
+no hardware traffic other than owned local simulated endpoints.
+
+First planned verification: write independent literal raw-wire
+tests for startup/identity, codes and enable state, board reads,
+malformed and oversized frames, argument/error priority, faults,
+replay/eviction/restart and multiple peers; run
+`.venv/bin/pytest -ra systems/dummy/tests/test_gaia_simulator.py`
+and establish expected red before introducing implementation.
+Then verify the CLI, socket release and full task tests, contract
+validation, independent review, and patch diff check. If the agent
+environment lacks pytest or checkout dependencies, record the
+actual limitation and use an available equivalent or the
+maintainer's reported exact local results; never treat absence of a
+prerequisite as a passing test. No tests or implementation have yet
+been started for this task.
+
+**Next action:** publish this start checkpoint on `handoff` and
+verify its remote commit/blob before implementing task 4. Then
+prepare and independently verify the task-4 patch against the
+exact development SHA, record the patch-ready checkpoint before
+the maintainer applies it, and follow the manual test/commit/push
+workflow. Keep later tasks unstarted until this one is verified.
