@@ -289,7 +289,7 @@ approved documents are authoritative for exact behavior.
 | 2 — Draft and validate the hardware contract | `COMPLETED` |
 | 3 — Obtain explicit hardware contract approval | `COMPLETED` |
 | 4 — Implement the hardware simulator | `COMPLETED` (remote commit and all seven blobs verified; mark fourth checklist box) |
-| 5 — Implement the hardware communication client | `IN_PROGRESS` (start checkpoint; no implementation yet) |
+| 5 — Implement the hardware communication client | `PATCH_READY` (validated patch; maintainer local verification and commit pending) |
 | 6 — Implement and execute independent conformance and fault-injection tests | `NOT_STARTED` |
 | 7 — Document interface, design decisions and verification results | `NOT_STARTED` |
 
@@ -444,60 +444,113 @@ All remain accurately scoped; no deferred review defects.
   is complete; mark issue checklist item 4. The full repository
   regression remains pending for issue acceptance.
 
-### Current task — 5, typed asynchronous UDP client (IN_PROGRESS)
+### Current task — 5, typed asynchronous UDP client (PATCH_READY)
 
 Development base: exact verified remote head
 `772433131d1bcdb03802d515c6b10ae411e88eaf` on `fix-issue-68`.
-The maintainer confirmed task-4 completion after being told the
-next phase is client implementation. Read task 5 of the approved
-plan, its global constraints, the approved protocol/contract and
-the actual task-4 implementation/test support. Follow the plan
-and the repository's manual workflow.
+The maintainer confirmed task-4 completion and the task-5 start
+checkpoint, published and independently verified before client work:
+[9ea98bd5df3c280943138c887c787d22caa4af1f](https://github.com/marco-buttu/synqaro/blob/9ea98bd5df3c280943138c887c787d22caa4af1f/HANDOFF.md).
+The approved plan and protocol govern behavior; this is verification
+evidence, not a new specification.
 
-Task 5 scope: add only
-- `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/client.py`
-- `systems/dummy/tests/test_gaia_client.py`
+#### Artifact and implemented scope
 
-Both paths absent from the verified tree. Reuse model-local
-`protocol.py` and existing test-owned `gaia_test_support.py`;
-production client must not import the server, model or shared
-Synqaro control stack. No shared-interface, GUI, Device, protocol
-or contract changes; no real hardware traffic. Full end-to-end
-transport fault conformance remains task 6.
+- Patch filename: `issue-68-task5-client.patch`.
+- SHA-256: `94e3f9209a74ef67cf14ef55e79aac4727cd99cefc6cbb66b70b74d89fcc2283`.
+- Target: `fix-issue-68` at the exact full development base above.
+- Only two new files (836 insertions), both absent from the
+  verified base tree. Expected Git blobs after application:
 
-Implement the approved typed asynchronous Python methods, explicit
-IPv4 unicast peer and owned nonblocking ephemeral UDP socket, one
-active exchange per instance, strict validation before send,
-fresh UUID4 hex request ID per admitted call, one transmission,
-fixed positive finite monotonic deadline (default 0.5 seconds),
-matching peer/ID and response grammar/command-specific decoding.
-No automatic retry. Preserve distinct input/busy/closed/remote/
-timeout/socket/protocol/cancellation errors and exact write
-outcomes not_sent, rejected, unknown; read errors do not claim a
-write outcome. Close is permanent/idempotent, aborts local active
-exchange and releases socket; cancellation preserves asyncio
-semantics. Explicit reopen recovers failed socket only, never
-replays a pending write. See exact signatures and all planned
-requirements in Task 5; software behavior is governed by the
-approved specification, not this summary.
+  | Repository-relative path | Blob SHA |
+  | --- | --- |
+  | `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/client.py` | `47dc043fbad80e992b2e1d7f43f4e678282a3664` |
+  | `systems/dummy/tests/test_gaia_client.py` | `5468ebeb33eeb5c105efd2c88fb4a81b7177b452` |
 
-First planned verification: independent scripted UDP peer tests
-with literal captured request/reply bytes, all twelve typed methods,
-invalid input/no transmission, all eight remote errors, malformed
-and matching invalid payloads, wrong peers/IDs, one active request,
-deadline/no retransmit, socket failure, cancellation, close and
-reopen. Run
-`.venv/bin/pytest -ra systems/dummy/tests/test_gaia_client.py`
-to establish expected red before writing implementation. Execute
-target client and simulator tests, contract checks, independent
-review and isolated patch validation. If pytest or full checkout
-dependencies are unavailable in the agent environment, report
-the limitation and use compatible unittest tests or maintainer
-verification; do not claim an unexecuted test passed.
+- Twelve typed async methods, exact local argument validation,
+  configured IPv4 unicast peer, owned nonblocking ephemeral UDP
+  socket, no discovery/handshake, one admitted exchange and
+  one transmission, UUID4 request IDs, fixed monotonic deadline
+  including send, complete-datagram peer/ID correlation and
+  command-specific validation. All eight exact remote error pairs,
+  distinct failure/cancellation classes, correct write-outcome
+  metadata; no retry or implicit reconnection. Explicit failed-socket
+  reopen, permanent idempotent close, cancellation cleanup.
+  A temporary local route probe without SO_BROADCAST checks
+  kernel-directed broadcast classification without sending any
+  datagram; verified on Linux, other OS behavior unverified.
+- Client reuses only the model-local wire codec, not the simulator
+  server/model or shared control stack. Test-owned literal UDP peer
+  is independent of production codec and simulator execution.
+  No approved contract/protocol, Device, GUI, interface, registry
+  or shared infrastructure changes. No real hardware traffic;
+  full end-to-end delivery fault conformance remains task 6.
 
-**Next action:** publish this combined task-4 completion/task-5
-start checkpoint on handoff and independently verify its remote
-commit/blob before writing client code/tests. Mark task 4 checked
-in issue #68. Follow mandatory separate PATCH_READY checkpoint
-and local test/commit/push steps before task 6. No client code or
-tests have yet been started.
+#### Independent review and verification evidence
+
+- Isolated reconstruction of 26 relevant files verified against
+  exact remote tree blobs (including seven task-4 files); no full
+  checkout or maintainer checkout mutation. Confirmed both new
+  paths absent from the remote base. The synthetic local Git
+  commit is not the remote SHA.
+- Python 3.12.16/Linux. pytest unavailable in agent environment
+  (`No module named pytest`); tests are stdlib unittest
+  compatible with repository pytest collection.
+- TDD: first wrote 14 independent scripted-peer cases. Expected
+  red: all failed at the setup import because the client did
+  not exist. Implemented client; all 14 client and 16 existing
+  simulator cases passed.
+- A fresh independent read-only reviewer ran all 30 tests and
+  identified an Important lifecycle defect: external cancellation
+  pending before admission could be mistaken for local close
+  when both occurred concurrently. Added deterministic failing
+  regression for the race plus two coverage cases (local close
+  before send and timeout during suspended send). The race test
+  reproduced the original erroneous GaiaClosedError. Fixed by
+  independently awaiting inner-task completion, distinguishing
+  caller cancellation from cancelled inner task, explicitly
+  cancelling/awaiting owned task on external cancellation and
+  allowing pending cancellation before transmission. All 17
+  client and 16 simulator cases then passed.
+- The same independent reviewer re-reviewed the corrected
+  staged diff, independently ran all 33 Gaia tests with
+  ResourceWarning promoted to error (3.988 s, OK), and checked
+  staged whitespace. Approved the correction and final diff;
+  no remaining important or blocking findings. No reviewer
+  writes or scope expansion.
+- Fresh clean copy of reconstructed base: patch apply check
+  with whitespace errors enabled, application, exact staged
+  diff/patch byte comparison and staged diff check passed.
+  Two expected additions only. Fresh verification on applied bytes:
+  ```sh
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=systems/dummy/src:systems/dummy/tests python3 -W error::ResourceWarning -m unittest discover -s systems/dummy/tests -p 'test_gaia_*.py' -v
+  python3 tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
+  PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p test_contracts.py -q
+  ```
+  **33 Gaia tests passed** (4.037 s; 17 client, 16 simulator),
+  **five contracts validated**, **21 existing contract tests
+  passed** (1.084 s); no failures or skips in these runs.
+  No full regression or browser tests here, no physical
+  verification, and no task-6 fault-conformance claim.
+
+#### Next action
+
+Publish this handoff checkpoint against verified handoff HEAD
+`9ea98bd5df3c280943138c887c787d22caa4af1f` before applying the
+implementation patch; verify exact development base and apply in
+the maintainer's clean checkout. Run:
+
+```sh
+.venv/bin/pytest -ra systems/dummy/tests/test_gaia_client.py systems/dummy/tests/test_gaia_simulator.py tests/test_contracts.py
+.venv/bin/python tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
+git diff --check
+```
+
+Await maintainer confirmation. No code committed or pushed yet.
+After successful local verification, stage exactly the two new
+paths, verify expected blobs, commit
+`Implement typed Gaia-inspired UDP communication client`, push,
+and independently verify the remote commit and issue checklist.
+Mark task 4 checked in issue #68 (still unchecked as of this
+checkpoint); mark task 5 only after its successful completion.
+Then record task-5 completion before proceeding to task 6.
