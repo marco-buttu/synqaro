@@ -220,12 +220,19 @@ action with a concrete verification criterion.
   seven task boxes unchecked and no comments at this checkpoint.
 - Default branch `main` is at
   [d0f363a015eb50e2a4af53e4272fe685c67b50fa](https://github.com/marco-buttu/synqaro/commit/d0f363a015eb50e2a4af53e4272fe685c67b50fa).
-  Development branch `fix-issue-70` was created by the maintainer
-  and independently verified at that exact main SHA, before draft work.
-  The task-1 start checkpoint was published at
-  [24f3476ebfac6de2efb508e3f4add881bf0c9896](https://github.com/marco-buttu/synqaro/blob/24f3476ebfac6de2efb508e3f4add881bf0c9896/HANDOFF.md);
-  its blob matched the exact prepared patch.
-  Issue #70 and its empty comment list were rechecked; scope unchanged.
+  Development branch `fix-issue-70` is at
+  [aa4e4b9bb16e90ce6d0266fcde847f31b795cfa9](https://github.com/marco-buttu/synqaro/commit/aa4e4b9bb16e90ce6d0266fcde847f31b795cfa9),
+  `Draft Gaia-inspired receiver Device design`. Exactly one commit
+  ahead of main, zero behind, single expected 607-line document
+  addition with verified blob `7ac6d84af99a278b1271df53982bd8e0bf836c7a`.
+  The task-1 draft-ready checkpoint was published at
+  [3c23ce9219074435d165d967b955c97e6e18d2d1](https://github.com/marco-buttu/synqaro/blob/3c23ce9219074435d165d967b955c97e6e18d2d1/HANDOFF.md);
+  exact blob verified. Issue #70 is open; all boxes currently unchecked.
+  Marco Buttu (marco-buttu) approved exact revision 0.1 and the
+  documented scope at that draft commit on 2026-12-23 06:43:58 UTC,
+  [approval comment](https://github.com/marco-buttu/synqaro/issues/70#issuecomment-7982660118).
+  Author, commit, revision and scope independently verified; no
+  shared infrastructure or public interface change authorized.
 - Previous issue [#68](https://github.com/marco-buttu/synqaro/issues/68)
   closed; [PR #69](https://github.com/marco-buttu/synqaro/pull/69)
   merged; all fourteen added blobs independently matched the reviewed
@@ -300,7 +307,7 @@ and applicable directory-specific instructions before designing.
 
 | Issue task | Status |
 | --- | --- |
-| 1 — Define and approve the Device design | `PATCH_READY` (draft; approval pending) |
+| 1 — Define and approve the Device design | `PATCH_READY` (design approved, plan and approval-record patch ready for review/publication) |
 | 2 — Implement Device configuration and lifecycle | `NOT_STARTED` |
 | 3 — Implement typed commands, state and health reporting | `NOT_STARTED` |
 | 4 — Handle communication failures and unknown write outcomes | `NOT_STARTED` |
@@ -308,81 +315,60 @@ and applicable directory-specific instructions before designing.
 | 6 — Verify standalone and multi-Device operation | `NOT_STARTED` |
 | 7 — Document the implementation and architectural findings | `NOT_STARTED` |
 
-### Task 1 — Design draft (PATCH_READY; not approved)
+### Task 1 — Approved design and implementation plan (PATCH_READY)
 
-The proposed design is revision 0.1, prepared against the exact
-verified main/development base above. This is a documentation-only
-candidate, not a new hardware contract, shared-interface approval,
-or implementation plan.
+The exact design revision 0.1 has been approved in issue #70.
+The draft was committed and verified on the development branch.
+The previous draft-ready checkpoint linked above preserves the
+patch details, independent design review and decision history.
+No change in hardware behavior, public API, scope or the proposed
+Device design is made by the approval-record metadata update.
 
-- Patch filename: `issue-70-device-design-draft.patch`.
-- SHA-256: `e8b489c10889eadea4a54e01f45445d3027c651ded92d7cd51e2cbefabe7de37`.
-- Target: `fix-issue-70` at
-  `d0f363a015eb50e2a4af53e4272fe685c67b50fa`.
-- Single new document:
-  `systems/dummy/docs/fictitious_gaia_receiver_device_design.md`.
-  Path absent from actual remote base (verified 404). Expected
-  Git blob `7ac6d84af99a278b1271df53982bd8e0bf836c7a`, 607 inserted lines.
-  No other files. Exact sources and blob evidence recorded in
-  section 10 of the draft; required instructions, contract, protocol,
-  existing Device mechanisms and implementation evidence were refreshed
-  at the base. No applicable nested AGENTS.md found along the checked
-  source/document paths.
-- Verification: isolated reconstruction of the absent-file baseline;
-  whitespace-error apply check, application, staged diff check,
-  byte-for-byte staged patch and resulting document comparison, and
-  blob equality all passed in a fresh clean reconstruction. Synthetic
-  local commit is not a remote commit. No implementation code or
-  behavioral tests written or run for #70; this patch is design only.
-- Independent builder review found no blocking contract or interface
-  incompatibility. Addressed concrete questions about atomic read/write
-  effects and latch before releasing the single UDP exchange, exact
-  property tokens, non-atomic observation groups, fair polling under
-  sustained HTTP access, reserved unsent operations and bounded
-  shutdown, and the effect of delayed duplicates after replay expiry.
-  The proposed solution is not a verification result.
+- Patch filename: `issue-70-implementation-plan.patch`.
+- SHA-256: `6a7c4f0941f9758bcfb1a88bd4b9597cd39617002bb97673ba256d3ea044299c`.
+- Target `fix-issue-70` at exact approved draft commit
+  `aa4e4b9bb16e90ce6d0266fcde847f31b795cfa9`.
+- Exactly two documentation changes:
 
-### Key proposed decisions requiring maintainer approval
+  | Path | Expected resulting blob |
+  | --- | --- |
+  | `systems/dummy/docs/fictitious_gaia_receiver_device_design.md` (approval metadata only) | `b47a8f2c8bad226ab34069a18209dd77250f9eaa` |
+  | `docs/superpowers/plans/2026-12-23-gaia-receiver-device.md` (new 648-line plan) | `4a9d157a580869247ce43db5d93d905d97458292` |
 
-- Category `receiver`, hardware model `fictitious_gaia_receiver`;
-  standalone model-specific Device provisioning/foreground module
-  with explicit private loopback UDP endpoint; existing simulator
-  and its management/CLI remain independent and unchanged.
-  Reuse shared configuration/publication/logging/registry as is.
-  No common API, framework, client or hardware changes proposed.
-- Typed per-channel integer codes 0–1023, Boolean enable state,
-  simulated current (mA), independent reference voltage (V) and
-  ADC temperature (Cel); no raw-code-to-voltage conversion. These
-  physical units are proposed Dummy conventions, not framework defaults.
-  Individual observations, no invented acquisition timestamp,
-  no atomic bulk sampling. Separate passive HTTP state and NATS
-  publication; read freshness and validity as agreed.
-- One active UDP exchange; explicit operation UUIDs, no implicit
-  modifying queue/retry, verified ACK means applied at execution
-  but is not a read sample. Prioritise reserved write after a bounded
-  read, preserve periodic fairness and separate status/readiness.
-- Timeout/missing valid evidence after possible send leaves operation
-  unknown. Block further writes to that channel for the Device
-  session; unaffected-channel writes and reads may continue after
-  revalidation. Readback and socket reopen do not prove original
-  execution or cessation and never clear the latch. No public
-  cancellation/clearance or durable quarantine. Explicitly document
-  simulator-only operator recovery via a freshly isolated distinct
-  endpoint and new Device session, not restart against a potentially
-  affected endpoint. No physical safety, ordering or exactly-once claim.
-- Real UDP fault, independent Device process/coexistence, NATS/registry
-  outage and existing default-regression verification later. No
-  GUI or real-installation scope. Implementation decisions and
-  verification criteria in the draft; none approved merely by
-  publication.
+  Verified design input blob as above, new plan path absent on
+  exact remote base. Plan maps one-to-one to issue tasks 2–7:
+  configuration/lifecycle, typed observations/commands,
+  transport faults/uncertainty, NATS/registry, mixed-process
+  and full default regression, and documentation/fit assessment.
+  Each task has concrete file paths, interfaces, independent
+  test assertions, red/green checks, and review/commit gate.
+  Protective outcome classification and channel inhibition are
+  mandatory from Task 3, not deferred to Task 4.
+- Self-review against approved design sections 1–10, values,
+  actual client and common mechanisms and existing helper/test
+  paths. Resolved plan inconsistencies and checked all six issue
+  implementation tasks have concrete checks, including strict
+  validation, fair scheduling, atomic write outcome updates,
+  uncertain writes/recovery/close, independent NATS/registry and
+  actual mixed-protocol processes. No shared abstraction or
+  dependency change proposed.
+- Applied to clean isolated reconstruction containing exact
+  approved design blob and absent plan path. Whitespace-error
+  application check, application, exact resulting file bytes,
+  staged diff/patch byte comparison and staged diff check passed.
+  Only these two docs (659 insertions, four deletions). Synthetic
+  local commit is not remote Git SHA. No implementation or test
+  experiments have been performed for this plan-only change.
 
-**Next action:** publish this handoff checkpoint, then apply and
-commit the documentation-only draft on the verified development
-branch. Independently verify the remote commit is exactly one
-commit ahead, only the expected document added with exact blob,
-and issue checklist remains unchanged. Present the exact draft
-revision to the maintainer for explicit approval, recorded in
-issue #70 (author/revision/scope/commit). If changes requested,
-revise draft before approval. Do not begin implementation planning
-or behavior changes until the design is approved; then prepare the
-plan and record its gate. No merge authorization.
+### Current gate and next action
+
+The maintainer publishes this handoff checkpoint, then applies and
+commits the plan/approval patch on the verified development branch.
+Read the plan and confirm its scope and task decomposition; verify
+remote one-commit comparison, both exact blobs and issue status.
+Mark issue task 1 complete once plan publication/approval is
+confirmed. The established execution workflow remains maintainer-run
+patch/test/commit/push with independent review at task boundaries.
+Do not begin task 2 until the approved plan commit and new
+IN_PROGRESS handoff checkpoint are independently verified. No merge
+or framework/interface change authorized.
