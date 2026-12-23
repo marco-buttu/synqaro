@@ -1,7 +1,13 @@
-# Fictitious Gaia receiver Device — proposed design
+# Fictitious Gaia receiver Device — approved design
 
 **Issue:** [#70](https://github.com/marco-buttu/synqaro/issues/70).
-**Revision:** 0.1, proposed; not approved.
+**Revision:** 0.1, approved 2026-12-23.
+**Approval:** Marco Buttu (marco-buttu), 2026-12-23 06:43:58 UTC,
+[issue #70 approval comment](https://github.com/marco-buttu/synqaro/issues/70#issuecomment-7982660118),
+exact reviewed commit [aa4e4b9bb16e90ce6d0266fcde847f31b795cfa9](https://github.com/marco-buttu/synqaro/commit/aa4e4b9bb16e90ce6d0266fcde847f31b795cfa9).
+Approved scope is the design as documented at that revision, without
+changes to shared infrastructure or public interfaces. No behavior
+has changed in this approval metadata update.
 **Scope:** Dummy only. The current hardware contract and wire protocol
 remain approved and unchanged. This document proposes Device policy,
 not new hardware guarantees or common framework rules.
@@ -601,7 +607,8 @@ tokens, non-atomic groups, fair periodic scheduling, shutdown of a
 reserved unsent write and delayed duplicates after replay eviction.
 
 No implementation or tests have yet been added or executed for
-#70. This proposed design must be approved by the maintainer,
-including the proposed unit conventions, standalone runner and
+#70. The maintainer approved the exact revision and its documented
+scope, including the unit conventions, standalone runner and
 unknown-write containment/recovery limit. Approval enables a
 detailed implementation plan, not a shared-infrastructure change.
+Review and authorize the plan before implementation.
