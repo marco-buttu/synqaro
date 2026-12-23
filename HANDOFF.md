@@ -211,130 +211,145 @@ completed implementation commit, current task/status, approved inputs,
 artifact details, verification evidence, open decisions/blockers, and the next
 action with a concrete verification criterion.
 
-## 4. Current checkpoint — 2026-12-22
+## 4. Current checkpoint — 2026-12-23
 
-### Verified remote state — issue closed
+### Verified remote state
 
+- Active issue: [#70 — Implement the Gaia-inspired receiver Device](https://github.com/marco-buttu/synqaro/issues/70).
+  Created by the maintainer following the proposed scope; open with all
+  seven task boxes unchecked and no comments at this checkpoint.
 - Default branch `main` is at
   [d0f363a015eb50e2a4af53e4272fe685c67b50fa](https://github.com/marco-buttu/synqaro/commit/d0f363a015eb50e2a4af53e4272fe685c67b50fa).
-  [PR #69](https://github.com/marco-buttu/synqaro/pull/69),
-  "Implement and verify a Gaia-inspired UDP receiver", is merged
-  and closed; the maintainer confirmed the merge. GitHub independently
-  reports the same merge commit. No PR discussion or review comments
-  were returned.
-- [Issue #68](https://github.com/marco-buttu/synqaro/issues/68) is closed;
-  all seven task boxes are checked. All seven tasks are `COMPLETED`.
-- Former development branch `fix-issue-68` no longer resolves and
-  is absent from remote branch search. Its final reviewed head was
-  [e401e1f688122a65524f24ae684b3f55ed1bea83](https://github.com/marco-buttu/synqaro/commit/e401e1f688122a65524f24ae684b3f55ed1bea83).
-  Comparing that head with the merge commit shows one commit ahead,
-  zero behind and no file differences. All 14 added Git blobs on
-  the merge commit match the independently verified development
-  blobs. Relative to previous main
-  `01318620d349912cc1c2a52bbcfb0c88b97ed185`, the issue added
-  14 files (4115 insertions, no deletions), exclusively within
-  the approved plan, protocol, contract, verification documentation,
-  standalone Dummy hardware implementation and tests.
-- No active issue, development branch, or uncommitted implementation
-  patch remains in this checkpoint. No new issue or architecture
-  change has been selected or authorized. The maintainer's local
-  checkout status is not inferred from remote state.
+  Planned development branch `fix-issue-70` must be created and pushed
+  from that exact SHA in the maintainer's checkpoint application block.
+  Remote branch search found no such branch before this block. Verify
+  the actual remote head after publication before starting design work.
+- Previous issue [#68](https://github.com/marco-buttu/synqaro/issues/68)
+  closed; [PR #69](https://github.com/marco-buttu/synqaro/pull/69)
+  merged; all fourteen added blobs independently matched the reviewed
+  development head. The exact previous closure checkpoint, including
+  approval, source/commit and verification history, is
+  [542fdc6db43ac6c3386a48b5125f6c4a78eb451c](https://github.com/marco-buttu/synqaro/blob/542fdc6db43ac6c3386a48b5125f6c4a78eb451c/HANDOFF.md).
+  Reported full default regression: 1331 passed, three opt-in
+  installation tests skipped, one warning, 281.98 s. No physical
+  hardware or Device integration verification was claimed for #68.
 
-### Completed scope and durable inputs
+### Scope selected by the maintainer
 
-The maintainer selected issue #68 to exercise an independent hardware
-communication protocol before coordinating multiple Devices or adding a
-State Service. This is fictitious receiver hardware inspired by the
-DISCOS Gaia simulator, not a reproduction of physical Gaia firmware.
-The maintainer approved contract and protocol revision 0.1
-(wire version 1) in the
-[approval comment](https://github.com/marco-buttu/synqaro/issues/68#issuecomment-7944014427).
-The standalone IPv4 UDP simulator and typed asynchronous client are
-implemented in Dummy; no shared framework, Device, GUI, installation,
-registration or management interface was changed.
+Integrate the fictitious Gaia-inspired receiver in Dummy with the
+existing public Device interface and approved UDP communication client.
+Keep model-specific hardware details inside the Device. Keep the
+UDP simulator independently managed, and exclude GUI changes.
+Any change to shared infrastructure, public interfaces or the approved
+hardware contract requires a separately approved proposal. Do not
+assume physical Gaia compatibility.
 
-Read the current authoritative inputs on main:
+### Authoritative inputs and preliminary fit assessment
 
-- [Protocol](https://github.com/marco-buttu/synqaro/blob/main/systems/dummy/docs/fictitious_gaia_receiver_protocol.md).
-- [Hardware contract](https://github.com/marco-buttu/synqaro/blob/main/systems/dummy/contracts/models/fictitious_gaia_receiver.yaml).
-- [Approved implementation plan](https://github.com/marco-buttu/synqaro/blob/main/docs/superpowers/plans/2026-12-22-fictitious-gaia-receiver.md).
-- [Operation and verification record](https://github.com/marco-buttu/synqaro/blob/main/systems/dummy/docs/fictitious_gaia_receiver_verification.md),
-  final blob `4614d259c3db6fc9d963e9355bd0329b009f1f16`.
-  The document covers launch/cleanup, a runnable client example,
-  the twelve commands, errors, transport semantics, differences from
-  Gaia, requirement-to-test traceability and verification limits.
-- Hardware package:
-  `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/`.
-  Independent tests: `systems/dummy/tests/test_gaia_{simulator,client,conformance}.py`.
+All the following references were consulted at the exact main base
+above during the initial read-only assessment. Recheck current sources
+and applicable directory-specific instructions before designing.
 
-### Completed tasks and evidence
+- `AGENTS.md`, `README.md`, `docs/ai_project_context.md`,
+  `docs/hardware_integration_workflow.md`, `docs/hardware_contract.md`,
+  `contracts/README.md`, `contracts/schema-v1.json`.
+- `docs/device.md` (blob `f88bcd796fba6da94647e7546bb02c4eaf48e8e7`),
+  `docs/device_public_interface.md` (blob
+  `9396b62d98af811b77008b70305795796ab3ccd4`),
+  `docs/control_system_separation.md`,
+  `docs/control_system_installation.md`, `docs/device_registry_design.md`,
+  `docs/device_registry.md`, and the applicable Dummy Device
+  design/implementation conventions.
+- Approved [hardware contract revision 0.1](https://github.com/marco-buttu/synqaro/blob/d0f363a015eb50e2a4af53e4272fe685c67b50fa/systems/dummy/contracts/models/fictitious_gaia_receiver.yaml)
+  (blob `f54a98cf296d0f43faf625758939c4058613cf32`),
+  [protocol revision 0.1, wire version 1](https://github.com/marco-buttu/synqaro/blob/d0f363a015eb50e2a4af53e4272fe685c67b50fa/systems/dummy/docs/fictitious_gaia_receiver_protocol.md)
+  (blob `f4168fe2e40f3148da5cd87adc6fc08491fff423`),
+  [operation and verification record](https://github.com/marco-buttu/synqaro/blob/d0f363a015eb50e2a4af53e4272fe685c67b50fa/systems/dummy/docs/fictitious_gaia_receiver_verification.md)
+  (blob `4614d259c3db6fc9d963e9355bd0329b009f1f16`).
+  Exact approval recorded in
+  [issue #68 comment](https://github.com/marco-buttu/synqaro/issues/68#issuecomment-7944014427).
+  That approval covered hardware behavior, not the Device design.
+- Model-local typed client:
+  `systems/dummy/src/synqaro_dummy/hardware/fictitious_gaia_receiver/client.py`
+  (blob `47dc043fbad80e992b2e1d7f43f4e678282a3664`).
+  One active call per instance, one send attempt, no automatic retry;
+  a matching validated ACK confirms execution, a rejected write did
+  not change state, and an attempted write lacking terminal evidence
+  is unknown. A fresh read cannot attribute execution or exclude a
+  subsequently delivered delayed request. No hardware cancellation,
+  boot identity, acquisition timestamp, or bulk atomic read exists.
+- Existing reusable Device storage, publication, logging and
+  registration components are not tied to the hardware wire protocol
+  (`src/synqaro/device/`, Dummy `devices/publication.py` and
+  `devices/discovery.py`). Existing receiver state and operations
+  use default-protocol descriptors, boot IDs, status and evidence;
+  do not force those assumptions onto Gaia.
+- Concrete operational limitation: Dummy's `devices/cli.py` resolves a
+  named registered simulator via `simquaro.configuration.ConfigStore`;
+  `src/simquaro/config.py` requires a registered model, and the
+  existing `src/simquaro/worker.py` and `server.py` use the default
+  protocol's TCP server. Separate Device provisioning/foreground
+  launch with an explicit private UDP endpoint is a candidate
+  approach for #70, to be designed and approved. It avoids a fake
+  TCP bridge and leaves the common simulator manager unchanged.
+  The scope does not authorize a simulator-manager redesign.
+
+### Task status
 
 | Issue task | Status |
 | --- | --- |
-| 1 — Define and document the UDP-based communication protocol | `COMPLETED` |
-| 2 — Draft and validate the hardware contract | `COMPLETED` |
-| 3 — Obtain explicit hardware contract approval | `COMPLETED` |
-| 4 — Implement the hardware simulator | `COMPLETED` |
-| 5 — Implement the hardware communication client | `COMPLETED` |
-| 6 — Implement and execute independent conformance and fault-injection tests | `COMPLETED` |
-| 7 — Document interface, design decisions and verification results | `COMPLETED` |
+| 1 — Define and approve the Device design | `IN_PROGRESS` |
+| 2 — Implement Device configuration and lifecycle | `NOT_STARTED` |
+| 3 — Implement typed commands, state and health reporting | `NOT_STARTED` |
+| 4 — Handle communication failures and unknown write outcomes | `NOT_STARTED` |
+| 5 — Integrate NATS publication and Device registry | `NOT_STARTED` |
+| 6 — Verify standalone and multi-Device operation | `NOT_STARTED` |
+| 7 — Document the implementation and architectural findings | `NOT_STARTED` |
 
-Development commits, verified before merge:
+### Task 1 — Design (in progress)
 
-- Draft: `a68b769e57f1b5f7b1eec8fae09faa587cb563c9`.
-- Approval record: `c76666df0e30264b2b68e6d0390ad53f44d79456`.
-- Plan: `e6a0689fc03f8de90a5bd0e0ca05dad9dba69463`.
-- Simulator: `772433131d1bcdb03802d515c6b10ae411e88eaf`.
-- Client: `3e57f8a62fd0c1a1c781bbeff5dea0c8263134c7`.
-- Conformance: `2d4307dbfeb319596fbed52aec51da796bfb4802`.
-- Verification documentation: `e401e1f688122a65524f24ae684b3f55ed1bea83`.
+No implementation or behavioral tests have been written for #70.
+The issue scope is agreed, but specific Device policies and the
+design are not yet approved. After verifying branch/checkpoint
+publication, prepare a focused, versioned design and review it against
+the authoritative hardware contract, public Device interface,
+existing reusable components and the real code paths.
 
-The maintainer reported the full default regression after Task 6:
-**1331 passed, 3 skipped, 1 warning, 281.98 s**.
-The three opt-in real pip/venv installation cases were not run;
-warning details were not supplied. Maintainer environment:
-Python 3.12.12, `Linux-6.8.0-139-generic-x86_64-with-glibc2.39`.
-Agent's independent isolated checks used Python 3.12.16 on
-`Linux-6.18.64-x86_64-with-glibc2.41` with owned loopback UDP
-sockets: 42 Gaia tests passed on each of three runs, 21 existing
-contract tests passed, and five contracts validated. The exact
-documented client example was executed against the standalone
-simulator with an ephemeral endpoint, exact output and clean
-SIGINT shutdown/port release; requirement traceability was
-independently reviewed. No new full regression was run after
-the documentation-only commit or the content-identical merge.
-No real installation, physical hardware, or Receiver Device
-integration verification is claimed.
+Address the following in the draft:
 
-The earlier detailed task checkpoints, source evidence, artifact
-checksums, approvals, reviews and verification steps remain in
-handoff history, including the
-[Task 7 patch-ready checkpoint](https://github.com/marco-buttu/synqaro/blob/3bc67b6c3cf70d7323f9c375cf1f6b438789b3be/HANDOFF.md)
-and the
-[Task 6 completion/Task 7 start checkpoint](https://github.com/marco-buttu/synqaro/blob/6e5c1f6ca489a937310b441af2065566b769b720/HANDOFF.md).
-The previous issue #66 closure is preserved at
-[a86f1dd0de37abb99327731b3c19c5fa1017da79](https://github.com/marco-buttu/synqaro/blob/a86f1dd0de37abb99327731b3c19c5fa1017da79/HANDOFF.md).
-Do not reapply any merged issue #68 patches.
+- Identity/category and explicit typed properties/commands: per-channel
+  drain/gate raw codes (integers 0–1023), enable state and simulated
+  current; independent indexed reference voltage and ADC temperature.
+  Propose system units (mA, V, Cel; raw codes are not voltages),
+  strict inputs, per-observation quality and provenance, no unsupported
+  RF, reset, calibration or simulator fault-control capabilities.
+- Private endpoint and per-instance JSON configuration, provisioning,
+  standalone process lifecycle, identity validation, health/readiness,
+  scheduling and coordinated access to the single UDP client.
+- Separate public operation UUID and wire request ID; atomic admission,
+  bounded retention, cancellation refusal, error categories, no
+  modifying replay, uncertainty and safe recovery. Specify whether and
+  how conflicting writes are blocked after an unknown outcome; do not
+  infer safe cessation from a later read or socket reopen. No physical
+  safety or timestamp guarantees.
+- Common passive state/health/configuration/operation APIs and
+  publication, non-atomic individual observations, independent
+  acquisition/publication, NATS and registry outage/recovery behavior,
+  existing configuration/storage/registration/publication reuse.
+- Explicit verification matrix, including malformed/late/lost replies,
+  duplicate admission, delayed writes, recovery, isolation, multiple
+  Devices and regression against existing behavior. Record remaining
+  operational limits; no real hardware, GUI or shared-manager changes.
 
-### Next decision — maintainer approval required
+Deliver a design document with exact source revisions, alternatives,
+recommendation, explicit open decisions, scoped verification criteria
+and independent review. Obtain explicit maintainer approval before
+preparing the implementation plan or changing behavior. If a shared
+interface or framework gap is found, propose it separately and pause
+dependent work.
 
-Issue #68 establishes that the independently defined UDP hardware
-communication can be implemented and verified without changing
-shared infrastructure. It does not establish that the existing
-Device integration, configuration or lifecycle is protocol-independent.
-
-A useful next candidate is to evaluate and then, if explicitly
-approved, integrate a Device for the fictitious Gaia receiver within
-Dummy using existing public Device interfaces. First inspect the
-existing Receiver Device, configuration and runtime management
-contracts; determine how typed hardware operations, errors and
-unknown write outcomes, explicit endpoints and simulator lifecycle
-can be integrated. Report any concrete incompatibility before
-proposing a change. Obtain separate maintainer approval for changes
-to shared infrastructure, public interfaces, or the agreed scope.
-This is a proposal, not a selected or authorized implementation task.
-
-**Next action:** verify that this merge/closure checkpoint was
-published on the dedicated handoff branch, then wait for the
-maintainer to select a new issue. No new code or experiments before
-authorization. Do not merge handoff into main.
+**Next action:** the maintainer creates the development branch from
+the verified main SHA and publishes this handoff-only checkpoint; the
+agent verifies both remote heads and the exact checkpoint blob before
+drafting the design. No implementation patch or new test result exists
+yet. Do not merge handoff into main.
