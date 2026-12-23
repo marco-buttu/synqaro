@@ -2,9 +2,9 @@
 
 from datetime import datetime, timezone
 import time
-from typing import Generic, Literal, TypeVar
+from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Timing
 
@@ -20,6 +20,51 @@ class Observation(BaseModel, Generic[T]):
     acquired_at: Literal[None] = None
     received_at: str | None = None
     reason: str | None = "NOT_ACQUIRED"
+
+
+Code = Annotated[int, Field(strict=True, ge=0, le=1023)]
+ChannelIndex = Annotated[int, Field(ge=1, le=10)]
+BoardIndex = Annotated[int, Field(ge=1, le=2)]
+
+
+class CodeObservation(Observation[Code]):
+    pass
+
+
+class EnabledObservation(Observation[bool]):
+    pass
+
+
+class CurrentObservation(Observation[Literal[0, 25]]):
+    value: Literal[0, 25] | None = Field(default=None, json_schema_extra={"x-unit": "mA"})
+
+
+class VoltageObservation(Observation[Literal[2.5, 5.0]]):
+    value: Literal[2.5, 5.0] | None = Field(default=None, json_schema_extra={"x-unit": "V"})
+
+
+class TemperatureObservation(Observation[Literal[32, 34]]):
+    value: Literal[32, 34] | None = Field(default=None, json_schema_extra={"x-unit": "Cel"})
+
+
+class IndexedCode(CodeObservation):
+    index: ChannelIndex
+
+
+class IndexedEnabled(EnabledObservation):
+    index: ChannelIndex
+
+
+class IndexedCurrent(CurrentObservation):
+    index: ChannelIndex
+
+
+class IndexedVoltage(VoltageObservation):
+    index: BoardIndex
+
+
+class IndexedTemperature(TemperatureObservation):
+    index: BoardIndex
 
 
 class Sample(Generic[T]):
@@ -87,13 +132,19 @@ class Status(BaseModel):
     current_fault_channels: tuple[int, ...] = ()
     last_known_fault_channels: tuple[int, ...] = ()
     write_inhibited_channels: tuple[int, ...] = ()
-    unresolved_operation_ids: dict[int, str] = {}
+    unresolved_operation_ids: dict[int, str] = Field(default_factory=dict)
 
 
 class Snapshot(BaseModel):
     session_id: str
     configuration_revision: int
     status: Status
+    drain_code: tuple[IndexedCode, ...]
+    gate_code: tuple[IndexedCode, ...]
+    enabled: tuple[IndexedEnabled, ...]
+    drain_current: tuple[IndexedCurrent, ...]
+    reference_voltage: tuple[IndexedVoltage, ...]
+    adc_temperature: tuple[IndexedTemperature, ...]
 
 
 class SystemClock:

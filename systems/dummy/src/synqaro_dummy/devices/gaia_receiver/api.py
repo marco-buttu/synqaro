@@ -1,9 +1,10 @@
 """Initial typed passive HTTP interface and atomic timing updates."""
 
 from contextlib import asynccontextmanager
-from uuid import uuid4
+from typing import Annotated
+from uuid import UUID, uuid4
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Path, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -13,8 +14,16 @@ from starlette.exceptions import HTTPException
 from synqaro.device.configuration import decode_configuration
 
 from .config import ConfigurationPatch, PublicConfiguration, RevisionConflict
-from .observations import Description, Health, Snapshot, utc
+from .observations import (
+    Description, Health, Snapshot, utc, CodeObservation, EnabledObservation,
+    CurrentObservation, VoltageObservation, TemperatureObservation,
+)
+from .operations import CodeWrite, EnabledWrite, Operation, Rejected
 from .state import GaiaDevice
+
+
+Channel = Annotated[str, Path(pattern=r"^(?:[1-9]|10)$")]
+Board = Annotated[str, Path(pattern=r"^[12]$")]
 
 
 class ErrorDetail(BaseModel):
@@ -68,9 +77,76 @@ def create_app(device: GaiaDevice, *, registration=None) -> FastAPI:
     async def http_error(request, exc):
         # FastAPI reports body decoding failures (e.g. malformed UTF-8) as
         # HTTP 400 before model validation. Keep the configuration contract.
-        if exc.status_code == 400 and request.method == "PATCH" and request.url.path == "/configuration":
-            return error(request, 422, "VALIDATION", "INVALID_REQUEST", "Invalid JSON configuration patch")
+        if exc.status_code == 400 and request.method in ("PATCH", "PUT"):
+            return error(request, 422, "VALIDATION", "INVALID_REQUEST", "Invalid JSON request body")
         return await http_exception_handler(request, exc)
+
+    @app.exception_handler(Rejected)
+    async def rejected(request, exc):
+        return error(request, exc.status, exc.category, exc.code, exc.message, exc.details)
+
+    read_errors = {status: {"model": ErrorResponse} for status in (409, 422, 502, 503, 500)}
+    write_errors = {409: {"model": ErrorResponse | Operation},
+                    422: {"model": ErrorResponse}, 502: {"model": Operation},
+                    503: {"model": ErrorResponse}, 500: {"model": Operation | ErrorResponse}}
+
+    async def write(name, channel, body, request):
+        try:
+            decode_configuration(await request.body())
+        except ValueError:
+            raise Rejected(422, "VALIDATION", "INVALID_REQUEST", "Invalid JSON request body") from None
+        operation = await device.operations.start(name, int(channel), body, request.state.correlation_id)
+        if operation.status == "succeeded":
+            return operation
+        status = (409 if operation.error.code == "HARDWARE_FAULT"
+                  else 500 if operation.error.category == "INTERNAL" else 502)
+        return JSONResponse(status_code=status, content=operation.model_dump(mode="json"))
+
+    @app.get("/channels/{channel}/drain_code", response_model=CodeObservation, responses=read_errors)
+    async def drain_code(channel: Channel, fresh: bool = False):
+        return await device.acquire("drain_code", int(channel), fresh=fresh)
+
+    @app.put("/channels/{channel}/drain_code", response_model=Operation, responses=write_errors)
+    async def set_drain_code(channel: Channel, body: CodeWrite, request: Request):
+        return await write("set_drain_code", channel, body, request)
+
+    @app.get("/channels/{channel}/gate_code", response_model=CodeObservation, responses=read_errors)
+    async def gate_code(channel: Channel, fresh: bool = False):
+        return await device.acquire("gate_code", int(channel), fresh=fresh)
+
+    @app.put("/channels/{channel}/gate_code", response_model=Operation, responses=write_errors)
+    async def set_gate_code(channel: Channel, body: CodeWrite, request: Request):
+        return await write("set_gate_code", channel, body, request)
+
+    @app.get("/channels/{channel}/enabled", response_model=EnabledObservation, responses=read_errors)
+    async def enabled(channel: Channel, fresh: bool = False):
+        return await device.acquire("enabled", int(channel), fresh=fresh)
+
+    @app.put("/channels/{channel}/enabled", response_model=Operation, responses=write_errors)
+    async def set_enabled(channel: Channel, body: EnabledWrite, request: Request):
+        return await write("set_enabled", channel, body, request)
+
+    @app.get("/channels/{channel}/drain_current", response_model=CurrentObservation, responses=read_errors)
+    async def drain_current(channel: Channel, fresh: bool = False):
+        return await device.acquire("drain_current", int(channel), fresh=fresh)
+
+    @app.get("/reference_voltage/{index}", response_model=VoltageObservation, responses=read_errors)
+    async def reference_voltage(index: Board, fresh: bool = False):
+        return await device.acquire("reference_voltage", int(index), fresh=fresh)
+
+    @app.get("/adc_temperature/{index}", response_model=TemperatureObservation, responses=read_errors)
+    async def adc_temperature(index: Board, fresh: bool = False):
+        return await device.acquire("adc_temperature", int(index), fresh=fresh)
+
+    @app.get("/operations/{operation_id}", response_model=Operation,
+             responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})
+    async def get_operation(operation_id: UUID):
+        return device.operations.get(operation_id)
+
+    @app.post("/operations/{operation_id}/cancel", status_code=409, response_model=ErrorResponse,
+              responses={404: {"model": ErrorResponse}, 422: {"model": ErrorResponse}})
+    async def cancel_operation(operation_id: UUID):
+        device.operations.cancel(operation_id)
 
     @app.get("/description", response_model=Description)
     async def description():
