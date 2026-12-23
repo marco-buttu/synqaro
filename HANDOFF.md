@@ -220,10 +220,12 @@ action with a concrete verification criterion.
   seven task boxes unchecked and no comments at this checkpoint.
 - Default branch `main` is at
   [d0f363a015eb50e2a4af53e4272fe685c67b50fa](https://github.com/marco-buttu/synqaro/commit/d0f363a015eb50e2a4af53e4272fe685c67b50fa).
-  Planned development branch `fix-issue-70` must be created and pushed
-  from that exact SHA in the maintainer's checkpoint application block.
-  Remote branch search found no such branch before this block. Verify
-  the actual remote head after publication before starting design work.
+  Development branch `fix-issue-70` was created by the maintainer
+  and independently verified at that exact main SHA, before draft work.
+  The task-1 start checkpoint was published at
+  [24f3476ebfac6de2efb508e3f4add881bf0c9896](https://github.com/marco-buttu/synqaro/blob/24f3476ebfac6de2efb508e3f4add881bf0c9896/HANDOFF.md);
+  its blob matched the exact prepared patch.
+  Issue #70 and its empty comment list were rechecked; scope unchanged.
 - Previous issue [#68](https://github.com/marco-buttu/synqaro/issues/68)
   closed; [PR #69](https://github.com/marco-buttu/synqaro/pull/69)
   merged; all fourteen added blobs independently matched the reviewed
@@ -298,7 +300,7 @@ and applicable directory-specific instructions before designing.
 
 | Issue task | Status |
 | --- | --- |
-| 1 — Define and approve the Device design | `IN_PROGRESS` |
+| 1 — Define and approve the Device design | `PATCH_READY` (draft; approval pending) |
 | 2 — Implement Device configuration and lifecycle | `NOT_STARTED` |
 | 3 — Implement typed commands, state and health reporting | `NOT_STARTED` |
 | 4 — Handle communication failures and unknown write outcomes | `NOT_STARTED` |
@@ -306,50 +308,81 @@ and applicable directory-specific instructions before designing.
 | 6 — Verify standalone and multi-Device operation | `NOT_STARTED` |
 | 7 — Document the implementation and architectural findings | `NOT_STARTED` |
 
-### Task 1 — Design (in progress)
+### Task 1 — Design draft (PATCH_READY; not approved)
 
-No implementation or behavioral tests have been written for #70.
-The issue scope is agreed, but specific Device policies and the
-design are not yet approved. After verifying branch/checkpoint
-publication, prepare a focused, versioned design and review it against
-the authoritative hardware contract, public Device interface,
-existing reusable components and the real code paths.
+The proposed design is revision 0.1, prepared against the exact
+verified main/development base above. This is a documentation-only
+candidate, not a new hardware contract, shared-interface approval,
+or implementation plan.
 
-Address the following in the draft:
+- Patch filename: `issue-70-device-design-draft.patch`.
+- SHA-256: `e8b489c10889eadea4a54e01f45445d3027c651ded92d7cd51e2cbefabe7de37`.
+- Target: `fix-issue-70` at
+  `d0f363a015eb50e2a4af53e4272fe685c67b50fa`.
+- Single new document:
+  `systems/dummy/docs/fictitious_gaia_receiver_device_design.md`.
+  Path absent from actual remote base (verified 404). Expected
+  Git blob `7ac6d84af99a278b1271df53982bd8e0bf836c7a`, 607 inserted lines.
+  No other files. Exact sources and blob evidence recorded in
+  section 10 of the draft; required instructions, contract, protocol,
+  existing Device mechanisms and implementation evidence were refreshed
+  at the base. No applicable nested AGENTS.md found along the checked
+  source/document paths.
+- Verification: isolated reconstruction of the absent-file baseline;
+  whitespace-error apply check, application, staged diff check,
+  byte-for-byte staged patch and resulting document comparison, and
+  blob equality all passed in a fresh clean reconstruction. Synthetic
+  local commit is not a remote commit. No implementation code or
+  behavioral tests written or run for #70; this patch is design only.
+- Independent builder review found no blocking contract or interface
+  incompatibility. Addressed concrete questions about atomic read/write
+  effects and latch before releasing the single UDP exchange, exact
+  property tokens, non-atomic observation groups, fair polling under
+  sustained HTTP access, reserved unsent operations and bounded
+  shutdown, and the effect of delayed duplicates after replay expiry.
+  The proposed solution is not a verification result.
 
-- Identity/category and explicit typed properties/commands: per-channel
-  drain/gate raw codes (integers 0–1023), enable state and simulated
-  current; independent indexed reference voltage and ADC temperature.
-  Propose system units (mA, V, Cel; raw codes are not voltages),
-  strict inputs, per-observation quality and provenance, no unsupported
-  RF, reset, calibration or simulator fault-control capabilities.
-- Private endpoint and per-instance JSON configuration, provisioning,
-  standalone process lifecycle, identity validation, health/readiness,
-  scheduling and coordinated access to the single UDP client.
-- Separate public operation UUID and wire request ID; atomic admission,
-  bounded retention, cancellation refusal, error categories, no
-  modifying replay, uncertainty and safe recovery. Specify whether and
-  how conflicting writes are blocked after an unknown outcome; do not
-  infer safe cessation from a later read or socket reopen. No physical
-  safety or timestamp guarantees.
-- Common passive state/health/configuration/operation APIs and
-  publication, non-atomic individual observations, independent
-  acquisition/publication, NATS and registry outage/recovery behavior,
-  existing configuration/storage/registration/publication reuse.
-- Explicit verification matrix, including malformed/late/lost replies,
-  duplicate admission, delayed writes, recovery, isolation, multiple
-  Devices and regression against existing behavior. Record remaining
-  operational limits; no real hardware, GUI or shared-manager changes.
+### Key proposed decisions requiring maintainer approval
 
-Deliver a design document with exact source revisions, alternatives,
-recommendation, explicit open decisions, scoped verification criteria
-and independent review. Obtain explicit maintainer approval before
-preparing the implementation plan or changing behavior. If a shared
-interface or framework gap is found, propose it separately and pause
-dependent work.
+- Category `receiver`, hardware model `fictitious_gaia_receiver`;
+  standalone model-specific Device provisioning/foreground module
+  with explicit private loopback UDP endpoint; existing simulator
+  and its management/CLI remain independent and unchanged.
+  Reuse shared configuration/publication/logging/registry as is.
+  No common API, framework, client or hardware changes proposed.
+- Typed per-channel integer codes 0–1023, Boolean enable state,
+  simulated current (mA), independent reference voltage (V) and
+  ADC temperature (Cel); no raw-code-to-voltage conversion. These
+  physical units are proposed Dummy conventions, not framework defaults.
+  Individual observations, no invented acquisition timestamp,
+  no atomic bulk sampling. Separate passive HTTP state and NATS
+  publication; read freshness and validity as agreed.
+- One active UDP exchange; explicit operation UUIDs, no implicit
+  modifying queue/retry, verified ACK means applied at execution
+  but is not a read sample. Prioritise reserved write after a bounded
+  read, preserve periodic fairness and separate status/readiness.
+- Timeout/missing valid evidence after possible send leaves operation
+  unknown. Block further writes to that channel for the Device
+  session; unaffected-channel writes and reads may continue after
+  revalidation. Readback and socket reopen do not prove original
+  execution or cessation and never clear the latch. No public
+  cancellation/clearance or durable quarantine. Explicitly document
+  simulator-only operator recovery via a freshly isolated distinct
+  endpoint and new Device session, not restart against a potentially
+  affected endpoint. No physical safety, ordering or exactly-once claim.
+- Real UDP fault, independent Device process/coexistence, NATS/registry
+  outage and existing default-regression verification later. No
+  GUI or real-installation scope. Implementation decisions and
+  verification criteria in the draft; none approved merely by
+  publication.
 
-**Next action:** the maintainer creates the development branch from
-the verified main SHA and publishes this handoff-only checkpoint; the
-agent verifies both remote heads and the exact checkpoint blob before
-drafting the design. No implementation patch or new test result exists
-yet. Do not merge handoff into main.
+**Next action:** publish this handoff checkpoint, then apply and
+commit the documentation-only draft on the verified development
+branch. Independently verify the remote commit is exactly one
+commit ahead, only the expected document added with exact blob,
+and issue checklist remains unchanged. Present the exact draft
+revision to the maintainer for explicit approval, recorded in
+issue #70 (author/revision/scope/commit). If changes requested,
+revise draft before approval. Do not begin implementation planning
+or behavior changes until the design is approved; then prepare the
+plan and record its gate. No merge authorization.
