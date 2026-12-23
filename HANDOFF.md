@@ -311,7 +311,7 @@ and applicable directory-specific instructions before implementation.
 | Issue task | Status |
 | --- | --- |
 | 1 — Define and approve the Device design | `COMPLETED` (design approval, plan commit, exact blobs and checked issue item verified) |
-| 2 — Implement Device configuration and lifecycle | `IN_PROGRESS` |
+| 2 — Implement Device configuration and lifecycle | `PATCH_READY` |
 | 3 — Implement typed commands, state and health reporting | `NOT_STARTED` |
 | 4 — Handle communication failures and unknown write outcomes | `NOT_STARTED` |
 | 5 — Integrate NATS publication and Device registry | `NOT_STARTED` |
@@ -334,52 +334,96 @@ or behavioral tests changed; no new test run claimed.
 - [Implementation plan](https://github.com/marco-buttu/synqaro/blob/5d10854e14ec15d360ffded027fcd23198835a12/docs/superpowers/plans/2026-12-23-gaia-receiver-device.md),
   blob `4a9d157a580869247ce43db5d93d905d97458292`.
 
-### Task 2 — Configuration and lifecycle (IN_PROGRESS)
+### Task 2 — Configuration and lifecycle (PATCH_READY)
 
-Target `fix-issue-70` at exact remote base
+The verified start checkpoint was
+[c6728b21bf107ac460ae07057386ae2b56331f1a](https://github.com/marco-buttu/synqaro/blob/c6728b21bf107ac460ae07057386ae2b56331f1a/HANDOFF.md),
+blob `6423efb9df829c4b9ea6c8141a3e85fa6f0ada10`.
+The maintainer confirmed publication; both remote heads and issue
+checklist were independently checked before implementation.
+
+Implementation patch: `issue-70-task2-lifecycle.patch`, SHA-256
+`6070dd941a2635edb306cab7ce81e7a3649dadfd9d56544dc2ca972f554bdb91`.
+Target exclusively `fix-issue-70` at full base
 `5d10854e14ec15d360ffded027fcd23198835a12`.
-The scope is Task 2 of the approved implementation plan.
-No implementation started or test result yet at checkpoint
-preparation; verify this checkpoint on remote before coding.
+Recoverable from the maintainer's downloaded patch or the saved
+conversation deliverable; not yet applied or committed by the maintainer.
+The patch adds exactly ten files (1170 lines); no changes to any
+existing file or shared library. Expected resulting Git blobs:
 
-- Create model-local `synqaro_dummy.devices.gaia_receiver` package:
-  `__init__.py`, `__main__.py`, `cli.py`, `config.py`,
-  `observations.py`, `state.py`, `api.py`; test support and
-  `test_gaia_device_configuration.py`, `test_gaia_device_lifecycle.py`
-  under `systems/dummy/tests/`, as specified. Check all paths and
-  exact input blobs/required AGENTS instructions at current base.
-- Strict private configuration using existing ConfigurationStore:
-  explicit numeric loopback UDP endpoint, typed timing groups,
-  model/name and revision/hash, lock and atomic public hot PATCH.
-  Standalone init/run module; no hardware I/O on init.
-  One owned client, verified identity/name, passive description,
-  health/state and configuration; startup/recovery and bounded
-  cleanup while the simulator is independently managed. No writes/
-  commands or indexed polling for Task 2; no actual NATS/registry
-  integration before Task 5. Intermediate task is not a completed
-  Device interface.
-- Write independent Task-2 tests before implementation, observe
-  meaningful red, implement, rerun green and existing Gaia
-  hardware suites. Actual owned loopback UDP and process tests,
-  no production endpoint, no fake observations or timestamps.
-  Report missing pytest/dependencies or environmental limits;
-  do not claim test success without executing. Review against
-  exact approved design and plan, then prepare patch for maintainer
-  local verification. No shared framework, existing model, CLI
-  dispatch, simulator manager, contract, protocol, hardware client,
-  GUI or new dependency change.
-- First verification:
+| Path relative to source prefix `systems/dummy/src/synqaro_dummy/devices/gaia_receiver/` | Blob |
+| --- | --- |
+| `__init__.py` | `9a9dc763b957f17b3e19ba3d3ca39f98f9175ea8` |
+| `__main__.py` | `069de19393501939a50eb831bff04ef6f4ecdde8` |
+| `api.py` | `740571dc7caf9f5ed2726516882f2db33fd33cae` |
+| `cli.py` | `a1431b2ec7a6209e1be33926873b4d1b6b8576bb` |
+| `config.py` | `f2715a3ada378cadef9accfab0f780927d2e1990` |
+| `observations.py` | `f87f02b5466a533bb60c1ae8be84df022c00e07e` |
+| `state.py` | `1e239e175845ba0745577eaa32cd762c52bbca33` |
+
+| Path relative to `systems/dummy/tests/` | Blob |
+| --- | --- |
+| `gaia_device_test_support.py` | `e7882ea2e8d83eb0c8324e52b8bb03f9f017a933` |
+| `test_gaia_device_configuration.py` | `d1962ef2c30fccf4ac05ac12682b44da26e5b367` |
+| `test_gaia_device_lifecycle.py` | `d00ad33cdf6db5c21e6cfe3fbf6b3cc2dc34c104` |
+
+Scope: shared private configuration store with model-specific strict
+settings and atomic hot timing PATCH; typed scalar identification,
+health/state and descriptions; standalone init/run with lifetime
+lock, independent UDP client, identity recovery and periodic
+revalidation, bounded shutdown. Intermediate development interface:
+no indexed polling, modifying operations, NATS publication or registry
+composition. Registry arguments validated as a pair and explicitly
+refused. No new framework, protocol, hardware, simulator, GUI or
+dependency changes. No physical Gaia compatibility claim.
+
+**Verification evidence (assistant environment):**
+
+- Reconstructed an isolated baseline using 52 relevant remote source,
+  specification and test blobs verified against the exact development
+  head; verified all ten target paths and applicable nested AGENTS
+  files absent. Reapplied the final patch to a fresh copy of that
+  baseline with strict whitespace checks and compared its staged diff
+  byte-for-byte against the delivered patch.
+- Python 3.12.16, Linux-6.18.64-x86_64-with-glibc2.41,
+  Pydantic 2.13.4, FastAPI 0.141.1, HTTPX 0.28.1, Uvicorn 0.52.1.
+  No pytest or complete checkout in this environment; used
+  stdlib unittest with the actual available dependencies, real
+  isolated loopback UDP/HTTP, ASGI lifespan and foreground subprocesses.
+- Test-first red: both Device test modules failed on missing new
+  package, as expected. First green: 8 tests in 4.336 s.
+  Added HTTP save failure, hot timing/loss, long-exchange close,
+  process restart, internal-fatal and explicit socket-reopen tests.
+- Independent review found unexpected local client errors incorrectly
+  treated as recoverable; added failing regression, restricted recovery
+  to expected hardware/communication failures. Independent rerun:
+  53 tests passed in 15.160 s, no blocking findings. The reviewer
+  identified malformed UTF-8 request bodies returned unstructured
+  HTTP 400; added failing regression then corrected to structured
+  HTTP 422. Added one real socket-failure/recovery test.
+- Final fresh applied patch: 54 tests passed (12 new Device tests
+  and 42 unchanged hardware tests), 16.377 s, no failures or
+  ResourceWarning, using:
   ```sh
-  .venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_configuration.py systems/dummy/tests/test_gaia_device_lifecycle.py
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:systems/dummy/src:systems/dummy/tests python3 -W error::ResourceWarning -m unittest discover -s systems/dummy/tests -p 'test_gaia_*.py' -v
   ```
-  Expected meaningful pre-implementation failure with available
-  dependencies (absent package/interfaces), then all applicable
-  tests pass after implementation, plus existing three Gaia hardware
-  test modules. Exact target tests, acceptance criteria and
-  interfaces are in Task 2 of the approved plan.
+  Expected warning-level diagnostic events associated with scripted
+  faults are not test failures. Managed pytest, full repository
+  regression, real installation and physical hardware remain unverified
+  here. NATS, registry and indexed commands are deliberately deferred.
 
-**Next action:** the maintainer publishes this handoff-only start
-checkpoint; independently verify its blob and both remote heads.
-Only then start Task 2 with test-first development, independent
-review and verified patch. No merged development or shared
-architecture change authorized. Do not merge handoff into main.
+**Next action:** publish this handoff-only patch on `handoff` at
+`c6728b21bf107ac460ae07057386ae2b56331f1a`, verify publication,
+then switch to the exact development base above; check/apply the
+implementation patch with a clean checkout. Run:
+```sh
+.venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_configuration.py systems/dummy/tests/test_gaia_device_lifecycle.py
+.venv/bin/pytest -ra systems/dummy/tests/test_gaia_simulator.py systems/dummy/tests/test_gaia_client.py systems/dummy/tests/test_gaia_conformance.py
+```
+Expected 12 and 42 passes respectively. Do not stage or commit code
+until the maintainer confirms the tests. On confirmation supply a
+fail-fast exact-files commit/push block using
+`Add Gaia receiver Device configuration and lifecycle`; verify
+remote commit and all ten blobs and ask the maintainer to check
+issue item 2. Only then record Task 2 completion and next authorized
+task checkpoint. No merge or shared architecture change authorized.
