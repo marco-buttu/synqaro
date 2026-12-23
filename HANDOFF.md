@@ -216,23 +216,26 @@ action with a concrete verification criterion.
 ### Verified remote state
 
 - Active issue: [#70 — Implement the Gaia-inspired receiver Device](https://github.com/marco-buttu/synqaro/issues/70).
-  Created by the maintainer following the proposed scope; open with all
-  seven task boxes unchecked and no comments at this checkpoint.
+  Created by the maintainer following the proposed scope; open with
+  task 1 checked and tasks 2–7 unchecked.
 - Default branch `main` is at
   [d0f363a015eb50e2a4af53e4272fe685c67b50fa](https://github.com/marco-buttu/synqaro/commit/d0f363a015eb50e2a4af53e4272fe685c67b50fa).
   Development branch `fix-issue-70` is at
-  [aa4e4b9bb16e90ce6d0266fcde847f31b795cfa9](https://github.com/marco-buttu/synqaro/commit/aa4e4b9bb16e90ce6d0266fcde847f31b795cfa9),
-  `Draft Gaia-inspired receiver Device design`. Exactly one commit
-  ahead of main, zero behind, single expected 607-line document
-  addition with verified blob `7ac6d84af99a278b1271df53982bd8e0bf836c7a`.
-  The task-1 draft-ready checkpoint was published at
-  [3c23ce9219074435d165d967b955c97e6e18d2d1](https://github.com/marco-buttu/synqaro/blob/3c23ce9219074435d165d967b955c97e6e18d2d1/HANDOFF.md);
-  exact blob verified. Issue #70 is open; all boxes currently unchecked.
-  Marco Buttu (marco-buttu) approved exact revision 0.1 and the
-  documented scope at that draft commit on 2026-12-23 06:43:58 UTC,
+  [5d10854e14ec15d360ffded027fcd23198835a12](https://github.com/marco-buttu/synqaro/commit/5d10854e14ec15d360ffded027fcd23198835a12),
+  `Record approved Gaia Device design and implementation plan`.
+  One commit ahead of draft
+  `aa4e4b9bb16e90ce6d0266fcde847f31b795cfa9`, zero behind;
+  exactly the two expected documentation changes (659 insertions,
+  four deletions), both resulting blobs verified.
+  The plan-ready checkpoint was published at
+  [3271c3a17eac8c45c29a3f6b525a282371430d37](https://github.com/marco-buttu/synqaro/blob/3271c3a17eac8c45c29a3f6b525a282371430d37/HANDOFF.md);
+  exact blob verified. The maintainer confirmed plan publication and
+  then explicitly checked the first issue item; remote checklist
+  independently verified. Marco Buttu (marco-buttu) approved exact
+  design revision 0.1 at the draft commit on 2026-12-23 06:43:58 UTC,
   [approval comment](https://github.com/marco-buttu/synqaro/issues/70#issuecomment-7982660118).
-  Author, commit, revision and scope independently verified; no
-  shared infrastructure or public interface change authorized.
+  Author, commit, revision and scope independently verified; no shared
+  infrastructure or public interface change authorized.
 - Previous issue [#68](https://github.com/marco-buttu/synqaro/issues/68)
   closed; [PR #69](https://github.com/marco-buttu/synqaro/pull/69)
   merged; all fourteen added blobs independently matched the reviewed
@@ -257,7 +260,7 @@ assume physical Gaia compatibility.
 
 All the following references were consulted at the exact main base
 above during the initial read-only assessment. Recheck current sources
-and applicable directory-specific instructions before designing.
+and applicable directory-specific instructions before implementation.
 
 - `AGENTS.md`, `README.md`, `docs/ai_project_context.md`,
   `docs/hardware_integration_workflow.md`, `docs/hardware_contract.md`,
@@ -298,8 +301,8 @@ and applicable directory-specific instructions before designing.
   `src/simquaro/config.py` requires a registered model, and the
   existing `src/simquaro/worker.py` and `server.py` use the default
   protocol's TCP server. Separate Device provisioning/foreground
-  launch with an explicit private UDP endpoint is a candidate
-  approach for #70, to be designed and approved. It avoids a fake
+  launch with an explicit private UDP endpoint is the approved
+  approach for #70. It avoids a fake
   TCP bridge and leaves the common simulator manager unchanged.
   The scope does not authorize a simulator-manager redesign.
 
@@ -307,68 +310,76 @@ and applicable directory-specific instructions before designing.
 
 | Issue task | Status |
 | --- | --- |
-| 1 — Define and approve the Device design | `PATCH_READY` (design approved, plan and approval-record patch ready for review/publication) |
-| 2 — Implement Device configuration and lifecycle | `NOT_STARTED` |
+| 1 — Define and approve the Device design | `COMPLETED` (design approval, plan commit, exact blobs and checked issue item verified) |
+| 2 — Implement Device configuration and lifecycle | `IN_PROGRESS` |
 | 3 — Implement typed commands, state and health reporting | `NOT_STARTED` |
 | 4 — Handle communication failures and unknown write outcomes | `NOT_STARTED` |
 | 5 — Integrate NATS publication and Device registry | `NOT_STARTED` |
 | 6 — Verify standalone and multi-Device operation | `NOT_STARTED` |
 | 7 — Document the implementation and architectural findings | `NOT_STARTED` |
 
-### Task 1 — Approved design and implementation plan (PATCH_READY)
+### Task 1 — Completed (approved design and plan)
 
-The exact design revision 0.1 has been approved in issue #70.
-The draft was committed and verified on the development branch.
-The previous draft-ready checkpoint linked above preserves the
-patch details, independent design review and decision history.
-No change in hardware behavior, public API, scope or the proposed
-Device design is made by the approval-record metadata update.
+Design revision 0.1 approved at
+`aa4e4b9bb16e90ce6d0266fcde847f31b795cfa9`; approval recorded
+in the exact verified subsequent development commit
+`5d10854e14ec15d360ffded027fcd23198835a12`.
+The maintainer confirmed publication and checked issue task 1.
+The previous checkpoint preserves the patch checksum, exact
+approval and plan-only changes and review. No runtime code
+or behavioral tests changed; no new test run claimed.
 
-- Patch filename: `issue-70-implementation-plan.patch`.
-- SHA-256: `6a7c4f0941f9758bcfb1a88bd4b9597cd39617002bb97673ba256d3ea044299c`.
-- Target `fix-issue-70` at exact approved draft commit
-  `aa4e4b9bb16e90ce6d0266fcde847f31b795cfa9`.
-- Exactly two documentation changes:
+- [Approved Device design](https://github.com/marco-buttu/synqaro/blob/5d10854e14ec15d360ffded027fcd23198835a12/systems/dummy/docs/fictitious_gaia_receiver_device_design.md),
+  blob `b47a8f2c8bad226ab34069a18209dd77250f9eaa`.
+- [Implementation plan](https://github.com/marco-buttu/synqaro/blob/5d10854e14ec15d360ffded027fcd23198835a12/docs/superpowers/plans/2026-12-23-gaia-receiver-device.md),
+  blob `4a9d157a580869247ce43db5d93d905d97458292`.
 
-  | Path | Expected resulting blob |
-  | --- | --- |
-  | `systems/dummy/docs/fictitious_gaia_receiver_device_design.md` (approval metadata only) | `b47a8f2c8bad226ab34069a18209dd77250f9eaa` |
-  | `docs/superpowers/plans/2026-12-23-gaia-receiver-device.md` (new 648-line plan) | `4a9d157a580869247ce43db5d93d905d97458292` |
+### Task 2 — Configuration and lifecycle (IN_PROGRESS)
 
-  Verified design input blob as above, new plan path absent on
-  exact remote base. Plan maps one-to-one to issue tasks 2–7:
-  configuration/lifecycle, typed observations/commands,
-  transport faults/uncertainty, NATS/registry, mixed-process
-  and full default regression, and documentation/fit assessment.
-  Each task has concrete file paths, interfaces, independent
-  test assertions, red/green checks, and review/commit gate.
-  Protective outcome classification and channel inhibition are
-  mandatory from Task 3, not deferred to Task 4.
-- Self-review against approved design sections 1–10, values,
-  actual client and common mechanisms and existing helper/test
-  paths. Resolved plan inconsistencies and checked all six issue
-  implementation tasks have concrete checks, including strict
-  validation, fair scheduling, atomic write outcome updates,
-  uncertain writes/recovery/close, independent NATS/registry and
-  actual mixed-protocol processes. No shared abstraction or
-  dependency change proposed.
-- Applied to clean isolated reconstruction containing exact
-  approved design blob and absent plan path. Whitespace-error
-  application check, application, exact resulting file bytes,
-  staged diff/patch byte comparison and staged diff check passed.
-  Only these two docs (659 insertions, four deletions). Synthetic
-  local commit is not remote Git SHA. No implementation or test
-  experiments have been performed for this plan-only change.
+Target `fix-issue-70` at exact remote base
+`5d10854e14ec15d360ffded027fcd23198835a12`.
+The scope is Task 2 of the approved implementation plan.
+No implementation started or test result yet at checkpoint
+preparation; verify this checkpoint on remote before coding.
 
-### Current gate and next action
+- Create model-local `synqaro_dummy.devices.gaia_receiver` package:
+  `__init__.py`, `__main__.py`, `cli.py`, `config.py`,
+  `observations.py`, `state.py`, `api.py`; test support and
+  `test_gaia_device_configuration.py`, `test_gaia_device_lifecycle.py`
+  under `systems/dummy/tests/`, as specified. Check all paths and
+  exact input blobs/required AGENTS instructions at current base.
+- Strict private configuration using existing ConfigurationStore:
+  explicit numeric loopback UDP endpoint, typed timing groups,
+  model/name and revision/hash, lock and atomic public hot PATCH.
+  Standalone init/run module; no hardware I/O on init.
+  One owned client, verified identity/name, passive description,
+  health/state and configuration; startup/recovery and bounded
+  cleanup while the simulator is independently managed. No writes/
+  commands or indexed polling for Task 2; no actual NATS/registry
+  integration before Task 5. Intermediate task is not a completed
+  Device interface.
+- Write independent Task-2 tests before implementation, observe
+  meaningful red, implement, rerun green and existing Gaia
+  hardware suites. Actual owned loopback UDP and process tests,
+  no production endpoint, no fake observations or timestamps.
+  Report missing pytest/dependencies or environmental limits;
+  do not claim test success without executing. Review against
+  exact approved design and plan, then prepare patch for maintainer
+  local verification. No shared framework, existing model, CLI
+  dispatch, simulator manager, contract, protocol, hardware client,
+  GUI or new dependency change.
+- First verification:
+  ```sh
+  .venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_configuration.py systems/dummy/tests/test_gaia_device_lifecycle.py
+  ```
+  Expected meaningful pre-implementation failure with available
+  dependencies (absent package/interfaces), then all applicable
+  tests pass after implementation, plus existing three Gaia hardware
+  test modules. Exact target tests, acceptance criteria and
+  interfaces are in Task 2 of the approved plan.
 
-The maintainer publishes this handoff checkpoint, then applies and
-commits the plan/approval patch on the verified development branch.
-Read the plan and confirm its scope and task decomposition; verify
-remote one-commit comparison, both exact blobs and issue status.
-Mark issue task 1 complete once plan publication/approval is
-confirmed. The established execution workflow remains maintainer-run
-patch/test/commit/push with independent review at task boundaries.
-Do not begin task 2 until the approved plan commit and new
-IN_PROGRESS handoff checkpoint are independently verified. No merge
-or framework/interface change authorized.
+**Next action:** the maintainer publishes this handoff-only start
+checkpoint; independently verify its blob and both remote heads.
+Only then start Task 2 with test-first development, independent
+review and verified patch. No merged development or shared
+architecture change authorized. Do not merge handoff into main.
