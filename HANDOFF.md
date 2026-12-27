@@ -316,7 +316,7 @@ and applicable directory-specific instructions before implementation.
 | 3 — Implement typed commands, state and health reporting | `COMPLETED` (local tests reported successful; commit, exact blobs and checked issue item verified) |
 | 4 — Handle communication failures and unknown write outcomes | `COMPLETED` (local tests reported successful; commit, exact blob and checked issue item verified) |
 | 5 — Integrate NATS publication and Device registry | `COMPLETED` (maintainer reported all planned tests successful, including real NATS; exact commit/blobs and issue item verified) |
-| 6 — Verify standalone and multi-Device operation | `IN_PROGRESS` |
+| 6 — Verify standalone and multi-Device operation | `PATCH_READY` (exact test-only patch; maintainer process and full regression pending) |
 | 7 — Document the implementation and architectural findings | `NOT_STARTED` |
 
 ### Task 1 — Completed (approved design and plan)
@@ -504,13 +504,66 @@ or behavioral tests changed; no new test run claimed.
   and assistant tests. No full-repository regression, real
   installation or physical hardware verification claimed for Task 5.
 
-### Task 6 — Standalone and mixed-Device acceptance (IN_PROGRESS)
+### Task 6 — Standalone and mixed-Device acceptance (PATCH_READY)
 
-Target `fix-issue-70` at exact remote base
-`a0090a0d8898ba255bdea9b9d69042851363ce33`. Maintainer confirmed
-item 5 and continuation on 2026-12-27. No Task-6 test result or
-implementation yet. Verify this start checkpoint on the remote and
-unchanged development base before coding.
+Verified start checkpoint on `handoff`:
+[8d6a6336fa5c855edb6c32426b0ff52207a61e5d](https://github.com/marco-buttu/synqaro/blob/8d6a6336fa5c855edb6c32426b0ff52207a61e5d/HANDOFF.md),
+blob `8e695d97c3fb4894d08dfae6d8ae9473ca094c1b`. Maintainer confirmed
+continuation. Development base remains exactly
+`a0090a0d8898ba255bdea9b9d69042851363ce33`.
+
+- Recoverable artifact `issue-70-task6-processes.patch`; SHA-256
+  `ab7148f6f03d2e5ff7f8ce413f8ac67b4504c911d169c8d31b673c4653a06450`.
+  Adds only `systems/dummy/tests/test_gaia_device_processes.py`
+  (481 lines; expected blob `c35dc797ebc0048ccf285b428f73203f7a13c5f1`).
+  Apply only to the verified development base. Checked deterministic
+  application to a clean reconstructed baseline, exact binary/full-index
+  patch comparison and whitespace validation.
+- Five foreground acceptance tests: standalone Gaia without broker and
+  with real NATS, simultaneous existing receiver and Gaia with real NATS,
+  and independent registry and broker outages/recovery with both Devices.
+  Standalone uses actual simulator subprocess at ephemeral UDP endpoint,
+  transparent packet route, separate Device/registry processes and actual
+  HTTP. Verifies literal independent hardware reads, 250 and current
+  25/0, passive state, unknown observations, held read response and
+  matching-ID outsider rejection; no unknown-write inhibition. Checks
+  recovery, registry release before lease expiry, private configuration
+  lock and TCP/UDP port release, simulator and services continuing.
+  Mixed cases reuse the supported default manager inventory, hardware,
+  foreground CLI and real broker and registry helpers. Verify exact
+  model/session/subject/envelope identity, fresh hardware observations,
+  independent commands and wrong-path rejection, distinct lifecycle,
+  renewed leases after registry restart and stable leases across broker
+  outage, post-recovery current publications and unchanged inventories.
+- First new-module attempts uncovered two test-only assertions:
+  OpenAPI uses the templated channel path; unlike passive /state, an
+  ordinary read of a previously unobserved property can acquire hardware.
+  Corrected expectations without changing production or relaxing the
+  approved read semantics. Final new module: 1 passed, 4 explicitly
+  skipped (3.300 s). Independent review confirmed default helper
+  signatures, actual fresh reads and NATS metadata/lease semantics;
+  standalone independently passed (3.239 s). Addressed reviewer
+  suggestions for outsider response, common NATS envelope, current
+  client socket release, bounded mixed registration release and
+  post-teardown config/inventory equality.
+- Exact applied-patch verification: all Gaia suites, 93 discovered,
+  88 passed and 5 explicit real-NATS skips (54.083 s); two repeated
+  faults/process suites, each 15 discovered, 11 passed and four
+  real-NATS skips (17.722 s and 17.979 s). No failures. These runs
+  used the validated final bytes on the reconstructed baseline.
+- Verification scope: Python 3.12.16, Linux 6.18.64/glibc 2.41,
+  reconstructed source subset, unittest with ResourceWarning treated
+  as error. Four new real-NATS cases and the pre-existing real-NATS
+  publication test explicitly skipped (nats-server/nats-py absent).
+  Default mixed process, full pytest, contract validator, Chrome
+  and installation prerequisites not independently available here.
+  No claims of verification for these. Maintainer previously had real
+  NATS and full pytest; full planned run is required on exact patch.
+  Branch scope compared with verified main: six prior commits and
+  18 approved model-local design/plan, Device and test paths; this
+  patch adds a single test path only. Shared framework, device/protocol
+  libraries, default model, manager, GUI, dependencies and packaging
+  unchanged.
 
 - Task 6 of approved plan and design section 9 (and all applicable
   contracts/interfaces) control scope. Recheck AGENTS and nested
@@ -567,7 +620,11 @@ unchanged development base before coding.
   remote exact commit and all resulting blobs; next checkpoint
   before Task 7 begins.
 
-**Next action:** publish this handoff-only completion/start patch
-against `7f87be55efeee7745d2c6baf316d839cbdf9093d` and return
-to `fix-issue-70`. Verify remote new handoff and exact development
-base before Task 6. Never merge handoff into main.
+**Next action:** publish the handoff-only Task-6 patch-ready update
+against `8d6a6336fa5c855edb6c32426b0ff52207a61e5d`, verify its push,
+then return to `fix-issue-70` at `a0090a0d8898ba255bdea9b9d69042851363ce33`,
+verify patch checksum and apply the acceptance patch. Run all Task-6
+commands above, including real NATS and complete pytest; record exact
+results and platform before the separate commit/push and issue item.
+Do not start Task 7 before the confirmed Task-6 completion checkpoint.
+Never merge handoff into main.
