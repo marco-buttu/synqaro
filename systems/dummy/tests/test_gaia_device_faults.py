@@ -656,7 +656,8 @@ class GaiaFaults(unittest.IsolatedAsyncioTestCase):
             async with routed_simulator() as (sim, route):
                 self.assertNotIn(route.endpoint, old_endpoints)
                 self.assertNotIn(sim.endpoint, old_endpoints)
-                with TemporaryDirectory() as directory:
+                with TemporaryDirectory() as directory, socket.socket() as offline_broker:
+                    offline_broker.bind(("127.0.0.1", 0))
                     path = Path(directory) / "device.json"
                     with socket.socket() as reserved:
                         reserved.bind(("127.0.0.1", 0))
@@ -666,6 +667,7 @@ class GaiaFaults(unittest.IsolatedAsyncioTestCase):
                         store.initialize(Settings.model_validate({
                             "name": "gaia-a", "udp_host": route.endpoint[0],
                             "udp_port": route.endpoint[1], "http_port": port,
+                            "nats_url": f"nats://127.0.0.1:{offline_broker.getsockname()[1]}",
                             **{group: {"acquisition_period_ms": 600000} for group in (
                                 "drain_code", "gate_code", "enabled", "drain_current",
                                 "reference_voltage", "adc_temperature", "status")},

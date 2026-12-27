@@ -223,7 +223,9 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_init_run_and_cleanup(self):
         async with routed_simulator() as (simulator, route):
-            with TemporaryDirectory() as directory:
+            with TemporaryDirectory() as directory, socket.socket() as offline_broker:
+                # Hold a private, non-listening endpoint for the full process test.
+                offline_broker.bind(("127.0.0.1", 0))
                 path = Path(directory) / "device.json"
                 with socket.socket() as reserved:
                     reserved.bind(("127.0.0.1", 0))
@@ -257,11 +259,12 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
                 code, output = await finish(await launch("run", "gaia-a"))
                 self.assertNotEqual(code, 0, output)
                 self.assertEqual(route.received, [])
-                path.write_bytes(original)
+                path.write_text(json.dumps({**json.loads(original),
+                                            "nats_url": f"nats://127.0.0.1:{offline_broker.getsockname()[1]}"}))
                 code, output = await finish(await launch("run", "gaia-a", "--registry-url", "http://127.0.0.1:8000"))
                 self.assertNotEqual(code, 0, output)
                 code, output = await finish(await launch("run", "gaia-a", "--registry-url", "http://127.0.0.1:8000",
-                                                       "--advertise-url", f"http://127.0.0.1:{port}"))
+                                                       "--advertise-url", f"http://127.0.0.1:{port % 65535 + 1}"))
                 self.assertNotEqual(code, 0, output)
                 self.assertEqual(route.received, [])
                 process = await launch("run", "gaia-a")

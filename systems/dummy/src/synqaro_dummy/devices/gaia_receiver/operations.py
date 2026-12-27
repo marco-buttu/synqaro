@@ -122,6 +122,7 @@ class OperationRegistry:
                          status=record.status, operation=record.name, channel=record.parameters.channel,
                          **({"code": record.error.code, "details": record.error.details}
                             if record.error is not None else {}))
+        self.device.publisher.offer("operations", record)
         return record
 
     async def start(self, name, channel, body, correlation_id) -> Operation:

@@ -17,6 +17,7 @@ from .observations import (
     IndexedCode, IndexedEnabled, IndexedCurrent, IndexedVoltage, IndexedTemperature,
 )
 from .operations import Operation, OperationRegistry, Rejected
+from .publication import GaiaPublisher
 
 
 _LOG = logging.getLogger(__name__)
@@ -42,11 +43,10 @@ class GaiaDevice:
         self.clock = clock if clock is not None else SystemClock()
         self.session_id = str(uuid4())
         self.client_factory = client_factory
-        self.broker_connector = broker_connector
-        self.publisher = None
         self.client = None
         self._task = None
         self._close_task = None
+        self._publisher_close_task = None
         self._closing = False
         self._fatal = False
         self._connected = False
@@ -70,6 +70,7 @@ class GaiaDevice:
         self._last_known_faults: set[int] = set()
         self._unresolved: dict[int, str] = {}
         self.operations = OperationRegistry(self)
+        self.publisher = GaiaPublisher(self, **({"connector": broker_connector} if broker_connector is not None else {}))
 
     def _log(self, level, event, **fields):
         _LOG.log(level, event, extra={"device_fields": fields})
@@ -82,11 +83,14 @@ class GaiaDevice:
         return self._connected and not self._closing and not self._fatal
 
     def health(self) -> Health:
-        # Publication is intentionally not composed until Task 5.
-        return Health(device=DeviceHealth(health="unhealthy" if self._fatal else "degraded", ready=self.ready),
+        broker_connected = self.publisher.connected
+        degraded = (not self.ready or not broker_connected or self._current_faults
+                    or self._last_known_faults or self._unresolved)
+        software_health = "unhealthy" if self._fatal else "degraded" if degraded else "healthy"
+        return Health(device=DeviceHealth(health=software_health, ready=self.ready),
                       hardware=HardwareHealth(connected=self.ready,
                                               health="fault" if self._current_faults else "unknown"),
-                      nats=BrokerHealth(status="disconnected"))
+                      nats=BrokerHealth(status="connected" if broker_connected else "disconnected"))
 
     def snapshot(self) -> Snapshot:
         now = self.clock.monotonic()
@@ -110,9 +114,10 @@ class GaiaDevice:
     def wake_scheduler(self) -> None:
         self._wake.set()
 
-    def configuration_changed(self, *, correlation_id: str) -> None:
+    def configuration_changed(self, result, *, correlation_id: str) -> None:
         self._log(logging.INFO, "configuration_changed", configuration_revision=self.store.revision,
                   correlation_id=correlation_id)
+        self.publisher.configuration_changed(result)
         self.wake_scheduler()
 
     async def start(self) -> None:
@@ -120,6 +125,7 @@ class GaiaDevice:
             raise RuntimeError("Device is closed")
         if self._task is None:
             self._task = asyncio.create_task(self._poll())
+            self.publisher.start()
             self._log(logging.INFO, "device_started")
 
     def _lose_connection(self, reason: str) -> None:
@@ -129,6 +135,7 @@ class GaiaDevice:
         self._current_faults.clear()
         for sample in (*self._identification.values(), *self._samples.values()):
             sample.invalidate(reason, unavailable=True)
+        self.publisher.health_changed()
 
     def _internal_failure(self) -> None:
         self._fatal = True
@@ -224,6 +231,8 @@ class GaiaDevice:
         self._periodic_priority = not periodic
         self._idle.set()
         self.wake_scheduler()
+        # Observe complete exchange/operation state, never await a broker.
+        self.publisher.health_changed()
 
     async def wait_for_exchange(self) -> None:
         await self._idle.wait()
@@ -416,7 +425,12 @@ class GaiaDevice:
             self._lose_connection("DEVICE_CLOSED")
             self.wake_scheduler()
             self._close_task = asyncio.create_task(self._finish_close())
+            # The shared publisher has its own bounded client cleanup.
+            # Stop it independently of the 2 s local exchange/accounting
+            # budget; publication during shutdown is best-effort.
+            self._publisher_close_task = asyncio.create_task(self.publisher.close())
         try:
             await asyncio.wait_for(asyncio.shield(self._close_task), 2)
         except TimeoutError:
             self._log(logging.ERROR, "device_cleanup_timeout")
+        await asyncio.shield(self._publisher_close_task)

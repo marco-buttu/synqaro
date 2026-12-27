@@ -1,5 +1,6 @@
 """Initial typed passive HTTP interface and atomic timing updates."""
 
+import asyncio
 from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -40,19 +41,27 @@ class ErrorResponse(BaseModel):
 
 
 def create_app(device: GaiaDevice, *, registration=None) -> FastAPI:
-    if registration is not None:
-        raise ValueError("Registry registration is not available in this development build")
-
     @asynccontextmanager
     async def lifespan(app):
         try:
             await device.start()
+            if registration is not None:
+                registration.start()
             yield
         finally:
-            await device.close()
+            # Stop local hardware admission immediately, independently of
+            # the worker's bounded lease-release wait in its own thread.
+            if registration is None:
+                await device.close()
+            else:
+                registry_stop = asyncio.create_task(asyncio.to_thread(registration.stop))
+                try:
+                    await device.close()
+                finally:
+                    await registry_stop
 
     app = FastAPI(title="Fictitious Gaia receiver Device", version="0.1.0",
-                  description="Simulator-only development interface.", lifespan=lifespan)
+                  description="Simulator-only. Core NATS live publication is best-effort and independent of HTTP operation.", lifespan=lifespan)
 
     @app.middleware("http")
     async def correlate(request, call_next):
@@ -183,7 +192,7 @@ def create_app(device: GaiaDevice, *, registration=None) -> FastAPI:
         except OSError:
             return error(request, 500, "INTERNAL", "CONFIGURATION_SAVE_FAILED", "Configuration save failed")
         if previous != result.configuration_revision:
-            device.configuration_changed(correlation_id=request.state.correlation_id)
+            device.configuration_changed(result, correlation_id=request.state.correlation_id)
         return result
 
     return app

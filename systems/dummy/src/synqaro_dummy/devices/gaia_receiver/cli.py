@@ -6,7 +6,7 @@ import sys
 
 from synqaro.device.logging import device_logging
 from synqaro.registry.errors import DiscoveryError, RegistryError
-from ..discovery import add_registration_arguments, registration_options
+from ..discovery import add_registration_arguments, make_registration, registration_options
 from .config import ConfigurationStore, Settings, default_path
 from .state import GaiaDevice
 
@@ -34,9 +34,6 @@ def main(arguments=None) -> int:
             settings = store.load()
             registration = registration_options(args.registry_url, args.advertise_url,
                                                 listener_port=settings.http_port)
-            if registration is not None:
-                print("Registry registration is not available in this development build", file=sys.stderr)
-                return 1
             return run(store, registration=registration)
     except (ValueError, OSError, DiscoveryError, RegistryError):
         print("Device configuration or startup failed", file=sys.stderr)
@@ -44,14 +41,13 @@ def main(arguments=None) -> int:
 
 
 def run(store: ConfigurationStore, *, registration=None) -> int:
-    if registration is not None:
-        raise ValueError("Registry registration is not available in this development build")
     import uvicorn
     from .api import create_app
 
     settings = store.settings
     device = GaiaDevice(store)
     with device_logging(store.name, device.session_id, level=settings.log_level, stream=sys.stdout):
-        uvicorn.run(create_app(device), host=settings.http_host, port=settings.http_port,
+        worker = make_registration(device, settings, registration)
+        uvicorn.run(create_app(device, registration=worker), host=settings.http_host, port=settings.http_port,
                     log_config=None, access_log=False, timeout_graceful_shutdown=2)
     return 0

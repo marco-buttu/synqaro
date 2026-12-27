@@ -308,8 +308,10 @@ class GaiaOperations(unittest.IsolatedAsyncioTestCase):
 
     async def test_unknown_record_survives_age_and_count_limits(self):
         clock = ManualClock()
+        # Delivery is controlled by a packet barrier, not a short wall-clock
+        # deadline. Leave margin for the subsequent genuine UDP response.
         async with routed_simulator() as (_, route), device_http(route.endpoint, clock=clock,
-                udp_timeout_ms=100, operation_retention_count=1, operation_retention_seconds=1) as (_, http):
+                udp_timeout_ms=400, operation_retention_count=1, operation_retention_seconds=1) as (_, http):
             await wait_ready(http)
             held = route.hold_next("response")
             payload = body(16)

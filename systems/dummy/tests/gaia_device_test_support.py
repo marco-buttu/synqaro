@@ -16,8 +16,14 @@ from synqaro_dummy.hardware.fictitious_gaia_receiver.model import GaiaReceiverMo
 from synqaro_dummy.hardware.fictitious_gaia_receiver.server import GaiaReceiverServer
 
 
+async def offline_broker(url, disconnected):
+    """Keep unrelated tests isolated from any running local broker."""
+    raise ConnectionError("Test broker unavailable")
+
+
 @asynccontextmanager
-async def device_http(endpoint, *, client_factory=None, clock=None, **overrides):
+async def device_http(endpoint, *, client_factory=None, clock=None,
+                      broker_connector=offline_broker, registration=None, **overrides):
     with TemporaryDirectory() as directory:
         store = ConfigurationStore(Path(directory) / "device.json", "gaia-a")
         with store.locked():
@@ -29,8 +35,8 @@ async def device_http(endpoint, *, client_factory=None, clock=None, **overrides)
                 **overrides,
             }))
             factory_options = {} if client_factory is None else {"client_factory": client_factory}
-            device = GaiaDevice(store, clock=clock, **factory_options)
-            app = create_app(device)
+            device = GaiaDevice(store, clock=clock, broker_connector=broker_connector, **factory_options)
+            app = create_app(device, registration=registration)
             async with app.router.lifespan_context(app):
                 async with httpx.AsyncClient(
                     transport=httpx.ASGITransport(app=app), base_url="http://test"
