@@ -211,22 +211,22 @@ completed implementation commit, current task/status, approved inputs,
 artifact details, verification evidence, open decisions/blockers, and the next
 action with a concrete verification criterion.
 
-## 4. Current checkpoint — 2026-12-23
+## 4. Current checkpoint — 2026-12-27
 
 ### Verified remote state
 
 - Active issue: [#70 — Implement the Gaia-inspired receiver Device](https://github.com/marco-buttu/synqaro/issues/70).
   Created by the maintainer following the proposed scope; open with
-  tasks 1–3 checked and tasks 4–7 unchecked.
+  tasks 1–4 checked and tasks 5–7 unchecked; no open PR found for the
+  development branch.
 - Default branch `main` is at
   [d0f363a015eb50e2a4af53e4272fe685c67b50fa](https://github.com/marco-buttu/synqaro/commit/d0f363a015eb50e2a4af53e4272fe685c67b50fa).
   Development branch `fix-issue-70` is at
-  [bfa8eac8956c279fa3660f1a50379615e1ae3ef5](https://github.com/marco-buttu/synqaro/commit/bfa8eac8956c279fa3660f1a50379615e1ae3ef5),
-  `Implement typed Gaia receiver Device interface`.
-  Exactly the seven expected changed source/test paths;
-  all seven remote blobs match the validated Task-3 patch.
-  Previous verified development head
-  `c5552b16ab9ebca8bc55eee6744c6465d688320b` completed Task 2.
+  [9ed925f19d60c0e2ba6ca7c0536066432cdd85e4](https://github.com/marco-buttu/synqaro/commit/9ed925f19d60c0e2ba6ca7c0536066432cdd85e4),
+  `Verify Gaia Device transport failures and uncertain writes`.
+  Exactly one new test file; the remote blob matches the validated
+  Task-4 patch. Previous verified development head
+  `bfa8eac8956c279fa3660f1a50379615e1ae3ef5` completed Task 3.
   The plan-ready checkpoint was published at
   [3271c3a17eac8c45c29a3f6b525a282371430d37](https://github.com/marco-buttu/synqaro/blob/3271c3a17eac8c45c29a3f6b525a282371430d37/HANDOFF.md);
   exact blob verified. The maintainer confirmed plan publication and
@@ -313,8 +313,8 @@ and applicable directory-specific instructions before implementation.
 | 1 — Define and approve the Device design | `COMPLETED` (design approval, plan commit, exact blobs and checked issue item verified) |
 | 2 — Implement Device configuration and lifecycle | `COMPLETED` (local tests reported successful; commit, exact blobs and checked issue item verified) |
 | 3 — Implement typed commands, state and health reporting | `COMPLETED` (local tests reported successful; commit, exact blobs and checked issue item verified) |
-| 4 — Handle communication failures and unknown write outcomes | `PATCH_READY` |
-| 5 — Integrate NATS publication and Device registry | `NOT_STARTED` |
+| 4 — Handle communication failures and unknown write outcomes | `COMPLETED` (local tests reported successful; commit, exact blob and checked issue item verified) |
+| 5 — Integrate NATS publication and Device registry | `IN_PROGRESS` |
 | 6 — Verify standalone and multi-Device operation | `NOT_STARTED` |
 | 7 — Document the implementation and architectural findings | `NOT_STARTED` |
 
@@ -408,97 +408,109 @@ or behavioral tests changed; no new test run claimed.
   Device: NATS and registry deferred. Preserve diagnostic isolation
   when adding publication callbacks in Task 5.
 
-### Task 4 — Transport failures and unknown write outcomes (PATCH_READY)
+### Task 4 — Transport failures and unknown write outcomes (COMPLETED)
+
+- Verified remote implementation commit
+  [9ed925f19d60c0e2ba6ca7c0536066432cdd85e4](https://github.com/marco-buttu/synqaro/commit/9ed925f19d60c0e2ba6ca7c0536066432cdd85e4),
+  `Verify Gaia Device transport failures and uncertain writes`, one
+  commit ahead of Task 3; exactly one new file (712 inserted lines),
+  `systems/dummy/tests/test_gaia_device_faults.py`, blob
+  `cdfcee37bb83f092853a73d8969ba4d8d52a4b84`, independently matched.
+  No runtime, shared interface or hardware/protocol/client changes.
+- Verified start checkpoint
+  [29c8e466252512aa8e7f218f17ec5974341eabbd](https://github.com/marco-buttu/synqaro/blob/29c8e466252512aa8e7f218f17ec5974341eabbd/HANDOFF.md);
+  verified patch-ready checkpoint
+  [ba3fc54c129a0b21e69e2f8b008c7b7b66a0e4ea](https://github.com/marco-buttu/synqaro/blob/ba3fc54c129a0b21e69e2f8b008c7b7b66a0e4ea/HANDOFF.md),
+  blob `8a7488cf0f5e1425bfbf944d7e0bc622b1505db0`. The latter
+  preserves patch checksum, exact scope, test-first evidence,
+  independent review and verification limits.
+- Assistant fresh applied-patch verification on reconstructed exact
+  sources: Python 3.12.16, unittest with ResourceWarning promoted
+  to errors, real isolated loopback UDP, ASGI HTTP and foreground
+  subprocess HTTP. Three separate executions of ten new fault
+  tests (15.092 s, 14.915 s, 15.138 s); combined five Device
+  modules and three hardware suites: 81 passed (39 Device, 42
+  hardware) in 34.313 s. Independent final review: 10 passed in
+  14.966 s, no blocking findings. No runtime changes necessary.
+  Managed pytest, full checkout, physical hardware, installation,
+  NATS and registry integration not verified there.
+- The maintainer acknowledged the planned patch/test block, confirmed
+  commit/push, and checked item 4. All verified remotely except
+  local test results, which were reported successful; no local
+  counts/durations separately supplied. No full regression claimed.
+- Adversarial real UDP confirms uncertainty when requests or ACKs
+  are lost, deferred execution after valid reads, no modifying
+  replay, persistent channel-local inhibition, matching invalid ACK,
+  socket reopen/backoff and identity/name revalidation, fault
+  isolation, reserved no-send evidence and bounded close/cancellation.
+  A separately isolated new simulator/session has no old record
+  or latch; this is not authorization to restart on an unresolved
+  old endpoint. Preserve these guarantees across publication and
+  registry failure/recovery in Task 5.
+
+### Task 5 — Core NATS and Device registry (IN_PROGRESS)
 
 Target `fix-issue-70` at exact verified remote base
-`bfa8eac8956c279fa3660f1a50379615e1ae3ef5`.
-Start checkpoint published at
-[29c8e466252512aa8e7f218f17ec5974341eabbd](https://github.com/marco-buttu/synqaro/blob/29c8e466252512aa8e7f218f17ec5974341eabbd/HANDOFF.md),
-blob `607494b4fa45c58c932820ef8a0ea1071a2b58d5`; verified before tests.
-Issue checklist remains tasks 1–3 complete and 4–7 unchecked.
+`9ed925f19d60c0e2ba6ca7c0536066432cdd85e4`.
+Maintainer authorized proceeding on 2026-12-27. No Task-5
+implementation or test result yet; verify remote publication of
+this start checkpoint and exact development base before coding.
 
-#### Recoverable artifact
+- Task 5 of the approved implementation plan and design section 8
+  (with sections 2–7 for lifecycle, arbitration, models and
+  health) define scope. Recheck root and nested AGENTS, existing
+  publisher/registry contracts and source/test conventions at
+  the verified development head. No GUI, shared infrastructure,
+  hardware client/simulator, public endpoint or allowlist change.
+- Create model-local `publication.py` and
+  `systems/dummy/tests/test_gaia_device_publication.py`; adjust
+  model-local `state.py`, `api.py`, `cli.py` and lifecycle/test
+  support as needed. Reuse `devices.publication.DummyPublisher`
+  and `connect_nats` or compose the existing shared
+  `DevicePublisher` directly with explicit passive callbacks.
+  Reuse `devices.discovery` arguments, options and registration
+  factory, with optional paired origins and lifecycle composition.
+  Do not register the independent simulator.
+- Publish seven exact passive state groups
+  (drain_code, gate_code, enabled, drain_current, reference_voltage,
+  adc_temperature, status), health, operation transitions and
+  effective configuration changes on the approved subjects.
+  Preserve per-subject sequences, session, schema, revision and
+  individual sample quality/receipt times; publication never probes
+  hardware or fabricates evidence. At-most-once/drop semantics:
+  no replay of lost events, fresh passive periodic snapshots after
+  reconnection. HTTP remains authoritative; broker or registry
+  failure must never block UDP, polling, HTTP or operation completion,
+  and cannot clear unknown write outcomes or the inhibition latch.
+  Health degrades on broker loss but remains ready if peer valid.
+- Registry worker optional, advertise exact own HTTP description
+  after listener readiness, independent of hardware/NATS connectivity;
+  reuse lease renewal/release and bounded cleanup. Registry outage
+  must not stop Device, UDP or NATS. No private field leaks.
+- Test-first, using real UDP and controllable broker for failure
+  ordering plus real NATS/registry subprocess acceptance, following
+  the four named tests and assertions in the plan. Reuse existing
+  `publication_test_support.py` and registry-process conventions;
+  launch the actual Gaia module, not the existing synqaro-only
+  foreground helper. Verify actual available prerequisites and
+  distinguish stand-ins from real broker/registry and managed pytest
+  results. Inspect implementation diff and independently review
+  evidence and shutdown behavior.
+- First test command (observe actual red before implementing):
+  ```sh
+  .venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_publication.py
+  ```
+  Then all six Gaia Device test modules and existing
+  `test_publication_contract.py`, `test_device_registry_processes.py`,
+  `test_device_interface_conformance.py` per the approved plan.
+  Record actual results, counts and unavailable prerequisites.
+  Deliver separate validated implementation and patch-ready handoff
+  patches. Commit `Publish and register the Gaia receiver Device`
+  only after maintainer tests; verify exact remote scope/blobs.
+  Do not start Task 6 before its verified next-start checkpoint.
 
-- `issue-70-task4-faults.patch`, SHA-256
-  `d7faa4e3f531a26ebc1582da8de6a622df0594dde7039a7aff8f45970aef3cad`.
-  Exactly one new file (712 inserted lines):
-  `systems/dummy/tests/test_gaia_device_faults.py`,
-  Git blob `cdfcee37bb83f092853a73d8969ba4d8d52a4b84`.
-  Verified clean application, staged diff identity and whitespace against
-  the reconstructed exact-blob development baseline. No runtime,
-  shared interface, hardware contract/client or simulator changes.
-- Ten independent test methods (including all eight named in the
-  approved plan). Real UDP held/dropped requests versus held/dropped
-  replies, independently observed simulator state, delayed execution
-  after readback, spoofed/malformed/duplicate/late packets, fixed
-  deadline and matching invalid ACK, socket error after a real send,
-  fresh identity/name probes with timeout and incorrect identity
-  and controlled one-second backoff, observed hardware-fault isolation
-  and last-known evidence, reserved no-send failure, bounded close
-  at four boundaries, external retained-task cancellation with wire
-  evidence, validated remote rejection, and independently launched
-  fresh isolated process/session with lifetime lock release.
-- No modifying request replay, no inferred success from readback,
-  no clearance of independent unknown-outcome latch after successful
-  reads or fault clearance. HTTP and unrelated channels recover
-  without admitting writes on the inhibited channel. A fresh isolated
-  session has no durable latch or prior operation record. This is not
-  authorization to restart against an unresolved old endpoint.
-- No demonstrated runtime gap required a correction: the original
-  eight tests passed on the Task-3 code (13.378 s), and the expanded
-  ten passed before assertion refinements (14.413 s).
-  Independent initial review: 8 passed in 13.718 s. Strengthened
-  sample availability assertions after actual acquired data,
-  unavailable-peer recovery/backoff, actual ACK evidence at shutdown,
-  cancellation metadata and known remote rejection.
-
-#### Verification evidence
-
-Final patch applied to fresh reconstructed baseline and tested:
-three independent executions of the fault module each passed all 10
-tests (15.092 s, 14.915 s, 15.138 s). Combined five Device modules
-and three hardware modules: 81 passed (39 Device including 10
-new, 42 hardware) in 34.313 s. All executions exit 0, no skips or
-ResourceWarning. Separate final independent review and execution:
-10 passed in 14.966 s; no blocking findings. No runtime changes
-needed. The review checked literal packet evidence, actual hardware
-simulation state, retained operation policy, revalidation and teardown
-against the approved design and plan.
-
-The assistant environment uses a reconstructed source subset with
-Python 3.12.16, Linux 6.18.64 x86_64 / glibc 2.41, unittest with
-ResourceWarning promoted to errors, isolated real loopback UDP,
-ASGI HTTP and foreground subprocess HTTP. Managed pytest, a full
-repository checkout, physical hardware, actual installation and
-NATS/registry integration were not verified here. No full regression
-claim. No maintainer test run or commit is established yet.
-
-#### Maintainer next action
-
-Publish this handoff-only patch against the verified handoff commit
-`29c8e466252512aa8e7f218f17ec5974341eabbd`, then switch to the
-clean development branch, verify its exact base, check/apply the
-implementation patch and run the planned managed pytest commands
-from the repository root:
-
-```sh
-.venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_faults.py
-.venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_faults.py
-.venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_faults.py
-.venv/bin/pytest -ra \
-  systems/dummy/tests/test_gaia_device_configuration.py \
-  systems/dummy/tests/test_gaia_device_lifecycle.py \
-  systems/dummy/tests/test_gaia_device_api.py \
-  systems/dummy/tests/test_gaia_device_operations.py \
-  systems/dummy/tests/test_gaia_device_faults.py \
-  systems/dummy/tests/test_gaia_simulator.py \
-  systems/dummy/tests/test_gaia_client.py \
-  systems/dummy/tests/test_gaia_conformance.py
-```
-
-Require every command to succeed without applicable skips. Confirm
-tests first, then commit only the new test file with
-`Verify Gaia Device transport failures and uncertain writes`, push,
-verify the remote commit and exact blob, and check issue task 4.
-Do not begin Task 5 until the completion/next-start checkpoint has
-been published and verified. No shared changes or GUI work authorized.
+**Next action:** maintainer publishes this completion-and-start
+handoff-only patch at exact base
+`ba3fc54c129a0b21e69e2f8b008c7b7b66a0e4ea`. Verify the new
+remote checkpoint and unchanged development base before implementing
+Task 5. Never merge handoff into main.
