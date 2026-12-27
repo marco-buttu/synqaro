@@ -314,7 +314,7 @@ and applicable directory-specific instructions before implementation.
 | 2 — Implement Device configuration and lifecycle | `COMPLETED` (local tests reported successful; commit, exact blobs and checked issue item verified) |
 | 3 — Implement typed commands, state and health reporting | `COMPLETED` (local tests reported successful; commit, exact blobs and checked issue item verified) |
 | 4 — Handle communication failures and unknown write outcomes | `COMPLETED` (local tests reported successful; commit, exact blob and checked issue item verified) |
-| 5 — Integrate NATS publication and Device registry | `IN_PROGRESS` |
+| 5 — Integrate NATS publication and Device registry | `PATCH_READY` |
 | 6 — Verify standalone and multi-Device operation | `NOT_STARTED` |
 | 7 — Document the implementation and architectural findings | `NOT_STARTED` |
 
@@ -448,69 +448,136 @@ or behavioral tests changed; no new test run claimed.
   old endpoint. Preserve these guarantees across publication and
   registry failure/recovery in Task 5.
 
-### Task 5 — Core NATS and Device registry (IN_PROGRESS)
+### Task 5 — Core NATS and Device registry (PATCH_READY)
 
 Target `fix-issue-70` at exact verified remote base
 `9ed925f19d60c0e2ba6ca7c0536066432cdd85e4`.
-Maintainer authorized proceeding on 2026-12-27. No Task-5
-implementation or test result yet; verify remote publication of
-this start checkpoint and exact development base before coding.
+Verified start checkpoint
+[7e9f4c9edbb40c5a114baf25ea490170f31457cd](https://github.com/marco-buttu/synqaro/blob/7e9f4c9edbb40c5a114baf25ea490170f31457cd/HANDOFF.md),
+blob `a1266afcf2d901cbbf7dfb806208ff6d314c973e`.
+Issue checklist tasks 1–4 complete, 5–7 unchecked; no open PR
+found. Design and implementation plan blobs unchanged.
 
-- Task 5 of the approved implementation plan and design section 8
-  (with sections 2–7 for lifecycle, arbitration, models and
-  health) define scope. Recheck root and nested AGENTS, existing
-  publisher/registry contracts and source/test conventions at
-  the verified development head. No GUI, shared infrastructure,
-  hardware client/simulator, public endpoint or allowlist change.
-- Create model-local `publication.py` and
-  `systems/dummy/tests/test_gaia_device_publication.py`; adjust
-  model-local `state.py`, `api.py`, `cli.py` and lifecycle/test
-  support as needed. Reuse `devices.publication.DummyPublisher`
-  and `connect_nats` or compose the existing shared
-  `DevicePublisher` directly with explicit passive callbacks.
-  Reuse `devices.discovery` arguments, options and registration
-  factory, with optional paired origins and lifecycle composition.
-  Do not register the independent simulator.
-- Publish seven exact passive state groups
-  (drain_code, gate_code, enabled, drain_current, reference_voltage,
-  adc_temperature, status), health, operation transitions and
-  effective configuration changes on the approved subjects.
-  Preserve per-subject sequences, session, schema, revision and
-  individual sample quality/receipt times; publication never probes
-  hardware or fabricates evidence. At-most-once/drop semantics:
-  no replay of lost events, fresh passive periodic snapshots after
-  reconnection. HTTP remains authoritative; broker or registry
-  failure must never block UDP, polling, HTTP or operation completion,
-  and cannot clear unknown write outcomes or the inhibition latch.
-  Health degrades on broker loss but remains ready if peer valid.
-- Registry worker optional, advertise exact own HTTP description
-  after listener readiness, independent of hardware/NATS connectivity;
-  reuse lease renewal/release and bounded cleanup. Registry outage
-  must not stop Device, UDP or NATS. No private field leaks.
-- Test-first, using real UDP and controllable broker for failure
-  ordering plus real NATS/registry subprocess acceptance, following
-  the four named tests and assertions in the plan. Reuse existing
-  `publication_test_support.py` and registry-process conventions;
-  launch the actual Gaia module, not the existing synqaro-only
-  foreground helper. Verify actual available prerequisites and
-  distinguish stand-ins from real broker/registry and managed pytest
-  results. Inspect implementation diff and independently review
-  evidence and shutdown behavior.
-- First test command (observe actual red before implementing):
-  ```sh
-  .venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_publication.py
-  ```
-  Then all six Gaia Device test modules and existing
-  `test_publication_contract.py`, `test_device_registry_processes.py`,
-  `test_device_interface_conformance.py` per the approved plan.
-  Record actual results, counts and unavailable prerequisites.
-  Deliver separate validated implementation and patch-ready handoff
-  patches. Commit `Publish and register the Gaia receiver Device`
-  only after maintainer tests; verify exact remote scope/blobs.
-  Do not start Task 6 before its verified next-start checkpoint.
+#### Recoverable artifact
 
-**Next action:** maintainer publishes this completion-and-start
-handoff-only patch at exact base
-`ba3fc54c129a0b21e69e2f8b008c7b7b66a0e4ea`. Verify the new
-remote checkpoint and unchanged development base before implementing
-Task 5. Never merge handoff into main.
+- `issue-70-task5-publication.patch`, SHA-256
+  `4354fa71fc70a86c8735b9741f92d907c75b9f30d8664859958a6acd8c5c1483`.
+  Eight modified baseline blobs independently matched at the exact
+  remote commit; both intended added paths absent there. Clean
+  application, staged diff identity and whitespace verified in
+  a fresh reconstructed source subset. Exactly ten paths, all
+  model-specific source or Gaia tests/support, 713 insertions and
+  27 deletions. No shared source, hardware, client, simulator,
+  installation, registry schema, public HTTP path or GUI change.
+
+| Path | Expected Git blob |
+| --- | --- |
+| `systems/dummy/src/synqaro_dummy/devices/gaia_receiver/api.py` | `d9c9b4620cf066794e5e1f57fb21d43a043ac769` |
+| `systems/dummy/src/synqaro_dummy/devices/gaia_receiver/cli.py` | `e92ff9e890199f336a5b928b86d09ba7a1eba905` |
+| `systems/dummy/src/synqaro_dummy/devices/gaia_receiver/operations.py` | `4b4da896eedc7d32cff63a96e701364461030437` |
+| `systems/dummy/src/synqaro_dummy/devices/gaia_receiver/publication.py` | `9722e465074675092af70fbe686bd10be57d7392` |
+| `systems/dummy/src/synqaro_dummy/devices/gaia_receiver/state.py` | `d63f1bb7e627f95c1e8ed08a7f7540a3092b5be3` |
+| `systems/dummy/tests/gaia_device_test_support.py` | `cae9170ec7e23fd17dcfb3511264c7928053e98c` |
+| `systems/dummy/tests/test_gaia_device_faults.py` | `bf8bd981fdb89772240ba3151befaa83f88c796b` |
+| `systems/dummy/tests/test_gaia_device_lifecycle.py` | `517e3fa7d5559fb630721f67bec7de37ad337c03` |
+| `systems/dummy/tests/test_gaia_device_operations.py` | `30482a31c785dcc6da795800393aa0ef5e2a1df2` |
+| `systems/dummy/tests/test_gaia_device_publication.py` | `8ebcaaeccde943c060f83badcb7c3332fa5a5daf` |
+
+- Reused existing `DevicePublisher` directly with Dummy's
+  `connect_nats`, because DummyPublisher's existing snapshot adapter
+  expects a Pydantic group object, not an indexed tuple. Each state
+  payload uses its named HTTP group (indexed list or nested status)
+  and configuration revision, plus the shared envelope; no invented
+  group-level timestamp/quality. Passive callbacks only, no UDP for
+  publication. Effective config changes and model-local operation
+  transitions notify synchronously; shared bounded connected-only
+  queue and sequences; no replay. Ready independent of NATS/registry;
+  degraded on loss, current or last-known fault or unresolved write.
+- Reused paired registration origin validation and make_registration
+  via model-local CLI and application lifespan; verified exact own
+  description, actual lease registration/recovery and release before
+  expiry. Worker and publisher shutdown progress independently of
+  hardware accounting; stop local admission immediately, keep the
+  existing 2 s observation budget and shared bounded external cleanup.
+  No new endpoint or simulator registration. Preserve unknown write
+  latch and record across both kinds of outage/recovery.
+- Seven new test methods: four named in approved plan, two shutdown
+  regression cases, one combined real-NATS/registry subprocess
+  acceptance case (requires nats-py and nats-server). Controlled
+  broker tests inject only external transport failure; registry test
+  launches actual Gaia module and actual registry CLI parser/launcher
+  in separate processes, with real loopback UDP/HTTP, including
+  registration before receiver identification, correct flag pairing,
+  outage/recovery, no unknown write replay, and verified release.
+  Existing test support defaults to an explicitly offline broker to
+  avoid depending on any external broker for unrelated Device tests.
+  The prior foreground fault/lifecycle subprocess tests now hold a
+  reserved non-listening NATS endpoint for their entire run instead
+  of publishing to an unrelated broker on the default port.
+  Replaced obsolete rejection of a valid paired CLI invocation with
+  a mismatching advertisement port; valid pair tested in new
+  process acceptance. Relaxed only the retention test's artificial
+  UDP deadline from 100 to 400 ms after an observed 148 ms event-loop
+  scheduling pause; packet hold and uncertainty/retention assertions
+  unchanged, no production timeout altered.
+
+#### Verification evidence
+
+- Test-first run before composition: 5 cases, 1 failure, 3 errors,
+  1 skip (16.065 s); absence of state/health publication and valid
+  registration startup observed. Initial implementation: four
+  passed, one real NATS skipped (14.731 s); independent initial
+  review same 4/1 (14.467 s). Reviewer reproduced that the shared
+  publisher's own cleanup could consume the local hardware budget.
+  New controlled cleanup tests both red in 1.203 s before fixing
+  independent publication/registry and hardware shutdown, then
+  passed. Intermediate combined run exposed the retention-test
+  scheduling timeout noted above; recorded, not silently ignored.
+  Registry test expanded for unknown record, no hardware probe and
+  release-before-expiry; its first expanded run exposed test HTTP
+  timeout equal to UDP timeout, corrected HTTP budget only. Real
+  registry case passed independently in 12.564 s.
+- Fresh applied first final candidate: 87 passed, one real-NATS
+  skip (88 discovered) in 51.913 s. Independent seven-case
+  publication module: 6 passed, 1 skipped, 16.618 s; no blocking
+  findings. After reserving private unreachable NATS endpoints in
+  the two older subprocess tests, fresh applied final patch:
+  87 passed, 1 skipped in 52.835 s across all Gaia modules (45 Device
+  passes, 1 Device skip and 42 hardware passes); both existing
+  publisher-contract tests passed (0.054 s). Independent review
+  of the two final test-only isolation refinements: 2 passed in
+  4.866 s; production and new publication test module byte-identical
+  to the independently reviewed candidate. All final runs exit 0,
+  no ResourceWarning; one explicit real-NATS skip. No blocking
+  independent review findings.
+
+Assistant environment: Python 3.12.16, Linux 6.18.64 x86_64/glibc
+2.41; reconstructed source subset; unittest with ResourceWarning
+promoted to errors. Managed pytest and real NATS (nats-py and
+nats-server) not available. Do not claim the real-NATS case or
+existing pytest registry-process/interface-conformance suites
+passed in this environment. No full-repository regression, actual
+installation or physical hardware verification. No maintainer
+test confirmation or implementation commit yet.
+
+#### Maintainer next action
+
+Publish this handoff-only patch against verified handoff commit
+`7e9f4c9edbb40c5a114baf25ea490170f31457cd`, then apply implementation
+patch against the exact development base. Run from repo root:
+
+```sh
+.venv/bin/pytest -ra systems/dummy/tests/test_gaia_*.py
+.venv/bin/pytest -ra \
+  systems/dummy/tests/dummy_tests/devices/test_publication_contract.py \
+  systems/dummy/tests/dummy_tests/devices/test_device_registry_processes.py \
+  systems/dummy/tests/dummy_tests/devices/test_device_interface_conformance.py
+```
+
+Require all planned applicable cases to run and pass, including
+the real NATS test. Report any skip or failure; if the broker
+prerequisites are unavailable, record the missing evidence,
+do not mark Task 5 complete prematurely. Confirm tests before
+commit `Publish and register the Gaia receiver Device`; verify
+remote commit and ten exact blobs, then check issue task 5.
+Do not start Task 6 before verified next-start checkpoint.
