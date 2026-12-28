@@ -217,20 +217,20 @@ action with a concrete verification criterion.
 
 - Active issue: [#70 — Implement the Gaia-inspired receiver Device](https://github.com/marco-buttu/synqaro/issues/70).
   Created by the maintainer following the proposed scope; open with
-  tasks 1–6 checked and task 7 unchecked; development branch not yet
-  merged into main.
+  all seven tasks checked; development branch not yet merged into
+  main. No open PR for `fix-issue-70` found in the remote search.
 - Default branch `main` is at
   [d0f363a015eb50e2a4af53e4272fe685c67b50fa](https://github.com/marco-buttu/synqaro/commit/d0f363a015eb50e2a4af53e4272fe685c67b50fa).
   Development branch `fix-issue-70` is at
-  [35594def6c1de7670aa54888c7feb228e34a6d4a](https://github.com/marco-buttu/synqaro/commit/35594def6c1de7670aa54888c7feb228e34a6d4a),
-  `Verify standalone and mixed-protocol Device operation`.
-  Exactly one test path added since Task 5; the remote blob matches
-  the reviewed patch plus the verified private-directory correction.
-  Seven commits and 19 paths compared against the unchanged main:
-  plan, approved design, model-local Device and model-local tests.
-  No shared framework/protocol, default Device, manager, GUI,
-  dependency or packaging changes. Previous verified head
-  `a0090a0d8898ba255bdea9b9d69042851363ce33` completed Task 5.
+  [a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2](https://github.com/marco-buttu/synqaro/commit/a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2),
+  `Document Gaia receiver Device integration and verification`.
+  Exactly one documentation path added since Task 6; the remote blob
+  matches the validated reference. Eight commits and 20 added paths
+  compared against unchanged main: plan, approved design, operating
+  guide, model-local Device and model-local tests. No modified or
+  deleted existing paths, shared framework/protocol, default Device,
+  manager, GUI, dependency or packaging changes. Previous verified
+  head `35594def6c1de7670aa54888c7feb228e34a6d4a` completed Task 6.
   The plan-ready checkpoint was published at
   [3271c3a17eac8c45c29a3f6b525a282371430d37](https://github.com/marco-buttu/synqaro/blob/3271c3a17eac8c45c29a3f6b525a282371430d37/HANDOFF.md);
   exact blob verified. The maintainer confirmed plan publication and
@@ -320,7 +320,7 @@ and applicable directory-specific instructions before implementation.
 | 4 — Handle communication failures and unknown write outcomes | `COMPLETED` (local tests reported successful; commit, exact blob and checked issue item verified) |
 | 5 — Integrate NATS publication and Device registry | `COMPLETED` (maintainer reported all planned tests successful, including real NATS; exact commit/blobs and issue item verified) |
 | 6 — Verify standalone and multi-Device operation | `COMPLETED` (real NATS, mixed processes, full suite 1382 passed; exact commit/blob and checked issue item verified) |
-| 7 — Document the implementation and architectural findings | `PATCH_READY` (isolated example and independent review passed; maintainer verification pending) |
+| 7 — Document the implementation and architectural findings | `COMPLETED` (maintainer confirmed example; exact commit/blob and final checked issue item verified) |
 
 ### Task 1 — Completed (approved design and plan)
 
@@ -566,14 +566,24 @@ or behavioral tests changed; no new test run claimed.
   Framework, default model, protocol libraries, manager, GUI,
   dependencies and packaging unchanged.
 
-### Task 7 — Operation guide and architectural findings (PATCH_READY)
+### Task 7 — Operation guide and architectural findings (COMPLETED)
 
 Maintainer confirmed Task-6 commit/push and continuation. Verified
 Task-7 start checkpoint
 [e917e8d95a5e32e8cf55970988d39d797c590372](https://github.com/marco-buttu/synqaro/blob/e917e8d95a5e32e8cf55970988d39d797c590372/HANDOFF.md),
 blob `18e346891381aa1bf8fba6deab66f374f21dc501`, before writing.
-Target `fix-issue-70` at unchanged exact remote base
-`35594def6c1de7670aa54888c7feb228e34a6d4a`.
+Verified patch-ready checkpoint
+[f7f33308fa44f8ff38d96b3e88f04885fee948b9](https://github.com/marco-buttu/synqaro/blob/f7f33308fa44f8ff38d96b3e88f04885fee948b9/HANDOFF.md),
+blob `03bee19e64d4d9bdc7e4e58baa2ffd3de66a71b1`.
+Verified remote implementation
+[a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2](https://github.com/marco-buttu/synqaro/commit/a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2),
+`Document Gaia receiver Device integration and verification`,
+exactly one commit and one added documentation path beyond Task 6
+at `35594def6c1de7670aa54888c7feb228e34a6d4a`. Exact remote
+guide blob independently matches expected; issue task 7 checked.
+Maintainer confirmed running the exact extracted example successfully,
+then commit/push. Separate output/timing not supplied by maintainer;
+the assistant's three actual example runs are recorded below.
 
 - Recoverable artifact `issue-70-task7-reference.patch`, SHA-256
   `aa8fd8535848915375da057149e05ebb35d535f9c6cf44b403c5b514fdc49ebe`.
@@ -614,55 +624,38 @@ Target `fix-issue-70` at unchanged exact remote base
   full 1382-pass regression remain actual real-broker/registry
   evidence. No additional full-suite, physical-hardware or real
   installation claim for this documentation-only task. Maintainer
-  should run the exact extracted example in the full checkout
-  after publishing this checkpoint and applying the patch; report
-  actual output before separate commit/push.
+  confirmed the final full-checkout example block. No further full
+  regression asserted.
 
-- Follow Task 7 of the approved plan
-  (`docs/superpowers/plans/2026-12-23-gaia-receiver-device.md`,
-  blob `4a9d157a580869247ce43db5d93d905d97458292`), approved
-  Device design revision 0.1, actual final source, AGENTS and
-  applicable contract and public-interface documents. Create only
-  `systems/dummy/docs/fictitious_gaia_receiver_device_reference.md`.
-  No production, test, shared interface or manager changes
-  authorized by this documentation task.
-- Document independently managed simulator and actual Device module
-  init/run with explicit endpoint/private config, paired registry
-  flags, HTTP and NATS metadata, fresh and cached reads, write UUID
-  and cancel refusal, code bounds and units (mA, V, Cel), passive
-  state, health/config revision, unknown write outcome/channel
-  inhibition, no replay, simulator-only operator recovery with a
-  fresh distinct endpoint. Explain lack of durable quarantine and
-  physical safety claims. Document actual CLI/manager boundary
-  and concrete implementation paths, not unapproved features.
-- Trace each design acceptance area to actual tests and outcomes,
-  especially the full 1382-pass regression and its three opt-in
-  installation skips. Distinguish the maintainer's real NATS
-  verification from reconstructed assistant runs; no unrun
-  installation/physical hardware claims. Assess architectural fit
-  from evidence; do not introduce new shared abstractions.
-- Extract and execute the exact guide example against independently
-  owned isolated ports and foreground processes. Verify outputs,
-  API schema, referenced test names, cleanup and docs-only diff.
-  Report any unavailable dependencies and unrun portions; if a
-  behavior change is necessary, stop for explicit approval and
-  revisit earlier tests. Do not imply an additional full regression
-  solely from documentation changes.
-- Independent complete-branch review; deliver a separate validated
-  documentation patch and patch-ready checkpoint, publish handoff
-  before applying the documentation patch. After maintainer
-  verification commit `Document Gaia receiver Device integration and verification`.
-  Verify remote commit/blob and checked final issue item. Prepare
-  PR title/body with `Closes #70` and precise verification limits.
-  Maintainer opens/reviews and explicitly performs the merge.
-  Verify merge tree and issue/PR closure, then publish closure
-  checkpoint separately. Never merge handoff into main.
+### Issue #70 — PR readiness (awaiting maintainer review/merge)
 
-**Next action:** publish the handoff-only Task-7 patch-ready
-update against `e917e8d95a5e32e8cf55970988d39d797c590372`; verify its
-push and return to `fix-issue-70` at
-`35594def6c1de7670aa54888c7feb228e34a6d4a`. Check/apply the reference
-patch, confirm exact blob, extract/run the guide example and report
-the result. Commit/push separately only after verification, then
-verify remote and issue item 7. Prepare PR and await maintainer
-merge; do not merge handoff into main.
+All seven issue tasks completed and remotely checked. Verified
+development head `a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2`
+is eight commits ahead of and zero behind the unchanged main
+`d0f363a015eb50e2a4af53e4272fe685c67b50fa`. Full diff is 20
+added paths: plan, approved design, guide, nine model-specific
+Device modules, helper and seven model-local tests. Independent
+review matched 19 Task-6 blobs; final guide blob independently
+verified. No production edits after the 1382-pass run. No open PR
+for the branch was found. Issue remains open pending merge.
+
+Proposed PR: `Implement the Gaia-inspired receiver Device`.
+Base `main`, compare `fix-issue-70`; body must include `Closes #70`.
+Summarize model-local typed Device over existing UDP client, reused
+configuration/HTTP/NATS/registry mechanisms, channel-local unknown-write
+inhibition, standalone and mixed-protocol acceptance, and operating guide.
+State actual full pytest result 1382 passed, 3 opt-in installation
+skips, 1 warning, 344.11 s; five real process tests passed;
+documentation-only example confirmed, no additional full suite.
+No real hardware/actual pip-venv installation claims, no shared
+framework/manager/GUI changes. Gaia's simulator remains independently
+managed; ordinary simulator inventory/CLI support is not added.
+
+**Next action:** publish the completion/PR-ready handoff-only update
+against `f7f33308fa44f8ff38d96b3e88f04885fee948b9`. Return to
+`fix-issue-70` at `a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2`.
+Maintainer opens the PR and supplies its URL. Independently verify
+the PR base/head, file scope, issue reference, status/checks and
+review before maintainer explicitly performs the merge. After merge
+verify main tree and issue/PR closure, then prepare the separate
+handoff closure checkpoint. Do not merge handoff into main.
