@@ -215,31 +215,31 @@ action with a concrete verification criterion.
 
 ### Verified remote state
 
-- Active issue: [#70 — Implement the Gaia-inspired receiver Device](https://github.com/marco-buttu/synqaro/issues/70).
-  Created by the maintainer following the proposed scope; open with
-  all seven tasks checked; development branch not yet merged into
-  main. No open PR for `fix-issue-70` found in the remote search.
-- Default branch `main` is at
-  [d0f363a015eb50e2a4af53e4272fe685c67b50fa](https://github.com/marco-buttu/synqaro/commit/d0f363a015eb50e2a4af53e4272fe685c67b50fa).
-  Development branch `fix-issue-70` is at
+- Most recently completed issue:
+  [#70 — Implement the Gaia-inspired receiver Device](https://github.com/marco-buttu/synqaro/issues/70)
+  is **closed**, all seven tasks checked; [PR #71](https://github.com/marco-buttu/synqaro/pull/71)
+  is merged. No next issue or implementation task has been selected.
+- Default branch `main` is at verified merge commit
+  [5be6cafe88421fb497b7862969ec648e8c772e24](https://github.com/marco-buttu/synqaro/commit/5be6cafe88421fb497b7862969ec648e8c772e24),
+  `Merge pull request #71 from marco-buttu/fix-issue-70`.
+  Verified PR source head
   [a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2](https://github.com/marco-buttu/synqaro/commit/a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2),
   `Document Gaia receiver Device integration and verification`.
-  Exactly one documentation path added since Task 6; the remote blob
-  matches the validated reference. Eight commits and 20 added paths
-  compared against unchanged main: plan, approved design, operating
-  guide, model-local Device and model-local tests. No modified or
-  deleted existing paths, shared framework/protocol, default Device,
-  manager, GUI, dependency or packaging changes. Previous verified
-  head `35594def6c1de7670aa54888c7feb228e34a6d4a` completed Task 6.
+  Comparison of the source head to the merged tree shows zero changed
+  paths; comparison with the former main base
+  [d0f363a015eb50e2a4af53e4272fe685c67b50fa](https://github.com/marco-buttu/synqaro/commit/d0f363a015eb50e2a4af53e4272fe685c67b50fa)
+  shows the eight development commits and one merge commit, exactly
+  20 added paths. All 20 merged file blobs independently matched
+  the validated implementation, tests and documentation.
+  No modified or deleted existing paths, shared framework/protocol,
+  default Device, manager, GUI, dependency or packaging changes.
   The plan-ready checkpoint was published at
-  [3271c3a17eac8c45c29a3f6b525a282371430d37](https://github.com/marco-buttu/synqaro/blob/3271c3a17eac8c45c29a3f6b525a282371430d37/HANDOFF.md);
-  exact blob verified. The maintainer confirmed plan publication and
-  then explicitly checked the first issue item; remote checklist
-  independently verified. Marco Buttu (marco-buttu) approved exact
-  design revision 0.1 at the draft commit on 2026-12-23 06:43:58 UTC,
+  [3271c3a17eac8c45c29a3f6b525a282371430d37](https://github.com/marco-buttu/synqaro/blob/3271c3a17eac8c45c29a3f6b525a282371430d37/HANDOFF.md).
+  Marco Buttu (marco-buttu) approved exact design revision 0.1 at
+  the draft commit on 2026-12-23 06:43:58 UTC,
   [approval comment](https://github.com/marco-buttu/synqaro/issues/70#issuecomment-7982660118).
-  Author, commit, revision and scope independently verified; no shared
-  infrastructure or public interface change authorized.
+  Author, commit, revision and scope independently verified; no
+  shared-infrastructure or public-interface change authorized.
 - Previous issue [#68](https://github.com/marco-buttu/synqaro/issues/68)
   closed; [PR #69](https://github.com/marco-buttu/synqaro/pull/69)
   merged; all fourteen added blobs independently matched the reviewed
@@ -250,7 +250,7 @@ action with a concrete verification criterion.
   installation tests skipped, one warning, 281.98 s. No physical
   hardware or Device integration verification was claimed for #68.
 
-### Scope selected by the maintainer
+### Completed scope selected by the maintainer
 
 Integrate the fictitious Gaia-inspired receiver in Dummy with the
 existing public Device interface and approved UDP communication client.
@@ -262,8 +262,9 @@ assume physical Gaia compatibility.
 
 ### Authoritative inputs and preliminary fit assessment
 
-All the following references were consulted at the exact main base
-above during the initial read-only assessment. Recheck current sources
+All the following references were consulted at the previous exact main
+base `d0f363a015eb50e2a4af53e4272fe685c67b50fa` during the initial
+read-only assessment. Recheck current sources
 and applicable directory-specific instructions before implementation.
 
 - `AGENTS.md`, `README.md`, `docs/ai_project_context.md`,
@@ -627,35 +628,55 @@ the assistant's three actual example runs are recorded below.
   confirmed the final full-checkout example block. No further full
   regression asserted.
 
-### Issue #70 — PR readiness (awaiting maintainer review/merge)
+### Issue #70 — Merged and closed (COMPLETED)
 
-All seven issue tasks completed and remotely checked. Verified
-development head `a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2`
-is eight commits ahead of and zero behind the unchanged main
-`d0f363a015eb50e2a4af53e4272fe685c67b50fa`. Full diff is 20
-added paths: plan, approved design, guide, nine model-specific
-Device modules, helper and seven model-local tests. Independent
-review matched 19 Task-6 blobs; final guide blob independently
-verified. No production edits after the 1382-pass run. No open PR
-for the branch was found. Issue remains open pending merge.
+- Verified PR-ready checkpoint
+  [ebd95d021a1f62cdc52004e3fa3f36fbd65e0b87](https://github.com/marco-buttu/synqaro/blob/ebd95d021a1f62cdc52004e3fa3f36fbd65e0b87/HANDOFF.md),
+  blob `eed4c1ecd3570b071e3fdda28c05c9523217b129`.
+  Maintainer opened [PR #71](https://github.com/marco-buttu/synqaro/pull/71)
+  with title `Implement the Gaia-inspired receiver Device` and
+  `Closes #70` in the description. Verified base/head, all 20
+  expected paths, no merge conflict, and no reported GitHub CI
+  statuses, pull-request/push workflows or submitted GitHub reviews.
+  This absence is not a CI pass; the independent reviews and local
+  acceptance evidence are documented above.
+- Maintainer confirmed merge. GitHub reports PR #71 merged and closed
+  on 2026-12-28 at 07:56:26 UTC. Issue #70 is closed with all seven
+  tasks checked. Verified main at
+  `5be6cafe88421fb497b7862969ec648e8c772e24` and PR head
+  `a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2`. Main advanced by
+  nine commits from the pre-issue base (eight development commits
+  and one merge commit); comparison of approved head to merged main
+  shows zero file changes. All 20 exact merged blobs independently
+  matched the validated local baseline, including the corrected
+  Task-6 test and Task-7 documentation. No additional code changes
+  or regression run after merge are claimed.
+- Actual full maintainer regression: 1382 passed, 3 skipped
+  (explicit real-installation opt-in), 1 warning, 344.11 s.
+  All five real process acceptance tests passed, including NATS;
+  isolated guide example passed in the full checkout and three
+  assistant runs in the reconstructed source environment.
+  No physical-hardware or actual pip/venv installation verification.
+- Architectural result: a distinct UDP hardware protocol integrated
+  at the model-local Device level, with the same existing typed
+  HTTP/JSON, NATS and registry interfaces. The unchanged default
+  managed TCP Device coexisted and retained its independent hardware
+  transport; registry and broker loss/recovery were verified.
+  No shared protocol, framework, dependency, packaging, manager,
+  default Device or GUI change required. Gaia's simulator remains
+  independently managed. The ordinary manager/CLI boundary remains
+  documented in the
+  [operating guide](https://github.com/marco-buttu/synqaro/blob/5be6cafe88421fb497b7862969ec648e8c772e24/systems/dummy/docs/fictitious_gaia_receiver_device_reference.md).
+  Do not assume a unified simulator manager, generic protocol
+  adapter, physical hardware safety or durable quarantine has been
+  implemented.
 
-Proposed PR: `Implement the Gaia-inspired receiver Device`.
-Base `main`, compare `fix-issue-70`; body must include `Closes #70`.
-Summarize model-local typed Device over existing UDP client, reused
-configuration/HTTP/NATS/registry mechanisms, channel-local unknown-write
-inhibition, standalone and mixed-protocol acceptance, and operating guide.
-State actual full pytest result 1382 passed, 3 opt-in installation
-skips, 1 warning, 344.11 s; five real process tests passed;
-documentation-only example confirmed, no additional full suite.
-No real hardware/actual pip-venv installation claims, no shared
-framework/manager/GUI changes. Gaia's simulator remains independently
-managed; ordinary simulator inventory/CLI support is not added.
-
-**Next action:** publish the completion/PR-ready handoff-only update
-against `f7f33308fa44f8ff38d96b3e88f04885fee948b9`. Return to
-`fix-issue-70` at `a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2`.
-Maintainer opens the PR and supplies its URL. Independently verify
-the PR base/head, file scope, issue reference, status/checks and
-review before maintainer explicitly performs the merge. After merge
-verify main tree and issue/PR closure, then prepare the separate
-handoff closure checkpoint. Do not merge handoff into main.
+**Next action:** publish this handoff-only closure update against
+`ebd95d021a1f62cdc52004e3fa3f36fbd65e0b87`; verify the new remote
+checkpoint and switch the maintainer checkout to main, fast-forward
+only, to `5be6cafe88421fb497b7862969ec648e8c772e24`.
+Do not merge handoff into main. All work for #70 is complete.
+No new issue, scope or code change is authorized yet. Await the
+maintainer's decision about the next project objective. Re-read
+current AGENTS and relevant source/docs before proposing or
+implementing any new changes.
