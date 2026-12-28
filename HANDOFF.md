@@ -211,23 +211,26 @@ completed implementation commit, current task/status, approved inputs,
 artifact details, verification evidence, open decisions/blockers, and the next
 action with a concrete verification criterion.
 
-## 4. Current checkpoint — 2026-12-27
+## 4. Current checkpoint — 2026-12-28
 
 ### Verified remote state
 
 - Active issue: [#70 — Implement the Gaia-inspired receiver Device](https://github.com/marco-buttu/synqaro/issues/70).
   Created by the maintainer following the proposed scope; open with
-  tasks 1–5 checked and tasks 6–7 unchecked; no open PR found for the
-  development branch.
+  tasks 1–6 checked and task 7 unchecked; development branch not yet
+  merged into main.
 - Default branch `main` is at
   [d0f363a015eb50e2a4af53e4272fe685c67b50fa](https://github.com/marco-buttu/synqaro/commit/d0f363a015eb50e2a4af53e4272fe685c67b50fa).
   Development branch `fix-issue-70` is at
-  [a0090a0d8898ba255bdea9b9d69042851363ce33](https://github.com/marco-buttu/synqaro/commit/a0090a0d8898ba255bdea9b9d69042851363ce33),
-  `Publish and register the Gaia receiver Device`.
-  Exactly ten changed paths; every resulting remote blob matched
-  the validated Task-5 implementation and test-only correction.
-  Previous verified development head
-  `9ed925f19d60c0e2ba6ca7c0536066432cdd85e4` completed Task 4.
+  [35594def6c1de7670aa54888c7feb228e34a6d4a](https://github.com/marco-buttu/synqaro/commit/35594def6c1de7670aa54888c7feb228e34a6d4a),
+  `Verify standalone and mixed-protocol Device operation`.
+  Exactly one test path added since Task 5; the remote blob matches
+  the reviewed patch plus the verified private-directory correction.
+  Seven commits and 19 paths compared against the unchanged main:
+  plan, approved design, model-local Device and model-local tests.
+  No shared framework/protocol, default Device, manager, GUI,
+  dependency or packaging changes. Previous verified head
+  `a0090a0d8898ba255bdea9b9d69042851363ce33` completed Task 5.
   The plan-ready checkpoint was published at
   [3271c3a17eac8c45c29a3f6b525a282371430d37](https://github.com/marco-buttu/synqaro/blob/3271c3a17eac8c45c29a3f6b525a282371430d37/HANDOFF.md);
   exact blob verified. The maintainer confirmed plan publication and
@@ -316,8 +319,8 @@ and applicable directory-specific instructions before implementation.
 | 3 — Implement typed commands, state and health reporting | `COMPLETED` (local tests reported successful; commit, exact blobs and checked issue item verified) |
 | 4 — Handle communication failures and unknown write outcomes | `COMPLETED` (local tests reported successful; commit, exact blob and checked issue item verified) |
 | 5 — Integrate NATS publication and Device registry | `COMPLETED` (maintainer reported all planned tests successful, including real NATS; exact commit/blobs and issue item verified) |
-| 6 — Verify standalone and multi-Device operation | `PATCH_READY` (exact test-only patch; maintainer process and full regression pending) |
-| 7 — Document the implementation and architectural findings | `NOT_STARTED` |
+| 6 — Verify standalone and multi-Device operation | `COMPLETED` (real NATS, mixed processes, full suite 1382 passed; exact commit/blob and checked issue item verified) |
+| 7 — Document the implementation and architectural findings | `IN_PROGRESS` (documentation-only scope) |
 
 ### Task 1 — Completed (approved design and plan)
 
@@ -504,127 +507,114 @@ or behavioral tests changed; no new test run claimed.
   and assistant tests. No full-repository regression, real
   installation or physical hardware verification claimed for Task 5.
 
-### Task 6 — Standalone and mixed-Device acceptance (PATCH_READY)
+### Task 6 — Standalone and mixed-Device acceptance (COMPLETED)
 
-Verified start checkpoint on `handoff`:
-[8d6a6336fa5c855edb6c32426b0ff52207a61e5d](https://github.com/marco-buttu/synqaro/blob/8d6a6336fa5c855edb6c32426b0ff52207a61e5d/HANDOFF.md),
-blob `8e695d97c3fb4894d08dfae6d8ae9473ca094c1b`. Maintainer confirmed
-continuation. Development base remains exactly
-`a0090a0d8898ba255bdea9b9d69042851363ce33`.
+- Verified remote implementation
+  [35594def6c1de7670aa54888c7feb228e34a6d4a](https://github.com/marco-buttu/synqaro/commit/35594def6c1de7670aa54888c7feb228e34a6d4a),
+  `Verify standalone and mixed-protocol Device operation`, exactly one
+  commit and one added path, `systems/dummy/tests/test_gaia_device_processes.py`,
+  481 lines, blob `1f8b4c588ff6998b16b59c9cf4d1b26210f992e7`.
+  Exact blob and corrected line independently verified; issue item 6
+  checked remotely. No production changes.
+- Verified start checkpoint
+  [8d6a6336fa5c855edb6c32426b0ff52207a61e5d](https://github.com/marco-buttu/synqaro/blob/8d6a6336fa5c855edb6c32426b0ff52207a61e5d/HANDOFF.md);
+  patch-ready checkpoint
+  [2fec6620d6610f538b065c94e71231179fdb0af6](https://github.com/marco-buttu/synqaro/blob/2fec6620d6610f538b065c94e71231179fdb0af6/HANDOFF.md),
+  blob `06470ca0b0ea703bd507eab4fe85466b36b2f46c`, preserves exact
+  original patch checksum, independent review and detailed local
+  results. Assistant applied-patch tests: 88 passed, 5 explicit
+  real-NATS skips in 54.083 s; twice repeated faults/process suite
+  11 passed and 4 explicit skips (17.722 s, 17.979 s). These are
+  reconstructed-subset unittest runs, not full pytest.
+- Maintainer first real-process pytest run (Python 3.12.12,
+  pytest 9.2.0, Linux): 2 passed (both standalone, including real
+  NATS), 3 failed (mixed cases all failed at private directory setup),
+  6.24 s. Root cause: helper created `gaia_root` using default
+  directory permissions incompatible with the existing private
+  configuration-store guard in that environment. Test-only
+  correction `gaia_root.mkdir(mode=0o700)`, replacing the expected
+  original blob `c35dc797ebc0048ccf285b428f73203f7a13c5f1` with
+  the independently verified final blob above. No change to the
+  configuration security policy. Maintainer confirmed all five
+  new process tests passed after correction.
+- Five actual foreground acceptance tests cover standalone Gaia
+  without/with NATS, coexistence with the existing receiver using
+  its default managed transport, and distinct registry/broker
+  outage and recovery scenarios. Verified fresh hardware reads,
+  literal UDP exchange and wrong-peer rejection, both model
+  identities, common publication envelope, independent writes,
+  discovery, per-session leases, resource release and unaffected
+  default Device. No new Device interface or abstractions.
+- Maintainer executed the fail-fast planned regression block on
+  the corrected file (targeted Device suites, twice repeated
+  faults/process suite, hardware suites, contract validation,
+  contract tests and full pytest). Reported full suite:
+  **1382 passed, 3 skipped, 1 warning, 344.11 s (0:05:44)**.
+  Skip reasons exactly:
+  `tests/synqaro/test_device_framework_only.py:43`,
+  `tests/test_installation.py:536`,
+  `systems/dummy/tests/test_backend_installation.py:224` —
+  enable explicitly for real pip/venv installation. NATS tests
+  were not skipped in the maintainer full run. Warning text and
+  individual intermediate result counts/timings not supplied.
+  Python 3.12.12/Linux established in the initial Task-6 test
+  output; no fresh full platform string supplied. No actual
+  pip/venv installation or physical hardware verification claimed.
+- Complete branch scope independently compared against verified
+  main: seven commits and 19 paths (approved plan/design, nine
+  Gaia Device modules, model-local test support and tests).
+  Framework, default model, protocol libraries, manager, GUI,
+  dependencies and packaging unchanged.
 
-- Recoverable artifact `issue-70-task6-processes.patch`; SHA-256
-  `ab7148f6f03d2e5ff7f8ce413f8ac67b4504c911d169c8d31b673c4653a06450`.
-  Adds only `systems/dummy/tests/test_gaia_device_processes.py`
-  (481 lines; expected blob `c35dc797ebc0048ccf285b428f73203f7a13c5f1`).
-  Apply only to the verified development base. Checked deterministic
-  application to a clean reconstructed baseline, exact binary/full-index
-  patch comparison and whitespace validation.
-- Five foreground acceptance tests: standalone Gaia without broker and
-  with real NATS, simultaneous existing receiver and Gaia with real NATS,
-  and independent registry and broker outages/recovery with both Devices.
-  Standalone uses actual simulator subprocess at ephemeral UDP endpoint,
-  transparent packet route, separate Device/registry processes and actual
-  HTTP. Verifies literal independent hardware reads, 250 and current
-  25/0, passive state, unknown observations, held read response and
-  matching-ID outsider rejection; no unknown-write inhibition. Checks
-  recovery, registry release before lease expiry, private configuration
-  lock and TCP/UDP port release, simulator and services continuing.
-  Mixed cases reuse the supported default manager inventory, hardware,
-  foreground CLI and real broker and registry helpers. Verify exact
-  model/session/subject/envelope identity, fresh hardware observations,
-  independent commands and wrong-path rejection, distinct lifecycle,
-  renewed leases after registry restart and stable leases across broker
-  outage, post-recovery current publications and unchanged inventories.
-- First new-module attempts uncovered two test-only assertions:
-  OpenAPI uses the templated channel path; unlike passive /state, an
-  ordinary read of a previously unobserved property can acquire hardware.
-  Corrected expectations without changing production or relaxing the
-  approved read semantics. Final new module: 1 passed, 4 explicitly
-  skipped (3.300 s). Independent review confirmed default helper
-  signatures, actual fresh reads and NATS metadata/lease semantics;
-  standalone independently passed (3.239 s). Addressed reviewer
-  suggestions for outsider response, common NATS envelope, current
-  client socket release, bounded mixed registration release and
-  post-teardown config/inventory equality.
-- Exact applied-patch verification: all Gaia suites, 93 discovered,
-  88 passed and 5 explicit real-NATS skips (54.083 s); two repeated
-  faults/process suites, each 15 discovered, 11 passed and four
-  real-NATS skips (17.722 s and 17.979 s). No failures. These runs
-  used the validated final bytes on the reconstructed baseline.
-- Verification scope: Python 3.12.16, Linux 6.18.64/glibc 2.41,
-  reconstructed source subset, unittest with ResourceWarning treated
-  as error. Four new real-NATS cases and the pre-existing real-NATS
-  publication test explicitly skipped (nats-server/nats-py absent).
-  Default mixed process, full pytest, contract validator, Chrome
-  and installation prerequisites not independently available here.
-  No claims of verification for these. Maintainer previously had real
-  NATS and full pytest; full planned run is required on exact patch.
-  Branch scope compared with verified main: six prior commits and
-  18 approved model-local design/plan, Device and test paths; this
-  patch adds a single test path only. Shared framework, device/protocol
-  libraries, default model, manager, GUI, dependencies and packaging
-  unchanged.
+### Task 7 — Operation guide and architectural findings (IN_PROGRESS)
 
-- Task 6 of approved plan and design section 9 (and all applicable
-  contracts/interfaces) control scope. Recheck AGENTS and nested
-  instructions, exact sources and existing process support. Create
-  `systems/dummy/tests/test_gaia_device_processes.py`; modify only
-  model-local support and in-scope model Device if a demonstrated
-  acceptance defect requires it. No shared/framework/manager/GUI,
-  default model code or tests, hardware/protocol/client or public
-  interface changes.
-- Real independent foreground simulator process with ephemeral
-  UDP and separate Device process using private provisioned JSON
-  and actual HTTP listener; validate description/readiness, drain
-  set/read 250, enable/read current 25 then 0, actual NATS snapshots/
-  discovery, passive observation integrity and unknown read limits,
-  independent hardware lifetime, lock and endpoint release. Use
-  isolated ports; never use default broker for acceptance tests.
-- Run default-protocol receiver and Gaia together with their own
-  hardware, ports, names, sessions and registration leases; verify
-  same common metadata/discovery and independent typed operations,
-  actual writes/reads/no wrong-target effects. Stop Gaia hardware/
-  Device while default Device remains working. Separate registry
-  and NATS outages, verify both Devices' HTTP/hardware continue and
-  service recovery preserves sessions and appropriate leases;
-  clean process-tree teardown and unchanged default CLI/manager
-  operation. Use actual process readiness barriers, not inferred
-  simulator behavior or sleeps alone. Reuse existing
-  `CASES`, `process_environment`, `provision_peers`, `foreground`,
-  `loopback_socket`, real registry/broker conventions. Gaia
-  module-specific launcher separate from default foreground CLI.
-  Preserve tested NATS shutdown portability and avoid relaxing
-  real broker verification.
-- First test `.venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_processes.py`;
-  if already passes, record actual evidence (no manufactured red).
-  Investigate failures from evidence. Independent review process
-  evidence and branch scope; complete targeted and default full
-  regression on exact intended bytes. Plan commands:
-  ```sh
-  .venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_configuration.py systems/dummy/tests/test_gaia_device_lifecycle.py systems/dummy/tests/test_gaia_device_api.py systems/dummy/tests/test_gaia_device_operations.py systems/dummy/tests/test_gaia_device_faults.py systems/dummy/tests/test_gaia_device_publication.py systems/dummy/tests/test_gaia_device_processes.py
-  .venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_faults.py systems/dummy/tests/test_gaia_device_processes.py
-  .venv/bin/pytest -ra systems/dummy/tests/test_gaia_device_faults.py systems/dummy/tests/test_gaia_device_processes.py
-  .venv/bin/pytest -ra systems/dummy/tests/test_gaia_simulator.py systems/dummy/tests/test_gaia_client.py systems/dummy/tests/test_gaia_conformance.py
-  .venv/bin/python tools/validate_contracts.py contracts/examples/indicator.yaml systems/dummy/contracts/models/*.yaml
-  .venv/bin/pytest -ra tests/test_contracts.py
-  .venv/bin/pytest -ra
-  ```
-  Capture Python/platform, counts, skips with reasons, warnings,
-  durations and branch. Distinguish unavailable broker/Chrome
-  or opt-in installation cases from successes. Review whole diff
-  versus verified main and approved scope. No blanket regression
-  or actual installation claim from reconstructed-source tests.
-- Deliver validated separate acceptance patch and patch-ready
-  handoff patch; maintainer confirms full regression before commit
-  `Verify standalone and mixed-protocol Device operation`. Verify
-  remote exact commit and all resulting blobs; next checkpoint
-  before Task 7 begins.
+Maintainer confirmed Task-6 commit/push and continuation.
+Target `fix-issue-70` at exact base
+`35594def6c1de7670aa54888c7feb228e34a6d4a`.
+Verify publication of this checkpoint and the unchanged development
+base before starting. No Task-7 implementation or example run yet.
 
-**Next action:** publish the handoff-only Task-6 patch-ready update
-against `8d6a6336fa5c855edb6c32426b0ff52207a61e5d`, verify its push,
-then return to `fix-issue-70` at `a0090a0d8898ba255bdea9b9d69042851363ce33`,
-verify patch checksum and apply the acceptance patch. Run all Task-6
-commands above, including real NATS and complete pytest; record exact
-results and platform before the separate commit/push and issue item.
-Do not start Task 7 before the confirmed Task-6 completion checkpoint.
-Never merge handoff into main.
+- Follow Task 7 of the approved plan
+  (`docs/superpowers/plans/2026-12-23-gaia-receiver-device.md`,
+  blob `4a9d157a580869247ce43db5d93d905d97458292`), approved
+  Device design revision 0.1, actual final source, AGENTS and
+  applicable contract and public-interface documents. Create only
+  `systems/dummy/docs/fictitious_gaia_receiver_device_reference.md`.
+  No production, test, shared interface or manager changes
+  authorized by this documentation task.
+- Document independently managed simulator and actual Device module
+  init/run with explicit endpoint/private config, paired registry
+  flags, HTTP and NATS metadata, fresh and cached reads, write UUID
+  and cancel refusal, code bounds and units (mA, V, Cel), passive
+  state, health/config revision, unknown write outcome/channel
+  inhibition, no replay, simulator-only operator recovery with a
+  fresh distinct endpoint. Explain lack of durable quarantine and
+  physical safety claims. Document actual CLI/manager boundary
+  and concrete implementation paths, not unapproved features.
+- Trace each design acceptance area to actual tests and outcomes,
+  especially the full 1382-pass regression and its three opt-in
+  installation skips. Distinguish the maintainer's real NATS
+  verification from reconstructed assistant runs; no unrun
+  installation/physical hardware claims. Assess architectural fit
+  from evidence; do not introduce new shared abstractions.
+- Extract and execute the exact guide example against independently
+  owned isolated ports and foreground processes. Verify outputs,
+  API schema, referenced test names, cleanup and docs-only diff.
+  Report any unavailable dependencies and unrun portions; if a
+  behavior change is necessary, stop for explicit approval and
+  revisit earlier tests. Do not imply an additional full regression
+  solely from documentation changes.
+- Independent complete-branch review; deliver a separate validated
+  documentation patch and patch-ready checkpoint, publish handoff
+  before applying the documentation patch. After maintainer
+  verification commit `Document Gaia receiver Device integration and verification`.
+  Verify remote commit/blob and checked final issue item. Prepare
+  PR title/body with `Closes #70` and precise verification limits.
+  Maintainer opens/reviews and explicitly performs the merge.
+  Verify merge tree and issue/PR closure, then publish closure
+  checkpoint separately. Never merge handoff into main.
+
+**Next action:** publish this handoff-only completion/start patch
+against `2fec6620d6610f538b065c94e71231179fdb0af6`; verify its
+push and return to `fix-issue-70` at
+`35594def6c1de7670aa54888c7feb228e34a6d4a` before beginning Task 7.
