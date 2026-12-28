@@ -320,7 +320,7 @@ and applicable directory-specific instructions before implementation.
 | 4 — Handle communication failures and unknown write outcomes | `COMPLETED` (local tests reported successful; commit, exact blob and checked issue item verified) |
 | 5 — Integrate NATS publication and Device registry | `COMPLETED` (maintainer reported all planned tests successful, including real NATS; exact commit/blobs and issue item verified) |
 | 6 — Verify standalone and multi-Device operation | `COMPLETED` (real NATS, mixed processes, full suite 1382 passed; exact commit/blob and checked issue item verified) |
-| 7 — Document the implementation and architectural findings | `IN_PROGRESS` (documentation-only scope) |
+| 7 — Document the implementation and architectural findings | `PATCH_READY` (isolated example and independent review passed; maintainer verification pending) |
 
 ### Task 1 — Completed (approved design and plan)
 
@@ -566,13 +566,57 @@ or behavioral tests changed; no new test run claimed.
   Framework, default model, protocol libraries, manager, GUI,
   dependencies and packaging unchanged.
 
-### Task 7 — Operation guide and architectural findings (IN_PROGRESS)
+### Task 7 — Operation guide and architectural findings (PATCH_READY)
 
-Maintainer confirmed Task-6 commit/push and continuation.
-Target `fix-issue-70` at exact base
+Maintainer confirmed Task-6 commit/push and continuation. Verified
+Task-7 start checkpoint
+[e917e8d95a5e32e8cf55970988d39d797c590372](https://github.com/marco-buttu/synqaro/blob/e917e8d95a5e32e8cf55970988d39d797c590372/HANDOFF.md),
+blob `18e346891381aa1bf8fba6deab66f374f21dc501`, before writing.
+Target `fix-issue-70` at unchanged exact remote base
 `35594def6c1de7670aa54888c7feb228e34a6d4a`.
-Verify publication of this checkpoint and the unchanged development
-base before starting. No Task-7 implementation or example run yet.
+
+- Recoverable artifact `issue-70-task7-reference.patch`, SHA-256
+  `aa8fd8535848915375da057149e05ebb35d535f9c6cf44b403c5b514fdc49ebe`.
+  Adds only `systems/dummy/docs/fictitious_gaia_receiver_device_reference.md`,
+  681 lines; blob `aaa28e01dd1ab51169afd8fe22606292f61113dd`.
+  Verified patch application to clean reconstructed baseline with
+  exact corrected Task-6 test blob, full-index patch equality,
+  whitespace and single-path scope.
+- Guide covers independent simulator/Device provisioning, actual
+  typed HTTP and operation results and readback, configuration
+  revisions, units, identity/health/timestamps, NATS/registry
+  launch and discovery, unknown-write containment and isolated
+  recovery procedure. Documents observed architectural fit and
+  current default CLI/managed TCP simulator boundary, not new
+  abstractions. Cites actual prior acceptance evidence/limits.
+- Extracted the single Python example in section 2 and executed it
+  three times in the reconstructed source environment with Python
+  3.12.16, Linux 6.18.64/glibc 2.41, ResourceWarning as an error.
+  Each completed with:
+  `Verified: identity, typed operations, readback, units and configuration revision.`
+  `Drain code: 250; enable/current: true/25 mA then false/0 mA.`
+  `Foreground processes stopped; temporary configuration removed.`
+  Actual separate foreground module processes, init/run, private
+  file edit/reconciliation, explicit ephemeral UDP/TCP endpoints,
+  duplicate ID and cancel refusal, readbacks/units, revision guard
+  and HTTP port release. No default broker contacted. Exact Python
+  example bytes verified unchanged in final document.
+- Independent complete-branch review matched all 19 remote blobs
+  at Task-6 head, compared seven commits and added paths against
+  main, verified current manager/CLI sources and all references
+  including 23 explicitly cited test method names. No blocking
+  defect. Reviewed reference and verified example coverage; added
+  clarification about per-terminal variables and NATS sequence
+  gaps. No shared code/interface change.
+- Optional service-launch walkthrough not rerun here: nats-server,
+  nats-py, complete managed CLI and managed pytest unavailable in
+  reconstructed environment. Task-6 maintainer process tests and
+  full 1382-pass regression remain actual real-broker/registry
+  evidence. No additional full-suite, physical-hardware or real
+  installation claim for this documentation-only task. Maintainer
+  should run the exact extracted example in the full checkout
+  after publishing this checkpoint and applying the patch; report
+  actual output before separate commit/push.
 
 - Follow Task 7 of the approved plan
   (`docs/superpowers/plans/2026-12-23-gaia-receiver-device.md`,
@@ -614,7 +658,11 @@ base before starting. No Task-7 implementation or example run yet.
   Verify merge tree and issue/PR closure, then publish closure
   checkpoint separately. Never merge handoff into main.
 
-**Next action:** publish this handoff-only completion/start patch
-against `2fec6620d6610f538b065c94e71231179fdb0af6`; verify its
+**Next action:** publish the handoff-only Task-7 patch-ready
+update against `e917e8d95a5e32e8cf55970988d39d797c590372`; verify its
 push and return to `fix-issue-70` at
-`35594def6c1de7670aa54888c7feb228e34a6d4a` before beginning Task 7.
+`35594def6c1de7670aa54888c7feb228e34a6d4a`. Check/apply the reference
+patch, confirm exact blob, extract/run the guide example and report
+the result. Commit/push separately only after verification, then
+verify remote and issue item 7. Prepare PR and await maintainer
+merge; do not merge handoff into main.
