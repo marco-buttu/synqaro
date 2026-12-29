@@ -9,8 +9,8 @@ Canonical location: `HANDOFF.md` at the root of the dedicated `handoff` branch.
 Repository: <https://github.com/marco-buttu/synqaro>
 Maintainer: Marco Buttu.
 
-**Resume point (2026-12-29):** Issue #72, Task 2, PATCH_READY
-(plan only). Follow section 4. The State Service roadmap in section 5
+**Resume point (2026-12-29):** Issue #72, Task 3, IN_PROGRESS
+(independent tests). Follow section 4. The State Service roadmap in section 5
 is deferred until #72 is complete.
 
 ## 1. Instructions for the incoming agent
@@ -220,11 +220,13 @@ action with a concrete verification criterion.
 [Issue #72](https://github.com/marco-buttu/synqaro/issues/72) is open.
 Task 1 COMPLETED. The maintainer approved [design 0.2](https://github.com/marco-buttu/synqaro/blob/075d683577b679a782e29a779419da5bef6f463d/docs/device_state_publication_design.md)
 [in this comment](https://github.com/marco-buttu/synqaro/issues/72#issuecomment-8182295065)
-on 2026-12-29 at 10:22:25 UTC. All boxes were still unchecked at review.
-Task 2 of 8 PATCH_READY (plan only). No implementation or test run yet.
+on 2026-12-29 at 10:22:25 UTC.
+Task 2 COMPLETED. Marco Buttu [approved plan 0.1](https://github.com/marco-buttu/synqaro/issues/72#issuecomment-8182464890)
+on 2026-12-29 at 10:29:12 UTC. The checklist still showed no ticks at review.
+Task 3 of 8 IN_PROGRESS. No implementation patch or test run yet.
 
-- Development branch: `fix-issue-72` at approved design and plan base
-  `075d683577b679a782e29a779419da5bef6f463d`.
+- Development branch: `fix-issue-72`. Verified implementation base
+  [c49beb364d52c218e3cadaf2ffeeb4646331692c](https://github.com/marco-buttu/synqaro/blob/c49beb364d52c218e3cadaf2ffeeb4646331692c/docs/superpowers/plans/2026-12-29-device-state-schema-2.md).
 - Original main: [5be6cafe88421fb497b7862969ec648e8c772e24](https://github.com/marco-buttu/synqaro/commit/5be6cafe88421fb497b7862969ec648e8c772e24).
   Last completed work: #70 via PR #71, source
   `a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2`.
@@ -244,16 +246,16 @@ Task 2 of 8 PATCH_READY (plan only). No implementation or test run yet.
   in this repository and selected direct migration without v1 state
   support. Migrate measure_mount_device.py with publishers and tests.
   Keep v1 for health, operations and configuration.
-- Task 2 artifact: plan-72.patch (revision 0.1), adding only
-  docs/superpowers/plans/2026-12-29-device-state-schema-2.md.
-  SHA-256: `909db8907d3112457c4c1c2daf19c496b0d5c8eaa9f08a34421232961b4d28eb`.
-  Checked patch application, whitespace and Bash syntax in isolation.
-  Recover from the development branch after publication. If absent,
-  request the saved patch or regenerate only the plan with confirmation.
-- Next: verify the plan commit, exact content and separate maintainer
-  approval on #72. Publish and verify Task 3 IN_PROGRESS at the actual
-  approved base before any implementation. Deliver test-first changes
-  together to avoid an incompatible intermediate release.
+- Authorized: Tasks 3–5 test-first, including Task 6 reader and
+  measurement tool changes, as one coordinated implementation patch.
+  No intermediate incompatible release. Scope changes need approval.
+- First verify this checkpoint and the development HEAD remotely. In
+  isolation check prerequisites and run the plan's focused baseline
+  on unchanged v1. Record failures and skips separately. Before editing
+  production code, demonstrate that independent framework, 14-group
+  HTTP parity and Mount reader tests fail for the expected v1 contract
+  differences. Missing prerequisites do not count as contract failures.
+  Retain evidence and follow the approved delivery and review gates.
 
 ## 5. Forward work plan — State Service, then orchestration
 
