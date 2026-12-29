@@ -221,10 +221,9 @@ action with a concrete verification criterion.
 Task 1 of 8 is IN_PROGRESS for design only. All boxes remain unchecked.
 No issue comments or open PRs at review. No detailed design, migration
 strategy or implementation plan has been approved. No implementation
-patch or test run exists for #72.
+patch or test run exists for #72. Design draft 0.2 is ready for review.
 
-- Development branch: `fix-issue-72`, to be published and checked
-  before this checkpoint. Verify both remote heads on resumption.
+- Development branch: `fix-issue-72`, verified at the base below. Verify both remote heads on resumption.
 - Development base and verified main: [5be6cafe88421fb497b7862969ec648e8c772e24](https://github.com/marco-buttu/synqaro/commit/5be6cafe88421fb497b7862969ec648e8c772e24).
   Last completed work: #70 via PR #71, source
   `a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2`.
@@ -240,14 +239,19 @@ patch or test run exists for #72.
   Clarify identity, ordering, freshness and effective snapshot revision.
   No new age field, Registry, hardware, packaging, GUI or State Service work.
 - Static review found flattened objects in DummyPublisher and keyed
-  groups in GaiaPublisher. Both use DevicePublisher. Inventory v1 readers,
-  writers, tests and examples before recommending migration. Ask the
-  maintainer about external consumers. Direct replacement is undecided.
-- Next: verify publication of this checkpoint and the development base.
-  Draft the Task 1 contract and migration proposal. Check that every
-  group maps to its HTTP shape and each affected consumer has a transition
-  and verification path. Record explicit maintainer approval of the
-  exact design and Task 2 plan before implementation.
+  groups in GaiaPublisher. The maintainer confirmed all consumers are
+  in this repository and selected direct migration without v1 state
+  support. Migrate measure_mount_device.py with publishers and tests.
+  Keep v1 for health, operations and configuration.
+- Task 1 design only, PATCH_READY. Artifact design-72-v02.patch targets
+  fix-issue-72 at the base above and adds only
+  docs/device_state_publication_design.md (draft 0.2).
+  SHA-256: `403c9174b25cb8c7e016dad831cecf53dfd03afe39467a405ad9e2e2b0234d16`.
+  Isolated patch application, staged whitespace and JSON example checked.
+  Verify the remote document before relying on its publication.
+- Next: verify the design commit and obtain explicit approval of the
+  exact draft on #72. Then prepare the Task 2 plan for separate approval.
+  No production changes until both gates are satisfied.
 
 ## 5. Forward work plan — State Service, then orchestration
 
