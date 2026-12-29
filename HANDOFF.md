@@ -9,8 +9,8 @@ Canonical location: `HANDOFF.md` at the root of the dedicated `handoff` branch.
 Repository: <https://github.com/marco-buttu/synqaro>
 Maintainer: Marco Buttu.
 
-**Resume point (2026-12-29):** Issue #72, Task 1, IN_PROGRESS
-(design only). Follow section 4. The State Service roadmap in section 5
+**Resume point (2026-12-29):** Issue #72, Task 2, PATCH_READY
+(plan only). Follow section 4. The State Service roadmap in section 5
 is deferred until #72 is complete.
 
 ## 1. Instructions for the incoming agent
@@ -218,13 +218,14 @@ action with a concrete verification criterion.
 ## 4. Current checkpoint — 2026-12-29
 
 [Issue #72](https://github.com/marco-buttu/synqaro/issues/72) is open.
-Task 1 of 8 is IN_PROGRESS for design only. All boxes remain unchecked.
-No issue comments or open PRs at review. No detailed design, migration
-strategy or implementation plan has been approved. No implementation
-patch or test run exists for #72. Design draft 0.2 is ready for review.
+Task 1 COMPLETED. The maintainer approved [design 0.2](https://github.com/marco-buttu/synqaro/blob/075d683577b679a782e29a779419da5bef6f463d/docs/device_state_publication_design.md)
+[in this comment](https://github.com/marco-buttu/synqaro/issues/72#issuecomment-8182295065)
+on 2026-12-29 at 10:22:25 UTC. All boxes were still unchecked at review.
+Task 2 of 8 PATCH_READY (plan only). No implementation or test run yet.
 
-- Development branch: `fix-issue-72`, verified at the base below. Verify both remote heads on resumption.
-- Development base and verified main: [5be6cafe88421fb497b7862969ec648e8c772e24](https://github.com/marco-buttu/synqaro/commit/5be6cafe88421fb497b7862969ec648e8c772e24).
+- Development branch: `fix-issue-72` at approved design and plan base
+  `075d683577b679a782e29a779419da5bef6f463d`.
+- Original main: [5be6cafe88421fb497b7862969ec648e8c772e24](https://github.com/marco-buttu/synqaro/commit/5be6cafe88421fb497b7862969ec648e8c772e24).
   Last completed work: #70 via PR #71, source
   `a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2`.
   [Previous checkpoint and historical test evidence](https://github.com/marco-buttu/synqaro/blob/5039589a7a985e3ab67ae8a2c82e15bfd3de3950/HANDOFF.md).
@@ -243,15 +244,16 @@ patch or test run exists for #72. Design draft 0.2 is ready for review.
   in this repository and selected direct migration without v1 state
   support. Migrate measure_mount_device.py with publishers and tests.
   Keep v1 for health, operations and configuration.
-- Task 1 design only, PATCH_READY. Artifact design-72-v02.patch targets
-  fix-issue-72 at the base above and adds only
-  docs/device_state_publication_design.md (draft 0.2).
-  SHA-256: `403c9174b25cb8c7e016dad831cecf53dfd03afe39467a405ad9e2e2b0234d16`.
-  Isolated patch application, staged whitespace and JSON example checked.
-  Verify the remote document before relying on its publication.
-- Next: verify the design commit and obtain explicit approval of the
-  exact draft on #72. Then prepare the Task 2 plan for separate approval.
-  No production changes until both gates are satisfied.
+- Task 2 artifact: plan-72.patch (revision 0.1), adding only
+  docs/superpowers/plans/2026-12-29-device-state-schema-2.md.
+  SHA-256: `909db8907d3112457c4c1c2daf19c496b0d5c8eaa9f08a34421232961b4d28eb`.
+  Checked patch application, whitespace and Bash syntax in isolation.
+  Recover from the development branch after publication. If absent,
+  request the saved patch or regenerate only the plan with confirmation.
+- Next: verify the plan commit, exact content and separate maintainer
+  approval on #72. Publish and verify Task 3 IN_PROGRESS at the actual
+  approved base before any implementation. Deliver test-first changes
+  together to avoid an incompatible intermediate release.
 
 ## 5. Forward work plan — State Service, then orchestration
 
