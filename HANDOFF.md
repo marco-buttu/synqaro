@@ -9,6 +9,14 @@ Canonical location: `HANDOFF.md` at the root of the dedicated `handoff` branch.
 Repository: <https://github.com/marco-buttu/synqaro>
 Maintainer: Marco Buttu.
 
+**Resume point (2026-12-29):** Gaia integration is complete (#68 and
+#70). The next selected objective is a minimal State Service, followed
+by a concrete orchestration use case. See section 5 for the forward
+work plan and the first action on resumption. The maintainer plans to
+resume in approximately two months. Planning is authorized; creating
+an issue, selecting a final design, and implementing it are not yet
+authorized. Verify the remote state again when the work resumes.
+
 ## 1. Instructions for the incoming agent
 
 Before proposing or implementing anything:
@@ -211,14 +219,16 @@ completed implementation commit, current task/status, approved inputs,
 artifact details, verification evidence, open decisions/blockers, and the next
 action with a concrete verification criterion.
 
-## 4. Current checkpoint — 2026-12-28
+## 4. Current checkpoint — 2026-12-29
 
 ### Verified remote state
 
 - Most recently completed issue:
   [#70 — Implement the Gaia-inspired receiver Device](https://github.com/marco-buttu/synqaro/issues/70)
   is **closed**, all seven tasks checked; [PR #71](https://github.com/marco-buttu/synqaro/pull/71)
-  is merged. No next issue or implementation task has been selected.
+  is merged. The next project objective is selected: a minimal State
+  Service (see section 5). No corresponding issue, implementation branch,
+  approved implementation design, or implementation task exists yet.
 - Default branch `main` is at verified merge commit
   [5be6cafe88421fb497b7862969ec648e8c772e24](https://github.com/marco-buttu/synqaro/commit/5be6cafe88421fb497b7862969ec648e8c772e24),
   `Merge pull request #71 from marco-buttu/fix-issue-70`.
@@ -671,12 +681,232 @@ the assistant's three actual example runs are recorded below.
   adapter, physical hardware safety or durable quarantine has been
   implemented.
 
-**Next action:** publish this handoff-only closure update against
-`ebd95d021a1f62cdc52004e3fa3f36fbd65e0b87`; verify the new remote
-checkpoint and switch the maintainer checkout to main, fast-forward
-only, to `5be6cafe88421fb497b7862969ec648e8c772e24`.
-Do not merge handoff into main. All work for #70 is complete.
-No new issue, scope or code change is authorized yet. Await the
-maintainer's decision about the next project objective. Re-read
-current AGENTS and relevant source/docs before proposing or
-implementing any new changes.
+The #70 closure checkpoint was published on the dedicated handoff branch
+at verified commit
+[4162cef2bb185cb2761011fe5b54202197ff760e](https://github.com/marco-buttu/synqaro/blob/4162cef2bb185cb2761011fe5b54202197ff760e/HANDOFF.md),
+with HANDOFF.md blob `c227dd8a578ba621cf1c4f6f752144c20bddcfbe`.
+All work for #70 is complete. Do not merge handoff into main.
+
+**Next action:** follow section 5.1 when the maintainer resumes.
+No new implementation or repository issue is authorized by this checkpoint.
+
+## 5. Forward work plan — State Service, then orchestration
+
+**Status: NOT_STARTED (roadmap only).** On 2026-12-29 the maintainer
+requested a plan for resuming development in approximately two months.
+The agreed direction is a minimal State Service first, followed by
+orchestration, then a review of persistence and interfaces as needed.
+This is a proposed technical breakdown, not an approved detailed
+design, numbered GitHub issue, or implementation plan. Do not execute
+all phases automatically. Obtain approval for each new issue, its
+scope and detailed design as required by the current project workflow.
+
+### 5.1. First action on resumption — reconcile, then agree scope
+
+1. Perform the incoming-agent checks in section 1. Verify current remote
+   main, handoff, issues, comments, related PRs and relevant code/docs.
+   The last verified main is the #71 merge
+   `5be6cafe88421fb497b7862969ec648e8c772e24`. Do not assume it is still
+   current. No State Service issue existed at the planning checkpoint.
+   Existing open issues at that point included #22, #31, #43 and #54;
+   do not repurpose them without the maintainer's decision.
+2. Read current `AGENTS.md`, README, `docs/ai_project_context.md`,
+   `docs/device.md`, `docs/device_public_interface.md`,
+   `docs/device_registry.md` and `docs/control_system_separation.md`.
+   Use the current contracts and roadmap, rather than older historical
+   plans in isolation. Inspect the actual device framework, registry,
+   publishing adapters, packaging and Dummy test/process fixtures.
+   Relevant starting points from the verified baseline:
+   - `src/synqaro/device/publication.py`
+   - `src/synqaro/registry/client.py`
+   - `systems/dummy/src/synqaro_dummy/devices/publication.py`
+   - `systems/dummy/src/synqaro_dummy/devices/gaia_receiver/publication.py`
+   - `pyproject.toml` and `systems/dummy/pyproject.toml`
+3. In the first reply, report the verified status in Italian, including
+   any changes since the checkpoint. Present a concrete, bounded first
+   scope and the important design decisions in section 5.3. Ask the
+   maintainer to confirm before creating or updating issues or starting
+   implementation. If the issue does not yet exist, propose the title
+   "Implement a minimal in-memory State Service" and a ready-to-use
+   English issue description with acceptance criteria and exclusions.
+   The maintainer creates the issue and selects the implementation
+   branch after the agreed workflow. Record the resulting exact inputs,
+   approved design and task plan in the handoff.
+4. Completion criterion for takeover: remote facts reconciled, no
+   conflicting prior approval or new active work overlooked, and the
+   maintainer has a concrete next decision. Wait for confirmation.
+   This step requires no production code or implementation experiment.
+
+### 5.2. Phase A — minimal State Service (proposed initial scope)
+
+Purpose: establish the read side of the control system before writing
+multi-Device coordination. The default-protocol and Gaia Devices
+already share the public Device contracts despite different hardware
+transports. The State Service should depend on those contracts, not on
+either protocol or on Dummy-specific models.
+
+- Subscribe to existing NATS state publications
+  (`state.<category>.<name>.<property_or_group>`) and assess the existing
+  separate health publications (`health.<category>.<name>`) against
+  the actual public contract. Materialize the latest accepted state in
+  memory. Preserve values, arrays/groups, units, source quality and
+  acquisition timestamps, plus available envelope provenance (session,
+  schema, sequence, configuration revision and publication time).
+  Do not manufacture coherence across independently acquired groups.
+- Expose a minimal read-only HTTP interface for querying current state
+  by Device and property/group and for inspecting service health.
+  Decide the precise routes, payloads, status semantics and config
+  during design. The State Service is a derived observation, not the
+  authoritative source of Device state. The existing registry remains
+  responsible for identity, discovery and lease information.
+- Prefer a small independently startable, framework-level service
+  with no dependency on Dummy, specific Device models or hardware
+  libraries. Evaluate process boundaries and installation/CLI layout
+  explicitly; do not merge it into the registry merely for convenience.
+  Reuse the existing NATS and registry contracts and existing Python
+  NATS client where appropriate. At the baseline nats-py is a Dummy
+  packaging dependency, not a mandatory framework dependency. Review
+  an appropriate optional dependency/composition boundary before any
+  packaging change. Do not introduce a new broker or stack.
+- Out of scope: commands or hardware polling from the State Service,
+  Device lifecycle management, new Device or hardware protocols,
+  command delivery over NATS, workflow/orchestration engine, GUI,
+  WebSocket streaming, databases, durable replay or historical
+  telemetry, alarm/interlock policy, simulator management and physical
+  hardware tests. Keep existing Device API, publication, configuration
+  and registry behavior unchanged unless a concrete contract problem is
+  demonstrated and separately approved.
+
+### 5.3. Design decisions to resolve before coding Phase A
+
+The following are recommended correctness requirements and questions,
+not frozen API or implementation choices. Check them against the
+actual contracts and make the chosen semantics explicit in the design.
+
+- **Identity and session:** validate payload and subject identity;
+  establish the active Device session using authoritative registry
+  and Device information as appropriate. Treat session IDs as opaque,
+  not chronologically sortable. Define how to reject delayed messages
+  from an old session and how a verified new session invalidates all
+  cached groups of the previous session, including groups not yet
+  published by the new one. Address races during identity validation.
+- **Ordering and loss:** derive sequence scope and restart semantics
+  from the existing publication contract. Reject duplicates and
+  out-of-order updates without rolling state back; detect gaps where
+  the contract allows it. Latest self-contained accepted updates may
+  restore current observations; do not promise replay, reliable history
+  or exactly-once delivery with Core NATS. Use bounded acceptance and
+  memory policies for unknown subjects and malformed envelopes.
+- **Availability and freshness:** distinguish source quality and
+  acquisition age from publication age, local receipt age, service
+  connectivity, Device health and registry lease status. Repeated
+  publication of old data does not make its acquisition fresh. Define
+  explicit missing, stale and unverified semantics, including what
+  remains visible as last known state. Never invent a zero or present
+  unverified state as current. Use an injectable clock where possible;
+  distinguish monotonic receipt age from source timestamps. Derive
+  thresholds from documented/configured publication and freshness
+  requirements rather than a blanket fixed timeout.
+- **Outage and recovery:** broker loss, registry loss, Device failure,
+  Device restart and State Service restart are separate events.
+  Registry loss must not imply Device failure or stop the Device's
+  independent operation. Choose a conservative identity/staleness
+  policy and bounded reconnection/reconciliation behavior. An
+  in-memory service restarts empty; recovery depends on subsequent
+  observations, not on implied historical replay. Avoid mixing
+  unsequenced HTTP snapshots with NATS updates without a proven
+  synchronization rule. For the MVP prefer awaiting fresh publications
+  unless a bounded alternative is explicitly designed and approved.
+- **API and resources:** decide how to expose the distinction between
+  last known state and currently verified state, preserve typed nested
+  values/config revisions and bound subscriptions, payloads, cache and
+  requests. Define malformed/unsupported schema handling and logging
+  without leaking credentials. Use existing framework separation,
+  lifecycle, configuration and testing conventions; avoid speculative
+  abstraction or per-model code.
+
+### 5.4. Proposed Phase A implementation sequence
+
+Convert the following into exact, reviewable tasks once the detailed
+design is approved. For each task specify files, tests, expected
+results, task boundary and rollback/recovery behavior; follow the
+test-first and handoff workflow required by current AGENTS.md.
+
+| Task | Deliverable and verification |
+| --- | --- |
+| A0 — Scope and design | Maintainer-approved issue, design and actionable plan; explicit decisions from section 5.3, including packaging and acceptance criteria. Record approval evidence. |
+| A1 — State materialization | Pure, deterministic state acceptance/cache logic with framework-only tests; representative distinct model shapes, quality/provenance, missing data, gaps, duplicates, ordering, session transitions, schema/subject validation, staleness and bounded resources. |
+| A2 — NATS and identity integration | Async subscriber, active-session reconciliation with registry and Device interfaces, bounded error/reconnection behavior and clean shutdown. Test with fakes and real NATS; exercise delayed old sessions and recovery without affecting publishers or Device commands. |
+| A3 — Read-only service | Minimal HTTP query and health contract, lifecycle/configuration and approved installation boundary. Verify typed data, missing/unverified/stale semantics and absence of Device model dependencies; no command API. |
+| A4 — Integrated Dummy acceptance | Run existing Devices (default receiver, backend, mount, Gaia receiver), simulators, registry, NATS and State Service together as applicable. Respect the existing manager boundary and independently managed Gaia simulator. Verify subscriptions, independent Device HTTP operation, consistent queries and no added hardware polling due to consumers. Exercise registry/broker outages, Device loss/restart and State Service restart, malformed/delayed messages, recovery and model isolation. |
+| A5 — Performance, documentation and regression | Measure current-state latency, update handling and resource use with representative documented rates (including mount's supervisory publication rate where applicable), not hard-real-time guarantees or invented quantitative thresholds. Agree acceptance targets from actual requirements. Document how to launch and inspect the service, failure semantics, limits and evidence; run targeted and complete regressions with the required prerequisites and review framework-only separation. |
+| A6 — Review and delivery | Review the exact implementation against the approved design and contracts, document all test evidence and skips, obtain maintainer approval, prepare the PR, and verify the eventual merge. Update handoff with the actual checkpoint. |
+
+Phase A is complete only when the approved read interface and
+identity, freshness and recovery semantics work in mixed-protocol
+integration tests; no unrelated Device regressions are introduced;
+the service remains hardware/model independent; and the maintainer
+has accepted the verified delivery. Use actual local test results,
+including real NATS integration, and report unrun checks. The
+1382-passed result in section 4 is historical, not a Phase A test run.
+
+### 5.5. Phase B — first orchestration use case (separate future issue)
+
+After Phase A is verified and merged, reassess the roadmap and propose
+one concrete, simulated operational sequence before choosing generic
+orchestration abstractions. For example, coordinate mount, receiver
+and backend preparation, readiness, an acquisition, and orderly
+completion; include Gaia if operationally meaningful. Confirm the
+actual operations exposed by the relevant Devices before defining the
+sequence. If a needed contract is missing, raise it for approval rather
+than inventing an unsupported operation.
+
+- Define prerequisites, step completion, command/operation IDs,
+  timeouts, rejection, partial failure, cancellation where supported,
+  and recovery from unknown outcomes. Do not blindly retry an
+  operation whose outcome is unknown. Establish explicit safe
+  failure/cleanup behavior using the supported Device contracts.
+- Use registry discovery and the verified typed Device HTTP interfaces
+  for commands. Use State Service observations to monitor coordination,
+  but check authoritative Device preconditions as appropriate. Never
+  bypass a Device's hardware ownership or its safety checks; keep
+  protective authority independent of the orchestration workflow.
+- Keep operational sequencing specific to the control system (initially
+  Dummy); promote genuinely reusable coordination primitives to the
+  framework only when justified by evidence. Do not introduce a
+  generic workflow engine, command bus or physical-hardware control
+  merely to demonstrate orchestration.
+- Verify normal completion and failures in multi-process tests with
+  the existing simulators. Include unavailable/stale Devices,
+  ambiguous outcomes, service interruptions, cancellation and recovery
+  where relevant; document observed behavior and any unsupported
+  operations. This does not establish physical hardware safety.
+
+Design, issue, detailed plan and implementation all require separate
+maintainer approval. The initial use case is a suggestion, not a
+selected observing procedure or an instruction to implement it now.
+
+### 5.6. Later phases — driven by demonstrated needs
+
+Only after the minimal State Service and first orchestration use case
+have been evaluated, consider the following as separate proposals:
+
+- Efficient live client updates (for example, WebSocket subscriptions
+  with an initial state snapshot and subsequent ordered local
+  revisions, including a defined resynchronization rule).
+- Selected history and persistence (for example, asynchronous
+  PostgreSQL storage). Assess retention, sampling, query needs and
+  whether durable broker replay is warranted before choosing technology.
+  Do not add a database or JetStream solely in anticipation of demand.
+- Technical diagnostics and control-system-specific operational
+  interfaces/GUI. Review existing GUI and operator-experience issues
+  rather than opening duplicates. Separate the technical framework
+  view from the control system's operational presentation.
+- Refine reusable coordination primitives and system-level operational
+  policies from actual multiple use cases, including any necessary
+  failure-handling and safety requirements.
+
+Reconcile this forward plan with the current repository roadmap at
+each phase. Real hardware work remains a separate approval, with its
+own safety and operational requirements. None of these later phases
+is authorized for implementation by this handoff.
