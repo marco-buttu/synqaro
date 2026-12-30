@@ -9,8 +9,8 @@ Canonical location: `HANDOFF.md` at the root of the dedicated `handoff` branch.
 Repository: <https://github.com/marco-buttu/synqaro>
 Maintainer: Marco Buttu.
 
-**Resume point (2026-12-29):** Issue #72, Task 3, IN_PROGRESS
-(independent tests). Follow section 4. The State Service roadmap in section 5
+**Resume point (2026-12-30):** Issue #72, Tasks 3–5, PATCH_READY
+(Task 6 local verification pending). Follow section 4. The State Service roadmap in section 5
 is deferred until #72 is complete.
 
 ## 1. Instructions for the incoming agent
@@ -215,7 +215,7 @@ completed implementation commit, current task/status, approved inputs,
 artifact details, verification evidence, open decisions/blockers, and the next
 action with a concrete verification criterion.
 
-## 4. Current checkpoint — 2026-12-29
+## 4. Current checkpoint — 2026-12-30
 
 [Issue #72](https://github.com/marco-buttu/synqaro/issues/72) is open.
 Task 1 COMPLETED. The maintainer approved [design 0.2](https://github.com/marco-buttu/synqaro/blob/075d683577b679a782e29a779419da5bef6f463d/docs/device_state_publication_design.md)
@@ -223,7 +223,8 @@ Task 1 COMPLETED. The maintainer approved [design 0.2](https://github.com/marco-
 on 2026-12-29 at 10:22:25 UTC.
 Task 2 COMPLETED. Marco Buttu [approved plan 0.1](https://github.com/marco-buttu/synqaro/issues/72#issuecomment-8182464890)
 on 2026-12-29 at 10:29:12 UTC. The checklist still showed no ticks at review.
-Task 3 of 8 IN_PROGRESS. No implementation patch or test run yet.
+Tasks 3–5 PATCH_READY for maintainer verification only. Task 6 acceptance
+is pending. No implementation commit or merge. Do not mark tests complete.
 
 - Development branch: `fix-issue-72`. Verified implementation base
   [c49beb364d52c218e3cadaf2ffeeb4646331692c](https://github.com/marco-buttu/synqaro/blob/c49beb364d52c218e3cadaf2ffeeb4646331692c/docs/superpowers/plans/2026-12-29-device-state-schema-2.md).
@@ -249,13 +250,33 @@ Task 3 of 8 IN_PROGRESS. No implementation patch or test run yet.
 - Authorized: Tasks 3–5 test-first, including Task 6 reader and
   measurement tool changes, as one coordinated implementation patch.
   No intermediate incompatible release. Scope changes need approval.
-- First verify this checkpoint and the development HEAD remotely. In
-  isolation check prerequisites and run the plan's focused baseline
-  on unchanged v1. Record failures and skips separately. Before editing
-  production code, demonstrate that independent framework, 14-group
-  HTTP parity and Mount reader tests fail for the expected v1 contract
-  differences. Missing prerequisites do not count as contract failures.
-  Retain evidence and follow the approved delivery and review gates.
+- Artifact: synqaro-72-schema2.zip contains state.patch targeting
+  fix-issue-72 at the exact plan commit above. SHA-256 of state.patch:
+  `1fbf87fd928f17131b589b7d25e17337b780d52179c12ca317227c75dedb8a97`.
+  All 15 original blobs verified. Scope: framework publisher, shared
+  Dummy and Gaia adapters, Mount measurement tool and 11 test files.
+  The archive contains resulting hashes, logs, raw reports and verify.sh.
+- Evidence (Cloud, Python 3.12.14, NATS Server 2.10.27): independent
+  v2 assertions failed on v1 across all 14 groups. Baseline process
+  isolation and Mount shutdown failures did not recur on v2. After
+  correcting the Gaia stale test clock and Mount timestamp counting,
+  focused Device and Gaia integration: 272 passed, one warning.
+  Framework: 392 passed, two opt-in installation skips, one warning.
+  Full Dummy and final suites outstanding. Google Chrome unavailable.
+- Mount 20 Hz acceptance FAILED in Cloud on both versions, including
+  a second sequential comparison with CPU affinity. Nominal window
+  calls for idle 1/2 and moving 1/2 were 97/97/100/98 (v1) and
+  96/95/89/95 (v2), then 100/100/100/96 and 98/99/99/99.
+  Broker recovery and restart passed. No conclusion of performance
+  equivalence. Do not relax thresholds or claim nominal acceptance.
+- Next: check local status and artifact hashes before reapplying.
+  verify.sh publishes this checkpoint, applies the code unstaged and
+  runs the approved framework, Device, Dummy and real Mount checks.
+  If already applied, use --retest only with exact working tree.
+  Require successful local acceptance, inspect warnings/skips and
+  retain raw measurement evidence before staging. Investigate failures
+  on the same host against v1. No code commit until maintainer confirms.
+  Then verify the remote commit before Task 7 documentation.
 
 ## 5. Forward work plan — State Service, then orchestration
 
