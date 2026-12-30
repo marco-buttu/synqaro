@@ -89,8 +89,9 @@ class PublicationTests(unittest.IsolatedAsyncioTestCase):
             utcnow=lambda: datetime(2026, 12, 1, 0, 0, 0, 123456, timezone.utc),
             broker_url=lambda: "nats://private-secret@localhost:4222",
             state_groups=("measurements",), periods=lambda: dict(self.policy),
-            snapshot=lambda kind: {"configuration_revision": self.revision, "value": self.value,
-                                   "received_at": "2026-11-30T23:59:59Z", "quality": "valid"},
+            snapshot=lambda kind: {"configuration_revision": self.revision,
+                                   "data": {"value": self.value,
+                                            "received_at": "2026-11-30T23:59:59Z", "quality": "valid"}},
             health=lambda: {"ready": self.ready, "connected": self.publisher.connected},
             serialize=dict, log=lambda level, event: self.logs.append((level, event)),
             connector=self.broker.connect,
@@ -104,12 +105,47 @@ class PublicationTests(unittest.IsolatedAsyncioTestCase):
         await until(lambda: self.broker.connections and self.broker.connections[0].on(HEALTH))
         return self.broker.connections[0]
 
+    async def test_nested_data_cannot_replace_metadata(self):
+        data = [{"index": 1, "sequence": 99, "session_id": "nested", "value": True},
+                {"index": 2, "value": None, "quality": "unavailable"}]
+        self.publisher._snapshot = lambda kind: {"data": data, "configuration_revision": 1}
+        connection = await self.connected()
+        message = connection.on(STATE)[0]
+        self.assertEqual(message["sequence"], 1)
+        self.assertEqual(message["session_id"], "session-a")
+        self.assertEqual(message["schema_version"], "2")
+        self.assertEqual(message["data"], data)
+        self.assertIs(message["data"][0]["value"], True)
+        self.publisher.offer("operations", {"status": "running"})
+        self.publisher.configuration_changed({"configuration_revision": 2})
+        await until(lambda: connection.on(CONFIGURATION))
+        for subject in (HEALTH, OPERATIONS, CONFIGURATION):
+            event = connection.on(subject)[0]
+            self.assertEqual(event["schema_version"], "1")
+            self.assertNotIn("data", event)
+
+    async def test_invalid_samples_are_skipped_without_interrupting_health(self):
+        sample = {"data": {"value": "secret-value"}, "configuration_revision": 1}
+        invalid = [{"value": 42, "configuration_revision": 1}, {"data": {}},
+                   {**sample, "sequence": 99}, {**sample, "data": [float("nan")]},
+                   *({**sample, "configuration_revision": r} for r in (True, 0, -1, 1.5, "1"))]
+        samples = iter([*invalid, sample])
+        self.policy["measurements"] = .01
+        self.publisher._snapshot = lambda kind: next(samples, sample)
+        connection = await self.connected()
+        await until(lambda: connection.on(STATE))
+        self.assertEqual(connection.on(STATE)[0]["data"], sample["data"])
+        self.assertEqual(len(self.broker.connections), 1)
+        self.assertEqual([e for _, e in self.logs].count("invalid_state_sample"), 1)
+        self.assertNotIn("secret-value", str(self.logs))
+
     async def test_passive_envelope_periods_and_hot_policy(self):
         connection = await self.connected()
         self.assertEqual(connection.on(STATE), [{
-            "value": 42, "configuration_revision": 7, "received_at": "2026-11-30T23:59:59Z",
-            "quality": "valid", "device_name": "unit-a", "category": "instrument", "session_id": "session-a",
-            "schema_version": "1", "sequence": 1, "published_at": "2026-12-01T00:00:00.123456Z",
+            "configuration_revision": 7,
+            "data": {"value": 42, "quality": "valid", "received_at": "2026-11-30T23:59:59Z"},
+            "device_name": "unit-a", "category": "instrument", "session_id": "session-a",
+            "schema_version": "2", "sequence": 1, "published_at": "2026-12-01T00:00:00.123456Z",
         }])
         self.assertEqual(connection.on(HEALTH)[0]["connected"], True)
         self.revision, self.value = 8, 43
@@ -118,8 +154,8 @@ class PublicationTests(unittest.IsolatedAsyncioTestCase):
         await until(lambda: len(connection.on(STATE)) >= 2 and connection.on(CONFIGURATION))
         self.assertEqual(connection.on(STATE)[1]["sequence"], 2)
         self.assertEqual(connection.on(STATE)[1]["configuration_revision"], 8)
-        self.assertEqual(connection.on(STATE)[1]["value"], 43)
-        self.assertEqual(connection.on(STATE)[1]["received_at"], "2026-11-30T23:59:59Z")
+        self.assertEqual(connection.on(STATE)[1]["data"]["value"], 43)
+        self.assertEqual(connection.on(STATE)[1]["data"]["received_at"], "2026-11-30T23:59:59Z")
         self.assertEqual(connection.on(CONFIGURATION)[0]["configuration_revision"], 8)
 
     async def test_offline_events_not_replayed_and_sequences_survive_reconnect(self):
@@ -284,7 +320,7 @@ class ScheduleTests(unittest.IsolatedAsyncioTestCase):
             device_name="unit-a", category="instrument", session_id="session-a",
             utcnow=lambda: datetime(2026, 12, 1, tzinfo=timezone.utc),
             broker_url=lambda: "nats://localhost:4222", state_groups=("measurements",),
-            periods=lambda: dict(policy), snapshot=lambda kind: {"value": 42},
+            periods=lambda: dict(policy), snapshot=lambda kind: {"configuration_revision": 1, "data": {"value": 42}},
             health=lambda: {"ready": True}, serialize=dict, log=lambda level, event: None,
             connector=None,
         )

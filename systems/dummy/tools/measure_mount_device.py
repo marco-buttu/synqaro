@@ -61,6 +61,34 @@ CONFIG_SUBJECT = f"configuration.mount.{NAME}"
 OBSERVATION_KEYS = ("value", "quality", "acquired_at", "received_at", "reason", "code")
 
 
+def decode_position_message(raw):
+    """Reject incompatible position publications before using measurement evidence."""
+    message = json.loads(raw)
+    if (not isinstance(message, dict)
+            or message.keys() != {"schema_version", "category", "device_name", "session_id",
+                                  "sequence", "configuration_revision", "published_at", "data"}
+            or message["schema_version"] != "2"
+            or message["category"] != "mount" or message["device_name"] != NAME
+            or not isinstance(message["session_id"], str) or not message["session_id"]
+            or not is_timestamp(message["published_at"])
+            or any(type(message[key]) is not int or message[key] <= 0
+                   for key in ("sequence", "configuration_revision"))):
+        raise ValueError("Expected a schema 2 mount position envelope")
+    observation = message["data"]
+    if (not isinstance(observation, dict) or observation.keys() != set(OBSERVATION_KEYS)
+            or any(observation[k] is not None and not is_timestamp(observation[k])
+                   for k in ("received_at", "acquired_at"))
+            or observation["quality"] not in ("valid", "stale", "invalid", "unavailable")):
+        raise ValueError("Invalid position observation")
+    value = observation["value"]
+    if value is not None or observation["quality"] in ("valid", "stale"):
+        if (not isinstance(value, dict) or value.keys() != {"azimuth", "elevation"}
+                or any(type(axis) not in (int, float) for axis in value.values())
+                or not -180 <= value["azimuth"] <= 180 or not 0 <= value["elevation"] <= 90):
+            raise ValueError("Invalid position value")
+    return message
+
+
 @dataclass
 class Trace:
     # All records are collected as events happen, for a bounded experiment.
@@ -557,21 +585,19 @@ def summarize(trace, condition, slots, warm, session):
             continue
         at, raw = matches[0]
         try:
-            message = json.loads(raw)
+            message = decode_position_message(raw)
         except ValueError:
-            failures["invalid_publication_json"] += 1
+            failures["invalid_publication_message"] += 1
             continue
         sent.append((at, raw, message))
         if row["started"] < p1:
             nominal_sequences.add(message.get("sequence"))
-        if (message.get("device_name"), message.get("category"), message.get("session_id"),
-                message.get("schema_version"), message.get("configuration_revision")) != (NAME, "mount", session, "1", 1):
+        if message["session_id"] != session or message["configuration_revision"] != 1:
             failures["invalid_publication_envelope"] += 1
-        if {key: message.get(key) for key in OBSERVATION_KEYS} != {
-                key: row["payload"].get(key) for key in OBSERVATION_KEYS}:
+        if message["data"] != row["payload"]["data"]:
             failures["publication_changed_observation"] += 1
-        if message.get("quality") != "valid" or not all(is_timestamp(message.get(k))
-                for k in ("published_at", "acquired_at", "received_at")):
+        if message["data"]["quality"] != "valid" or not all(
+                is_timestamp(message["data"][k]) for k in ("acquired_at", "received_at")):
             failures["invalid_published_observation"] += 1
 
     sequence = [message.get("sequence") for _, _, message in sent]
@@ -589,9 +615,9 @@ def summarize(trace, condition, slots, warm, session):
                 and row["observation"]["received_at"] is not None}
     acquisition_to_publication = []
     for at, _, msg in sent:
-        source = evidence.get(msg.get("received_at"))
+        source = evidence.get(msg["data"]["received_at"])
         if (source is None or source["finished"] is None or source["finished"] > at
-                or {k: msg.get(k) for k in OBSERVATION_KEYS} != source["observation"]):
+                or msg["data"] != source["observation"]):
             failures["publication_observation_correlation_failed"] += 1
         else:
             acquisition_to_publication.append(at - source["finished"])
@@ -602,14 +628,14 @@ def summarize(trace, condition, slots, warm, session):
         malformed = 0
         for at, raw in records:
             try:
-                msg = json.loads(raw)
+                msg = decode_position_message(raw)
             except ValueError:
                 malformed += 1
                 continue
             if msg.get("sequence") in sent_by_sequence:
                 deliveries.append((at, raw, msg))
         if malformed:
-            failures["invalid_subscriber_json"] += malformed
+            failures["invalid_subscriber_message"] += malformed
         received_ids = [m.get("sequence") for _, _, m in deliveries]
         if received_ids != sequence or len(received_ids) != slots:
             failures[f"subscriber_{index}_sequence_or_delivery_mismatch"] += 1
@@ -620,14 +646,14 @@ def summarize(trace, condition, slots, warm, session):
                 failures[f"subscriber_{index}_payload_or_receipt_mismatch"] += 1
             else:
                 latencies.append(at - sent_at)
-                source = evidence.get(msg.get("received_at"))
+                source = evidence.get(msg["data"]["received_at"])
                 if source and source["finished"] is not None and at >= source["finished"]:
                     acquisition_to_receipt.append(at - source["finished"])
-        distinct = len({m.get("received_at") for _, _, m in deliveries})
+        distinct = len({m["data"]["received_at"] for _, _, m in deliveries})
         consumer_results.append({
             "subscriber": index, "received": len(deliveries),
-            "valid": sum(m.get("quality") == "valid" for _, _, m in deliveries),
-            "quality_counts": dict(Counter(m.get("quality", "missing") for _, _, m in deliveries)),
+            "valid": sum(m["data"]["quality"] == "valid" for _, _, m in deliveries),
+            "quality_counts": dict(Counter(m["data"]["quality"] for _, _, m in deliveries)),
             "received_from_nominal_dispatches": sum(n in nominal_sequences for n in received_ids),
             "receipts_in_nominal_window": sum(p0 <= at < p1 for at, _, _ in deliveries),
             "missing_sequences": len(set(sequence) - set(received_ids)),
@@ -635,7 +661,7 @@ def summarize(trace, condition, slots, warm, session):
             "first_sequence": received_ids[0] if received_ids else None,
             "last_sequence": received_ids[-1] if received_ids else None,
             "distinct_observations": distinct, "repeated_observations": len(deliveries) - distinct,
-            "distinct_hardware_timestamps": len({m.get("acquired_at") for _, _, m in deliveries}),
+            "distinct_hardware_timestamps": len({m["data"]["acquired_at"] for _, _, m in deliveries}),
             "publish_to_receipt_ms": distribution(latencies),
             "acquisition_to_receipt_ms": distribution(acquisition_to_receipt),
             **timeseries([at for at, _, _ in deliveries]),
@@ -644,8 +670,8 @@ def summarize(trace, condition, slots, warm, session):
     valid_times = [row["finished"] for row, _, _ in valid]
     positions = [obs["value"] for obs in observations]
     quality = Counter(row["observation"]["quality"] if row["observation"] else "unavailable" for row in acquisitions)
-    publication_quality = Counter(m.get("quality", "missing") for _, _, m in sent)
-    distinct_publications = len({m.get("received_at") for _, _, m in sent})
+    publication_quality = Counter(m["data"]["quality"] for _, _, m in sent)
+    distinct_publications = len({m["data"]["received_at"] for _, _, m in sent})
     return {
         "condition": condition, "subscriber_count": len(trace.subscribers),
         "period_ms": 50, "nominal_window_seconds": round(slots * PERIOD, 6),
@@ -680,7 +706,7 @@ def summarize(trace, condition, slots, warm, session):
             if consecutive else None,
             "missed_intervals": missed_intervals,
             "quality_counts": dict(publication_quality), "distinct_observations": distinct_publications,
-            "distinct_hardware_timestamps": len({m.get("acquired_at") for _, _, m in sent}),
+            "distinct_hardware_timestamps": len({m["data"]["acquired_at"] for _, _, m in sent}),
             "repeated_observations": len(sent) - distinct_publications,
             "first_sequence": sequence[0] if sequence else None, "last_sequence": sequence[-1] if sequence else None,
             "dispatch_lateness_ms": distribution([row["started"] - row["due"] for row in dispatches]),
@@ -713,8 +739,8 @@ async def measure_condition(condition: Literal["idle", "moving"], subscriber_cou
                                     and s["position"]["quality"] == "valid"
                                     and s["position"]["value"]["azimuth"] > 0)
                     await wait_until(lambda: all((message := latest_message(records))
-                                     and message["quality"] == "valid"
-                                     and message["value"]["azimuth"] > 0
+                                     and message["data"]["quality"] == "valid"
+                                     and message["data"]["value"]["azimuth"] > 0
                                      for records in trace.subscribers), "moving subscriber warm-up")
                 # Warm-up complete; no explicit position reads during either window.
                 warm = time.monotonic()
@@ -747,16 +773,16 @@ async def measure_condition(condition: Literal["idle", "moving"], subscriber_cou
 
 def latest_message(records, session=None):
     for _, raw in reversed(records):
-        payload = json.loads(raw)
+        payload = decode_position_message(raw)
         if session is None or payload.get("session_id") == session:
             return payload
     return None
 
 
-async def wait_message(records, predicate, description):
+async def wait_message(records, predicate, description, *, decode=decode_position_message):
     def matching():
         for _, raw in reversed(records):
-            message = json.loads(raw)
+            message = decode(raw)
             if predicate(message):
                 return message
         return None
@@ -785,7 +811,7 @@ async def outage_and_restart():
                 device_http(root, entry, url, trace, connect_allowed=allowed))
             await ready(http)
             session = device.session_id
-            initial = await wait_message(trace.subscribers[0], lambda m: m.get("quality") == "valid"
+            initial = await wait_message(trace.subscribers[0], lambda m: m["data"]["quality"] == "valid"
                                          and m.get("session_id") == session, "initial position publication")
             old_boot = (await get(http, "/state"))["status"]["general"]["value"]["boot_id"]
             allowed.clear()
@@ -816,11 +842,11 @@ async def outage_and_restart():
             recovered_records = trace.subscribers[-1]
             allowed.set()
             after = await wait_message(recovered_records, lambda m: m.get("session_id") == session
-                                       and m.get("quality") == "valid"
-                                       and m.get("value") == {"azimuth": 1, "elevation": 45},
+                                       and m["data"]["quality"] == "valid"
+                                       and m["data"]["value"] == {"azimuth": 1, "elevation": 45},
                                        "recovered current position")
             await ready(http)
-            first_after = json.loads(recovered_records[0][1])
+            first_after = decode_position_message(recovered_records[0][1])
             require(first_after["session_id"] == session and after["configuration_revision"] == 2,
                     "Broker recovery did not preserve session and current configuration")
             require(first_after["sequence"] > last_before["sequence"], "Position sequence did not advance after recovery")
@@ -829,13 +855,13 @@ async def outage_and_restart():
             online = await move(http, 2, 45)
             await outcome(http, online, "succeeded")
             await wait_message(operations, lambda m: m.get("operation_id") == online
-                               and m.get("status") == "succeeded", "new operation publication")
+                               and m.get("status") == "succeeded", "new operation publication", decode=json.loads)
             require(all(json.loads(raw)["operation_id"] == online for _, raw in operations),
                     "An unrelated or offline operation was published after recovery")
             require(not configurations, "Offline configuration replayed")
             last_current = await wait_message(recovered_records, lambda m: m.get("session_id") == session
-                                              and m.get("quality") == "valid"
-                                              and m.get("value") == {"azimuth": 2, "elevation": 45},
+                                              and m["data"]["quality"] == "valid"
+                                              and m["data"]["value"] == {"azimuth": 2, "elevation": 45},
                                               "current position before Device restart")
             await device_stack.aclose()
 
@@ -847,16 +873,16 @@ async def outage_and_restart():
             new_session = replacement.session_id
             require(new_session != session, "Device restart reused its previous session")
             new_message = await wait_message(recovered_records, lambda m: m.get("session_id") == new_session
-                                              and m.get("quality") == "valid", "new Device session publication")
-            new_sequences = [json.loads(raw)["sequence"] for _, raw in recovered_records
-                             if json.loads(raw).get("session_id") == new_session]
+                                              and m["data"]["quality"] == "valid", "new Device session publication")
+            new_sequences = [m["sequence"] for _, raw in recovered_records
+                             if (m := decode_position_message(raw))["session_id"] == new_session]
             require(new_sequences[0] == 1 and all(b == a + 1 for a, b in zip(new_sequences, new_sequences[1:])),
                     "Restarted session did not begin a fresh contiguous sequence at 1")
             state = await get(new_http, "/state")
             require(state["status"]["general"]["value"]["boot_id"] == old_boot == model.boot_id,
                     "Device restart unexpectedly changed the hardware boot")
             require(state["status"]["tracking"] == "none", "Device restart retained old motion tracking")
-            require(new_message["value"] == {"azimuth": 2, "elevation": 45}, "Device restart did not observe current position")
+            require(new_message["data"]["value"] == {"azimuth": 2, "elevation": 45}, "Device restart did not observe current position")
             require((await new_http.get(f"/operations/{online}")).status_code == 404, "Old operation survived Device restart")
             require((await get(new_http, "/configuration"))["configuration_revision"] == 2,
                     "Device restart did not preserve configuration revision")

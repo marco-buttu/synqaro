@@ -134,9 +134,9 @@ def test_broker_outage_reconnect_state_and_notifications(tmp_path, caplog):
             msgs = first.on(FREQUENCY)
             assert [m["sequence"] for m in msgs] == list(range(1, len(msgs) + 1))
             assert all(m["configuration_revision"] == 2 and m["session_id"] == device.session_id for m in msgs)
-            assert msgs[-1]["value"] == 6
+            assert msgs[-1]["data"]["value"] == 6
             # Publication does not refresh the hardware observation or its timestamps.
-            assert any(a["received_at"] == b["received_at"] for a, b in zip(msgs, msgs[1:]))
+            assert any(a["data"]["received_at"] == b["data"]["received_at"] for a, b in zip(msgs, msgs[1:]))
             assert first.on(STATUS)[0]["sequence"] == 1
             assert "secret" not in json.dumps(first.messages)
             # Actual effective PATCH only; no-op and conflict produce no notification.
@@ -173,7 +173,7 @@ def test_broker_outage_reconnect_state_and_notifications(tmp_path, caplog):
             assert second.on(FREQUENCY)[0]["configuration_revision"] == 4
             assert second.on(FREQUENCY)[0]["session_id"] == device.session_id
             assert not second.on(OPERATIONS) and not second.on(CONFIGURATION)
-            await until(lambda: any(m["value"] == 8 for m in second.on(FREQUENCY)))
+            await until(lambda: any(m["data"]["value"] == 8 for m in second.on(FREQUENCY)))
             assert (await http.get(f"/operations/{offline_id2}")).json()["status"] == "succeeded"
             assert (await http.get("/state")).json()["configuration_revision"] == 4
         assert second.closed
@@ -262,7 +262,8 @@ def test_real_core_nats_two_subscribers_and_restart(tmp_path):
                 async with asyncio.timeout(8):
                     while True:
                         message = json.loads((await sc.next_msg(timeout=5)).data)
-                        if message["value"] == 7:
+                        assert message["schema_version"] == "2"
+                        if message["data"]["value"] == 7:
                             break
                 assert message["session_id"] == ma["session_id"]
                 assert message["sequence"] > ma["sequence"]

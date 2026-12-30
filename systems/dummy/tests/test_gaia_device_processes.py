@@ -135,7 +135,7 @@ class GaiaProcessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["device_name"], description["name"])
         self.assertEqual(payload["category"], description["category"])
         self.assertEqual(payload["session_id"], description["session_id"])
-        self.assertEqual(payload["schema_version"], "1")
+        self.assertEqual(payload["schema_version"], "2")
         self.assertIs(type(payload["sequence"]), int)
         self.assertGreater(payload["sequence"], 0)
         self.assertTrue(payload["published_at"].endswith("Z"))
@@ -148,10 +148,10 @@ class GaiaProcessTests(unittest.IsolatedAsyncioTestCase):
                 message = await subscription.next_msg(timeout=5)
                 self.assertEqual(message.subject, GAIA_SUBJECT)
                 payload = json.loads(message.data)
-                self.assertEqual(set(payload), ENVELOPE | {"configuration_revision", "drain_code"})
+                self.assertEqual(set(payload), ENVELOPE | {"configuration_revision", "data"})
                 self.assert_envelope(payload, description)
                 if (payload["sequence"] > after
-                        and payload["drain_code"][0] == {"index": 1, **observation}):
+                        and payload["data"][0] == {"index": 1, **observation}):
                     return payload["sequence"]
 
     async def default_publication(self, subscription, description, value, *, after=0):
@@ -160,11 +160,12 @@ class GaiaProcessTests(unittest.IsolatedAsyncioTestCase):
                 message = await subscription.next_msg(timeout=5)
                 self.assertEqual(message.subject, DEFAULT_SUBJECT)
                 payload = json.loads(message.data)
-                self.assertEqual(set(payload), ENVELOPE | {
-                    "configuration_revision", "quality", "value", "acquired_at", "received_at", "reason"})
+                self.assertEqual(set(payload), ENVELOPE | {"configuration_revision", "data"})
+                self.assertEqual(set(payload["data"]), {
+                    "quality", "value", "acquired_at", "received_at", "reason"})
                 self.assert_envelope(payload, description)
-                if (payload["sequence"] > after and payload["quality"] == "valid"
-                        and payload["value"] == value):
+                if (payload["sequence"] > after and payload["data"]["quality"] == "valid"
+                        and payload["data"]["value"] == value):
                     return payload["sequence"]
 
     def released(self, config, port, client):

@@ -218,11 +218,11 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
             from synqaro_dummy.registration import initialize
             initialize()
 
-    def assert_envelope(self, message, case, session):
+    def assert_envelope(self, message, case, session, *, state=False):
         self.assertEqual(message["device_name"], NAME)
         self.assertEqual(message["category"], case.category)
         self.assertEqual(message["session_id"], session)
-        self.assertEqual(message["schema_version"], "1")
+        self.assertEqual(message["schema_version"], "2" if state else "1")
         self.assertIs(type(message["sequence"]), int)
         self.assertGreater(message["sequence"], 0)
         self.assertRegex(message["published_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$")
@@ -367,18 +367,28 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                     for route in ("/description", "/health", "/state", "/configuration", "/openapi.json"):
                         self.assertEqual((await http.get(route)).status_code, 200)
                     for group in case.groups:
-                        subject = case.subject(group)
-                        count = len(connection.on(subject))
-                        await until(lambda: len(connection.on(subject)) >= count + 2)
-                        messages = connection.on(subject)
-                        self.assertEqual([m["sequence"] for m in messages], list(range(1, len(messages) + 1)))
-                        for message in messages:
-                            self.assert_envelope(message, case, device.session_id)
-                            self.assertEqual(message["configuration_revision"], 1)
-                    periodic = case.observation(connection.on(case.subject(case.representative_group))[-1])
+                        with self.subTest(group=group):
+                            subject = case.subject(group)
+                            count = len(connection.on(subject))
+                            await until(lambda: len(connection.on(subject)) >= count + 2)
+                            messages = connection.on(subject)
+                            self.assertEqual([m["sequence"] for m in messages], list(range(1, len(messages) + 1)))
+                            for message in messages:
+                                self.assert_envelope(message, case, device.session_id, state=True)
+                                self.assertEqual(message["configuration_revision"], 1)
+                                self.assertEqual(set(message), ENVELOPE | {"configuration_revision", "data"})
+                                self.assertEqual(json.dumps(message["data"], sort_keys=True),
+                                                 json.dumps(state[group], sort_keys=True))
+                    periodic = case.observation(connection.on(case.subject(case.representative_group))[-1]["data"])
                     self.assertEqual(periodic["received_at"], observation["received_at"])
                     self.assertEqual(periodic["value"], observation["value"])
                     self.assertEqual(periodic["quality"], observation["quality"])
+                    response = await http.patch("/configuration", json={
+                        "configuration_revision": 1, "health_publication_period_ms": 200})
+                    self.assertEqual(response.status_code, 200)
+                    subject = case.subject(case.representative_group)
+                    await until(lambda: connection.on(subject)[-1]["configuration_revision"] == 2)
+                    self.assertEqual(connection.on(subject)[-1]["data"], state[case.representative_group])
                     self.assertEqual(len(device.client.evidence), evidence_count)
 
     async def test_offline_operation_reconnect_and_new_session(self):
@@ -405,7 +415,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                         state_subject = case.subject(case.representative_group)
                         operations = case.subject("operations")
                         configurations = case.subject("configuration")
-                        await until(lambda: any(case.observation(m)["value"] == case.values[0]
+                        await until(lambda: any(case.observation(m["data"])["value"] == case.values[0]
                                                 for m in first.on(state_subject)), timeout=5)
                         self.assertEqual(first.on(operations), [])
                         self.assertEqual(first.on(configurations), [])
@@ -433,7 +443,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                         self.assertTrue(first.closed)
                         self.assertGreater(second.on(state_subject)[0]["sequence"], first.on(state_subject)[-1]["sequence"])
                         self.assertEqual(second.on(state_subject)[0]["session_id"], session)
-                        await until(lambda: any(case.observation(m)["value"] == case.values[2]
+                        await until(lambda: any(case.observation(m["data"])["value"] == case.values[2]
                                                 for m in second.on(state_subject)), timeout=5)
                         self.assertEqual(second.on(operations), [])
                         self.assertEqual(second.on(configurations), [])
@@ -450,7 +460,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                         self.assertEqual(path.read_bytes(), previous)
                         for group in (*case.groups, "health"):
                             message = restarted.on(case.subject(group))[0]
-                            self.assert_envelope(message, case, device.session_id)
+                            self.assert_envelope(message, case, device.session_id, state=group != "health")
                             self.assertEqual(message["sequence"], 1)
                         self.assertEqual(restarted.on(operations), [])
                         self.assertEqual(restarted.on(configurations), [])
@@ -490,7 +500,7 @@ class DeviceInterfaceConformance(IsolatedAsyncioTestCase):
                 async with asyncio.timeout(5):
                     while not await tracked():
                         await asyncio.sleep(.02)
-                await until(lambda: any(m["tracking"] == "tracked" and m["operation_id"] == oid
+                await until(lambda: any(m["data"]["tracking"] == "tracked" and m["data"]["operation_id"] == oid
                                         for m in connection.on(case.subject("status"))), timeout=5)
                 terminal = await wait_operation(http, oid)
                 self.assertTrue(terminal["cessation_verified"])

@@ -80,9 +80,9 @@ def test_mount_schema_and_passive_reads(tmp_path):
             messages = broker.connections[0].on(subject)
             assert [message["sequence"] for message in messages] == list(range(1, len(messages) + 1))
             for message in messages:
-                assert message["value"] == latest["position"]["value"]
-                assert message["acquired_at"] == latest["position"]["acquired_at"]
-                assert message["received_at"] == latest["position"]["received_at"]
+                assert message["data"]["value"] == latest["position"]["value"]
+                assert message["data"]["acquired_at"] == latest["position"]["acquired_at"]
+                assert message["data"]["received_at"] == latest["position"]["received_at"]
                 assert message["configuration_revision"] == 1
                 assert message["session_id"] == description["session_id"]
             assert len(device.client.evidence) == count

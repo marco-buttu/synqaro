@@ -34,8 +34,10 @@ class DevicePublisher:
     """Publish passive snapshots and bounded, connected-only notifications.
 
     All producers and callbacks belong to the Device's event loop. Callbacks
-    supply current policy, passive state, health, serialization and diagnostics;
-    none may perform hardware I/O or await the broker. The connector owns client
+    supply current policy, passive state, health, serialization and diagnostics.
+    The snapshot callback returns exactly data and configuration_revision
+    from one passive snapshot. Only state uses schema 2.
+    No callback may perform hardware I/O or await the broker. The connector owns client
     creation; only the publisher's task performs broker I/O. One instance
     belongs to one Device session, with no replay across broker connections.
     """
@@ -68,6 +70,7 @@ class DevicePublisher:
         self._closing = False
         self._last_health = None
         self._sequences = defaultdict(int)
+        self._invalid_groups = set()
         self._overflow_reported = False
 
     @property
@@ -143,8 +146,21 @@ class DevicePublisher:
             self._task = None
         await self._close_client()
 
+    def _invalid_sample(self, kind):
+        # Report once per group until a valid sample restores publication.
+        if kind not in self._invalid_groups:
+            self._invalid_groups.add(kind)
+            self._log(logging.WARNING, "invalid_state_sample")
+
     async def _send(self, kind, payload, sequence=None):
         if not self.connected:
+            return
+        state = kind in self._state_groups
+        if state and (not isinstance(payload, dict)
+                      or payload.keys() != {"data", "configuration_revision"}
+                      or type(payload["configuration_revision"]) is not int
+                      or payload["configuration_revision"] < 1):
+            self._invalid_sample(kind)
             return
         if sequence is None:
             sequence = self._reserve(kind)
@@ -152,9 +168,17 @@ class DevicePublisher:
         timestamp = self._utcnow().isoformat(timespec="microseconds").replace("+00:00", "Z")
         message = {**payload, "device_name": self.device_name,
                    "category": self.category, "session_id": self.session_id,
-                   "schema_version": "1", "sequence": sequence,
+                   "schema_version": "2" if state else "1", "sequence": sequence,
                    "published_at": timestamp}
-        data = json.dumps(message, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        try:
+            data = json.dumps(message, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        except (TypeError, ValueError, RecursionError):
+            if not state:
+                raise
+            self._invalid_sample(kind)
+            return
+        if state:
+            self._invalid_groups.discard(kind)
         client = self.client
 
         async def transmit():

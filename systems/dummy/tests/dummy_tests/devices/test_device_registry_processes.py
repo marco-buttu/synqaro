@@ -71,7 +71,8 @@ async def published_value(subscription, case, name, session, value, *, after=0):
             assert payload["device_name"] == name and payload["category"] == case.category
             assert payload["session_id"] == session
             assert type(payload["sequence"]) is int and payload["sequence"] > 0
-            observation = case.observation(payload)
+            assert payload["schema_version"] == "2"
+            observation = case.observation(payload["data"])
             if (payload["sequence"] > after and observation["quality"] == "valid"
                     and observation["value"] == value):
                 return payload["sequence"]

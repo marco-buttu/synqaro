@@ -83,9 +83,12 @@ async def matching(sub, predicate):
 def check_position(message, name, session, revision):
     assert (message["device_name"], message["category"], message["session_id"],
             message["schema_version"], message["configuration_revision"]) == (
-                name, "mount", session, "1", revision)
+                name, "mount", session, "2", revision)
     assert type(message["sequence"]) is int and message["sequence"] > 0
-    for key in ("published_at", "acquired_at", "received_at"):
+    assert message["published_at"].endswith("Z")
+    datetime.fromisoformat(message["published_at"])
+    message = message["data"]
+    for key in ("acquired_at", "received_at"):
         assert message[key].endswith("Z")
         datetime.fromisoformat(message[key])
     assert message["quality"] == "valid"
@@ -112,9 +115,9 @@ def test_mount_real_nats_fanout_and_no_read_amplification(tmp_path):
             connect_allowed.set()
             device, http = await resources.enter_async_context(real_mount(tmp_path, hardware, url, connect_allowed))
             session = device.session_id
-            first_message = await matching(sub1, lambda m: m["quality"] == "valid")
+            first_message = await matching(sub1, lambda m: m["data"]["quality"] == "valid")
             check_position(first_message, "antenna-a", session, 1)
-            assert first_message["value"] == {"azimuth": 0, "elevation": 45}
+            assert first_message["data"]["value"] == {"azimuth": 0, "elevation": 45}
 
             async def slots(subscriptions):
                 initial_count = position_requests(device)
@@ -124,12 +127,12 @@ def test_mount_real_nats_fanout_and_no_read_amplification(tmp_path):
                     observation = device.snapshot().position.model_dump(mode="json")
                     # Match the new physical observation, not just any old
                     # position publication queued before the acquisition.
-                    messages = [await matching(sub, lambda m: m["received_at"] == observation["received_at"])
+                    messages = [await matching(sub, lambda m: m["data"]["received_at"] == observation["received_at"])
                                 for sub in subscriptions]
                     assert all(m == messages[0] for m in messages)
                     for message in messages:
                         check_position(message, "antenna-a", session, 1)
-                        assert {k: message[k] for k in observation} == observation
+                        assert message["data"] == observation
                     if last is not None:
                         assert messages[0]["sequence"] > last["sequence"]
                     last = messages[0]
@@ -138,8 +141,8 @@ def test_mount_real_nats_fanout_and_no_read_amplification(tmp_path):
                     repeated = [await next_payload(sub) for sub in subscriptions]
                     assert all(m == repeated[0] for m in repeated)
                     assert repeated[0]["sequence"] == last["sequence"] + 1
-                    assert repeated[0]["received_at"] == last["received_at"]
-                    assert repeated[0]["acquired_at"] == last["acquired_at"]
+                    assert repeated[0]["data"]["received_at"] == last["data"]["received_at"]
+                    assert repeated[0]["data"]["acquired_at"] == last["data"]["acquired_at"]
                     assert (await http.get("/position")).json() == observation
                     assert (await http.get("/state")).json()["position"] == observation
                     last = repeated[0]
@@ -154,15 +157,15 @@ def test_mount_real_nats_fanout_and_no_read_amplification(tmp_path):
                 latest = await slots([sub1, sub2])
                 before_fresh = position_requests(device)
                 fresh = (await http.get("/position?fresh=true")).json()
-                assert fresh["received_at"] != latest["received_at"]
+                assert fresh["received_at"] != latest["data"]["received_at"]
                 assert position_requests(device) == before_fresh + 1
                 oid = str(uuid4())
                 response = await http.post("/move", json={"operation_id": oid, "azimuth": 120, "elevation": 60})
                 assert response.status_code == 202, response.text
                 await until(lambda: model.snapshot()["reported"]["general"]["activity"] == "moving")
                 latest = await slots([sub1, sub2])
-                assert 0 < latest["value"]["azimuth"] < 120
-                assert 45 < latest["value"]["elevation"] <= 60
+                assert 0 < latest["data"]["value"]["azimuth"] < 120
+                assert 45 < latest["data"]["value"]["elevation"] <= 60
                 connect_allowed.clear()
                 await live.aclose()  # Close the actual broker, not just a subscriber.
                 await until(lambda: not device.publisher.connected, timeout=8)
@@ -195,11 +198,11 @@ def test_mount_real_nats_fanout_and_no_read_amplification(tmp_path):
             configs = await restarted.subscribe("configuration.mount.antenna-a")
             await restarted.flush(timeout=2)
             connect_allowed.set()
-            recovered = await matching(position, lambda m: m["quality"] == "valid")
+            recovered = await matching(position, lambda m: m["data"]["quality"] == "valid")
             check_position(recovered, "antenna-a", session, 2)
             assert recovered["sequence"] > latest["sequence"]
-            assert recovered["value"] == final["value"]
-            assert recovered["received_at"] == final["received_at"]
+            assert recovered["data"]["value"] == final["value"]
+            assert recovered["data"]["received_at"] == final["received_at"]
             # More than one periodic publication makes absence of replay
             # observable; a new operation then proves events are being sent.
             for _ in range(3):
@@ -464,7 +467,7 @@ def test_mount_registry_outage_is_not_hardware_or_broker_failure(tmp_path, with_
             assert record.category == "mount" and record.hardware_model == "fictitious_mount"
             if with_broker:
                 current = await matching(d["sub"], lambda m: m["session_id"] == desc["session_id"]
-                                         and m["quality"] == "valid" and m["value"] == MOUNT_CASE.values[0])
+                                         and m["data"]["quality"] == "valid" and m["data"]["value"] == MOUNT_CASE.values[0])
                 check_position(current, name, desc["session_id"], 1)
                 sequence = current["sequence"]
             registry[0].terminate()
@@ -579,7 +582,7 @@ def test_mount_independent_process_restart_and_shutdown(tmp_path, with_broker):
             await assert_peers()
             if with_broker:
                 current = await matching(d["sub"], lambda m: m["session_id"] == replacement["session_id"]
-                                         and m["quality"] == "valid" and m["value"] == {"azimuth": 0, "elevation": 45})
+                                         and m["data"]["quality"] == "valid" and m["data"]["value"] == {"azimuth": 0, "elevation": 45})
                 check_position(current, name, replacement["session_id"], 1)
                 sequence = current["sequence"]
                 await d["broker_stack"].aclose()
