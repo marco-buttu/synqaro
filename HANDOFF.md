@@ -9,8 +9,8 @@ Canonical location: `HANDOFF.md` at the root of the dedicated `handoff` branch.
 Repository: <https://github.com/marco-buttu/synqaro>
 Maintainer: Marco Buttu.
 
-**Resume point (2026-12-30):** Issue #72, Tasks 3–5, PATCH_READY
-(Task 6 local verification pending). Follow section 4. The State Service roadmap in section 5
+**Resume point (2026-12-30):** Issue #72, Task 7, IN_PROGRESS
+(documentation only). Follow section 4. The State Service roadmap in section 5
 is deferred until #72 is complete.
 
 ## 1. Instructions for the incoming agent
@@ -223,13 +223,16 @@ Task 1 COMPLETED. The maintainer approved [design 0.2](https://github.com/marco-
 on 2026-12-29 at 10:22:25 UTC.
 Task 2 COMPLETED. Marco Buttu [approved plan 0.1](https://github.com/marco-buttu/synqaro/issues/72#issuecomment-8182464890)
 on 2026-12-29 at 10:29:12 UTC. The checklist still showed no ticks at review.
-Tasks 3–5 PATCH_READY for maintainer verification only. Task 6 acceptance
-is pending. No implementation commit or merge. Do not mark tests complete.
+Tasks 3–6 COMPLETED. Task 7 IN_PROGRESS (documentation only).
+Verified implementation and Task 7 base:
+[8a681569ec4a7adb95da15e9de788b2a0557a472](https://github.com/marco-buttu/synqaro/commit/8a681569ec4a7adb95da15e9de788b2a0557a472).
+One commit changed exactly the 15 expected paths. Every remote blob
+matched the tested patch. No merge or final regression yet.
 
 - Development branch: `fix-issue-72`. Verified implementation base
   [c49beb364d52c218e3cadaf2ffeeb4646331692c](https://github.com/marco-buttu/synqaro/blob/c49beb364d52c218e3cadaf2ffeeb4646331692c/docs/superpowers/plans/2026-12-29-device-state-schema-2.md).
 - Original main: [5be6cafe88421fb497b7862969ec648e8c772e24](https://github.com/marco-buttu/synqaro/commit/5be6cafe88421fb497b7862969ec648e8c772e24).
-  Last completed work: #70 via PR #71, source
+  Previous issue: #70 via PR #71, source
   `a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2`.
   [Previous checkpoint and historical test evidence](https://github.com/marco-buttu/synqaro/blob/5039589a7a985e3ab67ae8a2c82e15bfd3de3950/HANDOFF.md).
 - Inputs: #72 and its references at the base above, AGENTS.md,
@@ -242,41 +245,29 @@ is pending. No implementation commit or merge. Do not mark tests complete.
   Preserve HTTP and health, configuration and operation publications.
   Clarify identity, ordering, freshness and effective snapshot revision.
   No new age field, Registry, hardware, packaging, GUI or State Service work.
-- Static review found flattened objects in DummyPublisher and keyed
-  groups in GaiaPublisher. The maintainer confirmed all consumers are
-  in this repository and selected direct migration without v1 state
-  support. Migrate measure_mount_device.py with publishers and tests.
-  Keep v1 for health, operations and configuration.
-- Authorized: Tasks 3–5 test-first, including Task 6 reader and
-  measurement tool changes, as one coordinated implementation patch.
-  No intermediate incompatible release. Scope changes need approval.
-- Artifact: synqaro-72-schema2.zip contains state.patch targeting
-  fix-issue-72 at the exact plan commit above. SHA-256 of state.patch:
-  `1fbf87fd928f17131b589b7d25e17337b780d52179c12ca317227c75dedb8a97`.
-  All 15 original blobs verified. Scope: framework publisher, shared
-  Dummy and Gaia adapters, Mount measurement tool and 11 test files.
-  The archive contains resulting hashes, logs, raw reports and verify.sh.
-- Evidence (Cloud, Python 3.12.14, NATS Server 2.10.27): independent
-  v2 assertions failed on v1 across all 14 groups. Baseline process
-  isolation and Mount shutdown failures did not recur on v2. After
-  correcting the Gaia stale test clock and Mount timestamp counting,
-  focused Device and Gaia integration: 272 passed, one warning.
-  Framework: 392 passed, two opt-in installation skips, one warning.
-  Full Dummy and final suites outstanding. Google Chrome unavailable.
-- Mount 20 Hz acceptance FAILED in Cloud on both versions, including
-  a second sequential comparison with CPU affinity. Nominal window
-  calls for idle 1/2 and moving 1/2 were 97/97/100/98 (v1) and
-  96/95/89/95 (v2), then 100/100/100/96 and 98/99/99/99.
-  Broker recovery and restart passed. No conclusion of performance
-  equivalence. Do not relax thresholds or claim nominal acceptance.
-- Next: check local status and artifact hashes before reapplying.
-  verify.sh publishes this checkpoint, applies the code unstaged and
-  runs the approved framework, Device, Dummy and real Mount checks.
-  If already applied, use --retest only with exact working tree.
-  Require successful local acceptance, inspect warnings/skips and
-  retain raw measurement evidence before staging. Investigate failures
-  on the same host against v1. No code commit until maintainer confirms.
-  Then verify the remote commit before Task 7 documentation.
+- Direct migration, no external readers or v1 state fallback. Framework
+  publisher, shared Dummy and Gaia adapters, Mount tool and 11 test
+  files migrated. Health, configuration and operations retain v1.
+  [Patch checkpoint and Cloud results](https://github.com/marco-buttu/synqaro/blob/b1347ce32640ad3c8e8740ad14ea013cdccd0516/HANDOFF.md).
+- Cloud: 392 framework passes, two opt-in skips. 272 Device/Gaia
+  passes including real NATS. One warning per run. Cloud nominal Mount
+  timing failed on both schemas. Recovery passed. Keep those limitations.
+- Maintainer transcript: Dummy 994 passed, one opt-in backend installation
+  skip, one warning in 324.83 s. Earlier commands completed, individual
+  local counts unavailable. All 15 output checksums passed. Local mount.json
+  matched the pre-commit base and patched tool. Nominal 20 Hz passed idle
+  and moving with one and two subscribers. Each run had 100 hardware
+  requests, validated samples and publication calls, 100 deliveries per
+  subscriber without gaps or duplicates. Broker outage, offline motion,
+  recovery without replay and new Device session passed. No claim of
+  performance equivalence, hard real-time guarantees or physical hardware.
+- Next: verify this remote checkpoint and development HEAD before editing.
+  Follow approved plan Task 7. Audit docs/device_public_interface.md §5,
+  docs/device.md, docs/device_infrastructure_design.md and current Dummy
+  references including Gaia. Check JSON examples against all eight fields,
+  HTTP group shapes and version rules. Preserve historical measurements.
+  Deliver documentation separately. Task 8 final regression and maintainer
+  review remain pending. No approval to merge.
 
 ## 5. Forward work plan — State Service, then orchestration
 
