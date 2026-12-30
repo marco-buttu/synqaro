@@ -217,8 +217,10 @@ It never starts the broker or the simulator automatically.
 
 Each JSON message carries `device_name`, `category`, `session_id`,
 `schema_version`, `sequence` and UTC `published_at` in addition to these
-fields. Frequency and status carry original observation timestamps and quality;
-frequency values use GHz. Operation and configuration payload fields are the
+fields. State uses schema `"2"`. Read frequency in GHz from `data.value`
+and the original quality and timestamps from the same `data` object.
+The status observation uses `data.value.activity` for activity.
+Other subjects use schema `"1"`. Operation and configuration payload fields are the
 same typed models exposed through HTTP/OpenAPI. No private endpoints or hash
 metadata are published. `GET /state` now includes `session_id` and
 `configuration_revision` for resynchronization; exact race-free snapshot and

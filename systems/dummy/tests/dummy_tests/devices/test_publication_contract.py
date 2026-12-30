@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 import unittest
 
+from pydantic import BaseModel
+
 from dummy_tests.devices.publication_test_support import Broker, until
 from synqaro_dummy.devices.backend.publication import BackendPublisher
 from synqaro_dummy.devices.receiver.publication import ReceiverPublisher
@@ -17,6 +19,14 @@ class Payload:
     def model_dump(self, *, mode):
         assert mode == "json"
         return {"value": self.value}
+
+
+class Snapshot(BaseModel):
+    configuration_revision: int
+    frequency: Payload
+    settings: Payload
+    status: Payload
+    diagnostics: Payload
 
 
 class PassiveDevice:
@@ -33,8 +43,8 @@ class PassiveDevice:
         self.publisher.QUEUE_LIMIT = 2
 
     def snapshot(self):
-        return SimpleNamespace(configuration_revision=7, frequency=Payload(10),
-                               settings=Payload(20), status=Payload(30), diagnostics=Payload(40))
+        return Snapshot(configuration_revision=7, frequency=Payload(10),
+                        settings=Payload(20), status=Payload(30), diagnostics=Payload(40))
 
     def health(self):
         return Payload(int(self.publisher.connected))

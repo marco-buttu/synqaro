@@ -465,14 +465,15 @@ Core NATS subjects:
 | `configuration.receiver.gaia-a` | Effective configuration change notification |
 
 Each message has `device_name`, `category`, `session_id`,
-`schema_version` ("1"), `sequence` and `published_at`.
+`schema_version`, `sequence` and `published_at`. State uses `"2"` and stores
+the complete group in `data`. Health, operations and configuration use `"1"`.
 The state group observations retain the same index, quality and
 timestamps as HTTP, even when published repeatedly. Sequence is
 per subject in the Device session; gaps are possible, and it is not
 a durable log. A client
 can subscribe to `state.receiver.gaia-a.drain_code` on the dedicated
 broker using nats-py, check the envelope against the resolved
-description, and inspect `drain_code[0]` for channel 1. Do not
+description, and inspect `message["data"][0]` for channel 1 after checking `index == 1`. Do not
 treat the receipt of an arbitrary message as proof of the intended
 operation; compare the observation, session and sequence.
 
@@ -544,26 +545,15 @@ interlocks or protocol fencing where needed.
 
 ## 7. Architectural findings
 
-The integration required a model-local Device, not a new common
-hardware adapter or a second control-system protocol. With the exact
-Task-6 development head
-[`35594def6c1de7670aa54888c7feb228e34a6d4a`](https://github.com/marco-buttu/synqaro/commit/35594def6c1de7670aa54888c7feb228e34a6d4a),
-the diff against main
-[`d0f363a015eb50e2a4af53e4272fe685c67b50fa`](https://github.com/marco-buttu/synqaro/commit/d0f363a015eb50e2a4af53e4272fe685c67b50fa)
-contains seven commits and 19 added paths: design/plan, nine Device
-modules, model-local test support and seven test modules. This guide
-adds documentation only. No existing framework, shared protocol,
-default-model Device, hardware simulator/client, manager, GUI,
-dependency or packaging source was changed.
-
 The model-specific package [gaia_receiver](../src/synqaro_dummy/devices/gaia_receiver/)
 uses its already existing
 [typed UDP client](../src/synqaro_dummy/hardware/fictitious_gaia_receiver/client.py).
 Model-specific exchange, acquisition and operation policy live in
 `state.py`, `observations.py` and `operations.py`; typed HTTP
 routes in `api.py`; private settings and foreground composition in
-`config.py` and `cli.py`. `publication.py` adapts indexed
-passive snapshots to the existing shared
+`config.py` and `cli.py`. `publication.py` uses the shared
+[DummyPublisher](../src/synqaro_dummy/devices/publication.py) to serialize indexed
+passive snapshots for
 [DevicePublisher](../../../src/synqaro/device/publication.py);
 [configuration storage](../../../src/synqaro/device/configuration.py),
 [logging](../../../src/synqaro/device/logging.py) and
@@ -637,45 +627,3 @@ The complete suite needs the installed browser prerequisite (Google
 Chrome) and applicable managed development dependencies. The real
 broker cases need `nats-server` and nats-py; without them the
 specific real-NATS tests skip and are not verified.
-
-Actual maintainer verification at Task 6 (Linux, Python 3.12.12 and
-pytest 9.2.0 in the initial run): both standalone cases passed; three
-mixed cases initially failed because the test directory was not
-private under the maintainer's umask. The test-only correction
-`gaia_root.mkdir(mode=0o700)` retained the configuration guard.
-The maintainer confirmed all five new process tests passed and
-completed the regression block above on the corrected source:
-
-**1382 passed, 3 skipped, 1 warning in 344.11 s (0:05:44).**
-
-The three skips were opt-in real pip/venv installation tests:
-
-- `tests/synqaro/test_device_framework_only.py:43`
-- `tests/test_installation.py:536`
-- `systems/dummy/tests/test_backend_installation.py:224`
-
-No real-NATS test was skipped in this full run. The warning text
-and intermediate suite counts/timings were not supplied. The
-assistant's earlier reconstructed Task-6 checkout yielded 88 passed,
-five real-NATS skips (54.083 s); the repeated faults/process suites
-each yielded 11 passed, four skips. Those runs did not substitute
-for the full maintainer run.
-
-For Task 7, the exact Python example in Section 2 was extracted and
-executed three times on the reconstructed source environment
-(Python 3.12.16, Linux 6.18.64/glibc 2.41, ResourceWarning treated as
-an error). All three runs printed the stated verification lines and
-completed cleanly. They used the actual simulator and Device module
-commands, private instances and owned UDP/TCP endpoints. No broker
-was started deliberately; the optional service-launch walkthrough
-in Section 5 was not re-executed in this environment, which lacks
-nats-server, nats-py and the complete managed CLI checkout. The
-real-service verification remains the maintainer's Task-6 evidence,
-not a new Task-7 real-service or installation claim. Independent
-review matched all 19 existing branch blobs, the manager/CLI boundary,
-the linked references and all 23 explicitly cited test method names.
-
-No physical hardware, live instrument, real pip/venv installation,
-real-time throughput, durable delivery, or physical safety guarantee
-was established. A documentation-only update does not imply another
-full regression run.

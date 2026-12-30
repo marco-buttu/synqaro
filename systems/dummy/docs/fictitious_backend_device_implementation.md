@@ -280,9 +280,11 @@ Device never starts one automatically.
 For a Device named `spectrometer-a`, publish periodic snapshots on
 `state.backend.spectrometer-a.settings`, `state.backend.spectrometer-a.status`,
 `state.backend.spectrometer-a.diagnostics` and `health.backend.spectrometer-a`.
-The first three payloads contain the same individual observations as HTTP
-`/state`, including their original acquisition/receipt times, quality, reason
-and code, plus the current configuration revision. Each subject carries
+For the three state subjects, `data` in schema `"2"` contains the same
+individual observations as the corresponding HTTP `/state` group, including
+original acquisition and receipt times, quality, reason and code.
+The root carries the snapshot configuration revision. Health, operations
+and configuration use schema `"1"`. Each subject carries
 `device_name`, `category`, `session_id`, `schema_version`, `sequence` and
 `published_at`. Sequences are independent, start at one per Device session and
 are never reset on broker reconnection. Sequence gaps are possible. Periodic

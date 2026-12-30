@@ -176,7 +176,7 @@ Core NATS has at-most-once delivery. That is acceptable for continuously superse
 
 Alarms, command results, audit records, and other non-lossy events require a durable path. The exact division between NATS JetStream and PostgreSQL remains open.
 
-**Settled prototype decision:** publish complete self-contained observations or coherent groups for current state, including unchanged values periodically. Measurements may justify reconsidering this decision for other data classes.
+**Settled prototype decision:** publish each complete passive group under `data` in a schema `"2"` state message, including unchanged values periodically. Keep a coherent position pair together and preserve independent timestamps for separately acquired group members. Measurements may justify reconsidering this decision for other data classes.
 
 Each state publication must preserve:
 

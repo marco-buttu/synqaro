@@ -83,6 +83,13 @@ class Payload(BaseModel):
     quality: str = "valid"
 
 
+class Snapshot(BaseModel):
+    configuration_revision: int
+    settings: Payload
+    status: Payload
+    diagnostics: Payload
+
+
 class HealthPayload(BaseModel):
     connected: bool
 
@@ -110,8 +117,8 @@ class PassiveDevice:
         return HealthPayload(connected=self.publisher.connected)
 
     def snapshot(self):
-        return SimpleNamespace(configuration_revision=self.revision, settings=Payload(value=self.value),
-                               status=Payload(value=0), diagnostics=Payload(value=1))
+        return Snapshot(configuration_revision=self.revision, settings=Payload(value=self.value),
+                        status=Payload(value=0), diagnostics=Payload(value=1))
 
 
 def test_publisher_passive_periods_reconnect_and_no_replay():
@@ -132,11 +139,11 @@ def test_publisher_passive_periods_reconnect_and_no_replay():
             for subject in (SETTINGS, STATUS, DIAGNOSTICS, HEALTH):
                 messages = first.on(subject)
                 assert [m["sequence"] for m in messages] == list(range(1, len(messages) + 1))
-                assert all(m["category"] == "backend" and m["schema_version"] == "1"
+                assert all(m["category"] == "backend" and m["schema_version"] == ("1" if subject == HEALTH else "2")
                            and m["device_name"] == "spectrometer-a" and m["session_id"] == device.session_id
                            and m["published_at"].endswith("Z") for m in messages)
             assert not first.on(OPERATIONS) and not first.on(CONFIGURATION)
-            assert {m["received_at"] for m in first.on(SETTINGS)} == {Payload().received_at}
+            assert {m["data"]["received_at"] for m in first.on(SETTINGS)} == {Payload().received_at}
             assert all(m["configuration_revision"] == 1 for m in first.on(DIAGNOSTICS))
             publisher.offer("operations", Payload(value=20), correlation_id="test-correlation")
             publisher.configuration_changed(Payload(value=21))
@@ -153,7 +160,7 @@ def test_publisher_passive_periods_reconnect_and_no_replay():
             second = broker.connections[-1]
             assert first.closed
             assert second.on(SETTINGS)[0]["sequence"] > first.on(SETTINGS)[-1]["sequence"]
-            assert second.on(SETTINGS)[0]["value"] == 800
+            assert second.on(SETTINGS)[0]["data"]["value"] == 800
             assert second.on(SETTINGS)[0]["configuration_revision"] == 2
             assert not second.on(OPERATIONS) and not second.on(CONFIGURATION)
             # A retired client's late callback must not disconnect its successor.
@@ -260,12 +267,12 @@ def test_backend_api_publication_and_offline_commands(tmp_path):
             assert (await http.get("/health")).json()["nats"]["status"] == "connected"
             assert (await http.get("/health")).json()["device"]["health"] == "healthy"
             assert not first.on(OPERATIONS) and not first.on(CONFIGURATION)
-            assert first.on(SETTINGS)[0]["bandwidth"]["value"] == 800
+            assert first.on(SETTINGS)[0]["data"]["bandwidth"]["value"] == 800
             count = len(device.client.evidence)
-            received_at = first.on(SETTINGS)[-1]["bandwidth"]["received_at"]
+            received_at = first.on(SETTINGS)[-1]["data"]["bandwidth"]["received_at"]
             messages = len(first.on(SETTINGS))
             await until(lambda: len(first.on(SETTINGS)) > messages)
-            assert first.on(SETTINGS)[-1]["bandwidth"]["received_at"] == received_at
+            assert first.on(SETTINGS)[-1]["data"]["bandwidth"]["received_at"] == received_at
             assert len(device.client.evidence) == count
             assert (await http.patch("/configuration", json={"configuration_revision": 2})).status_code == 200
             assert (await http.patch("/configuration", json={"configuration_revision": 1})).status_code == 409
@@ -338,7 +345,7 @@ def test_backend_real_broker_two_subscribers(tmp_path):
             async with running_device(tmp_path, url=url) as (device, http, hardware):
                 messages = [json.loads((await sub.next_msg(timeout=5)).data) for sub in subscriptions]
                 assert messages[0] == messages[1]
-                assert messages[0]["sequence"] == 1 and messages[0]["bandwidth"]["value"] == 500
+                assert messages[0]["sequence"] == 1 and messages[0]["data"]["bandwidth"]["value"] == 500
                 assert messages[0]["session_id"] == device.session_id
                 await until(lambda: device.publisher.connected)
                 process.terminate()
@@ -355,7 +362,7 @@ def test_backend_real_broker_two_subscribers(tmp_path):
                 message = json.loads((await subscription.next_msg(timeout=8)).data)
                 assert message["session_id"] == device.session_id
                 assert message["sequence"] > messages[0]["sequence"]
-                assert message["bandwidth"]["value"] == 800
+                assert message["data"]["bandwidth"]["value"] == 800
                 assert (await http.get(f"/operations/{oid}")).json()["status"] == "succeeded"
         finally:
             for client in clients:

@@ -20,8 +20,9 @@ class DummyPublisher(DevicePublisher):
 
         def snapshot(kind):
             current = device.snapshot()
-            return {**getattr(current, kind).model_dump(mode="json"),
-                    "configuration_revision": current.configuration_revision}
+            # Use the HTTP snapshot serializer for both objects and indexed arrays.
+            data = current.model_dump(mode="json", include={kind})[kind]
+            return {"data": data, "configuration_revision": current.configuration_revision}
 
         super().__init__(
             device_name=device.store.name, category=category, session_id=device.session_id,

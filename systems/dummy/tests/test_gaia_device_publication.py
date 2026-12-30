@@ -143,24 +143,26 @@ async def get_json(http, path):
 
 
 class GaiaPublicationTests(unittest.IsolatedAsyncioTestCase):
-    def assert_envelope(self, message, session):
+    def assert_envelope(self, message, session, *, state=True):
         self.assertEqual(message["device_name"], "gaia-a")
         self.assertEqual(message["category"], "receiver")
         self.assertEqual(message["session_id"], session)
-        self.assertEqual(message["schema_version"], "1")
+        self.assertEqual(message["schema_version"], "2" if state else "1")
         self.assertIs(type(message["sequence"]), int)
         self.assertGreater(message["sequence"], 0)
         self.assertTrue(message["published_at"].endswith("Z"))
         datetime.fromisoformat(message["published_at"])
 
     async def test_state_group_payload_and_sequences(self):
-        clock = ManualClock()
         sessions = []
         async with routed_simulator() as (_, route):
             for _ in range(2):
+                clock = ManualClock()
+                policy = timings()
+                policy["drain_code"]["stale_after_ms"] = 10000
                 broker = Broker()
                 async with device_http(route.endpoint, clock=clock, broker_connector=broker.connect,
-                                       **timings(), health_publication_period_ms=60) as (device, http):
+                                       **policy, health_publication_period_ms=60) as (device, http):
                     await wait_ready(http)
                     await until(lambda: broker.connections and all(
                         broker.connections[0].on(STATE + g) for g in GROUPS))
@@ -185,17 +187,20 @@ class GaiaPublicationTests(unittest.IsolatedAsyncioTestCase):
                     snapshot = await get_json(http, "/state")
                     count = len(requests(route))
                     for group in GROUPS:
-                        def matches():
-                            return [m for m in conn.on(STATE + group)
-                                    if m.get(group) == snapshot[group]]
-                        await until(lambda: len(matches()) >= 2)
-                        messages = conn.on(STATE + group)
-                        self.assertEqual([m["sequence"] for m in messages], list(range(1, len(messages) + 1)))
-                        for message in matches():
-                            self.assert_envelope(message, session)
-                            self.assertEqual(message["configuration_revision"], 1)
-                            self.assertEqual(set(message), ENVELOPE | {group, "configuration_revision"})
-                        self.assertEqual(matches()[-1][group], snapshot[group])
+                        with self.subTest(group=group):
+                            self.assertEqual(conn.on(STATE + group)[0]["schema_version"], "2")
+                            def matches():
+                                return [m for m in conn.on(STATE + group)
+                                        if m["data"] == snapshot[group]]
+                            await until(lambda: len(matches()) >= 2)
+                            messages = conn.on(STATE + group)
+                            self.assertEqual([m["sequence"] for m in messages], list(range(1, len(messages) + 1)))
+                            for message in matches():
+                                self.assert_envelope(message, session)
+                                self.assertEqual(message["configuration_revision"], 1)
+                                self.assertEqual(set(message), ENVELOPE | {"data", "configuration_revision"})
+                            self.assertEqual(json.dumps(matches()[-1]["data"], sort_keys=True),
+                                             json.dumps(snapshot[group], sort_keys=True))
                     self.assertEqual(len(requests(route)), count, "Passive publication triggered UDP")
                     self.assertEqual(snapshot["drain_code"][0], {"index": 1, **first})
                     self.assertEqual(snapshot["drain_code"][1], {"index": 2, **second})
@@ -205,6 +210,14 @@ class GaiaPublicationTests(unittest.IsolatedAsyncioTestCase):
                         size = 2 if group in ("reference_voltage", "adc_temperature") else 10
                         self.assertEqual([item["index"] for item in snapshot[group]], list(range(1, size + 1)))
                         self.assertTrue(all(item["acquired_at"] is None for item in snapshot[group]))
+                    # The first index reaches the stale boundary before the second.
+                    clock.advance(10 - clock.monotonic())
+                    stale = (await get_json(http, "/state"))["drain_code"]
+                    self.assertEqual(stale[0], {**snapshot["drain_code"][0],
+                                                "quality": "stale", "reason": "STALE"})
+                    self.assertEqual(stale[1], snapshot["drain_code"][1])
+                    await until(lambda: conn.on(STATE + "drain_code")[-1]["data"] == stale)
+                    self.assertEqual(len(requests(route)), count)
                     observed = {subject for subject, _ in conn.messages if subject.startswith("state.")}
                     self.assertEqual(observed, {STATE + g for g in GROUPS})
                 self.assertTrue(conn.closed)
@@ -247,7 +260,7 @@ class GaiaPublicationTests(unittest.IsolatedAsyncioTestCase):
             state = await get_json(http, "/state")
             self.assertEqual(state["status"]["current_fault_channels"], [3])
             self.assertEqual(state["status"]["write_inhibited_channels"], [1, 3])
-            await until(lambda: any(m.get("status") == state["status"] for m in conn.on(STATE + "status")))
+            await until(lambda: any(m["data"] == state["status"] for m in conn.on(STATE + "status")))
             blocked = await put(http, 1, 250)
             self.assertEqual(blocked.status_code, 409)
             previous = len(conn.on(OPERATIONS))
@@ -285,7 +298,7 @@ class GaiaPublicationTests(unittest.IsolatedAsyncioTestCase):
                 return set()
 
             for subject, message in conn.messages:
-                self.assert_envelope(message, state["session_id"])
+                self.assert_envelope(message, state["session_id"], state=subject.startswith(STATE))
                 self.assertFalse({"udp_host", "udp_port", "nats_url", "http_host",
                                   "registry_url", "advertise_url"} & keys(message), subject)
 
@@ -352,7 +365,7 @@ class GaiaPublicationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(fresh.on(CONFIGURATION), [])
             self.assertGreater(fresh.on(STATE + "status")[0]["sequence"], first.on(STATE + "status")[-1]["sequence"])
             state = await get_json(http, "/state")
-            await until(lambda: any(m.get("status") == state["status"] for m in fresh.on(STATE + "status")))
+            await until(lambda: any(m["data"] == state["status"] for m in fresh.on(STATE + "status")))
             self.assertEqual(state["status"]["write_inhibited_channels"], [1])
             self.assertEqual((await put(http, 1, 250)).status_code, 409)
             self.assertEqual(await get_json(http, "/operations/" + unknown["operation_id"]), unknown)
@@ -600,7 +613,7 @@ class GaiaPublicationTests(unittest.IsolatedAsyncioTestCase):
                         while True:
                             msg = json.loads((await sub.next_msg(timeout=5)).data)
                             self.assert_envelope(msg, session)
-                            item = msg["drain_code"][0]
+                            item = msg["data"][0]
                             if msg["sequence"] > after and item["quality"] == "valid" and item["value"] == value:
                                 return msg["sequence"]
 

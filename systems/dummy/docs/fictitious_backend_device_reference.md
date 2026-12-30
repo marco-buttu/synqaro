@@ -254,8 +254,10 @@ for defaults and `/openapi.json` for exact schemas.
 | `operations.backend.spectrometer-a` | Meaningful operation changes |
 | `configuration.backend.spectrometer-a` | Effective policy changes |
 
-Each subject has its own sequence within the Device session; periodic state
-includes configuration revision, observation quality and original receipt times.
+Each subject has its own sequence within the Device session. State uses
+schema `"2"`. For settings, read `data.bandwidth.value` and its individual
+`data.bandwidth.quality` and `data.bandwidth.received_at`. The configuration
+revision remains at the root. Other subjects use schema `"1"`.
 Reconnect resumes current state, not an offline backlog. Core NATS delivery is
 best effort and not durable. Use HTTP to query authoritative current observations,
 retained operations and effective configuration after gaps. The broker URL and
