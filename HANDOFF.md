@@ -9,9 +9,8 @@ Canonical location: `HANDOFF.md` at the root of the dedicated `handoff` branch.
 Repository: <https://github.com/marco-buttu/synqaro>
 Maintainer: Marco Buttu.
 
-**Resume point (2026-12-30):** Issue #72, Task 8, IN_PROGRESS
-(awaiting maintainer review). Follow section 4. The State Service roadmap in section 5
-is deferred until #72 is complete.
+**Resume point (2026-12-30):** Issue #72 COMPLETED. Agree the scope of
+State Service Phase A with the maintainer before opening a new issue.
 
 ## 1. Instructions for the incoming agent
 
@@ -217,62 +216,25 @@ action with a concrete verification criterion.
 
 ## 4. Current checkpoint — 2026-12-30
 
-[Issue #72](https://github.com/marco-buttu/synqaro/issues/72) is open.
-Task 1 COMPLETED. The maintainer approved [design 0.2](https://github.com/marco-buttu/synqaro/blob/075d683577b679a782e29a779419da5bef6f463d/docs/device_state_publication_design.md)
-[in this comment](https://github.com/marco-buttu/synqaro/issues/72#issuecomment-8182295065)
-on 2026-12-29 at 10:22:25 UTC.
-Task 2 COMPLETED. Marco Buttu [approved plan 0.1](https://github.com/marco-buttu/synqaro/issues/72#issuecomment-8182464890)
-on 2026-12-29 at 10:29:12 UTC. The checklist still showed no ticks at review.
-Tasks 3–7 COMPLETED. Task 8 IN_PROGRESS.
-Verified implementation and Task 7 base:
-[8a681569ec4a7adb95da15e9de788b2a0557a472](https://github.com/marco-buttu/synqaro/commit/8a681569ec4a7adb95da15e9de788b2a0557a472).
-One commit changed exactly the 15 expected paths. Every remote blob
-matched the tested patch. No merge or final regression yet.
+[Issue #72](https://github.com/marco-buttu/synqaro/issues/72) closed.
+Tasks 1–8 COMPLETED. Maintainer merged [PR #73](https://github.com/marco-buttu/synqaro/pull/73)
+into main at 008bfbd03f4415fe7c187326b7b83678eaffb21f.
+GitHub comparison with tested fix-issue-72 head
+9282d8f9f4c8077cedee68642c913e35b2c47f42 showed one additional commit and zero changed files.
 
-- Development branch: `fix-issue-72`. Verified implementation base
-  [c49beb364d52c218e3cadaf2ffeeb4646331692c](https://github.com/marco-buttu/synqaro/blob/c49beb364d52c218e3cadaf2ffeeb4646331692c/docs/superpowers/plans/2026-12-29-device-state-schema-2.md).
-- Original main: [5be6cafe88421fb497b7862969ec648e8c772e24](https://github.com/marco-buttu/synqaro/commit/5be6cafe88421fb497b7862969ec648e8c772e24).
-  Previous issue: #70 via PR #71, source
-  `a8a93a5ceb31a6bd1caaf8e278e583f0e1845ca2`.
-  [Previous checkpoint and historical test evidence](https://github.com/marco-buttu/synqaro/blob/5039589a7a985e3ab67ae8a2c82e15bfd3de3950/HANDOFF.md).
-- Inputs: #72 and its references at the base above, AGENTS.md,
-  README.md, docs/ai_project_context.md, and current Device designs,
-  adapters, schemas and tests. The issue records the agreed direction.
-- State schema "2" only. Derive the group from the subject. For the
-  same passive snapshot require state_message["data"] == http_state[group].
-  Preserve all 14 groups (Receiver 2, Backend 3, Mount 2, Gaia 7),
-  including indexed arrays, per-observation provenance and unit discovery.
-  Preserve HTTP and health, configuration and operation publications.
-  Clarify identity, ordering, freshness and effective snapshot revision.
-  No new age field, Registry, hardware, packaging, GUI or State Service work.
-- Direct migration, no external readers or v1 state fallback. Framework
-  publisher, shared Dummy and Gaia adapters, Mount tool and 11 test
-  files migrated. Health, configuration and operations retain v1.
-  [Patch checkpoint and Cloud results](https://github.com/marco-buttu/synqaro/blob/b1347ce32640ad3c8e8740ad14ea013cdccd0516/HANDOFF.md).
-- Cloud: 392 framework passes, two opt-in skips. 272 Device/Gaia
-  passes including real NATS. One warning per run. Cloud nominal Mount
-  timing failed on both schemas. Recovery passed. Keep those limitations.
-- Maintainer transcript: Dummy 994 passed, one opt-in backend installation
-  skip, one warning in 324.83 s. Earlier commands completed, individual
-  local counts unavailable. All 15 output checksums passed. Local mount.json
-  matched the pre-commit base and patched tool. Nominal 20 Hz passed idle
-  and moving with one and two subscribers. Each run had 100 hardware
-  requests, validated samples and publication calls, 100 deliveries per
-  subscriber without gaps or duplicates. Broker outage, offline motion,
-  recovery without replay and new Device session passed. No claim of
-  performance equivalence, hard real-time guarantees or physical hardware.
-- Task 7: verified fix-issue-72 at 9282d8f9f4c8077cedee68642c913e35b2c47f42.
-  All eight documentation blobs match the validated patch. The three
-  device examples passed the model checks.
-- Task 8: compared with main at 5be6cafe88421fb497b7862969ec648e8c772e24.
-  Four commits ahead, zero behind, 25 changed files. Review found no
-  blocking issue in the state migration, readers, tests or documentation.
-  Maintainer ran .venv/bin/pytest -ra after the dev install and NATS
-  prerequisite check: 1386 passed, 3 skipped, 1 warning in 342.99 s.
-  All skips were opt-in real pip/venv installations (framework-only,
-  installation and Dummy backend). Warning text was not supplied.
-  No PR found for fix-issue-72. Await maintainer review and approval.
-  Verify PR, merged tree and issue before recording completion.
+- State uses schema "2" only. The complete HTTP group is under data,
+  with configuration_revision from the same passive snapshot. Health,
+  operation and configuration remain on "1". See docs/device_public_interface.md
+  and docs/device_state_publication_design.md on main.
+- Maintainer default regression (.venv/bin/pytest -ra): 1386 passed,
+  3 opt-in real installation tests skipped, 1 warning (text unavailable)
+  in 342.99 s. No GitHub Actions runs or commit statuses found on the tested head.
+- Maintainer Dummy Mount passed nominal 20 Hz idle and moving with one
+  and two subscribers, outage recovery without replay and session restart.
+  Cloud timing checks did not all pass. No physical hardware or hard
+  real-time claim. Three documentation examples passed model checks.
+
+Next: section 5 is a proposal. No State Service implementation authorized.
 
 ## 5. Forward work plan — State Service, then orchestration
 
