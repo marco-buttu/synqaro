@@ -184,30 +184,158 @@ The Device publishes live state, not commands, on subjects:
 
 | Subject | Content |
 | --- | --- |
-| `state.<category>.<device_name>.<property_or_group>` | Self-contained latest observation or coherent group |
+| `state.<category>.<device_name>.<property_or_group>` | Complete passive property or group, including indexed observations |
 | `health.<category>.<device_name>` | Health information (cadence/details not yet fixed) |
 | `operations.<category>.<device_name>` | Operation updates on changes |
 | `configuration.<category>.<device_name>` | Full public configuration on successful effective change |
 
 Examples: `state.receiver.pippo.frequency`, `state.receiver.baudo.frequency`, `state.mount.antenna-1.position`. The last can group azimuth/elevation coherently when the actual hardware acquisition supports it. Wildcards such as `state.receiver.*.frequency` or `state.receiver.pippo.>` permit subscriptions without a bespoke routing protocol.
 
-Each subject has its own sequence counter starting at 1 in a fresh Device session, increasing on every publication even when values are unchanged. Counters are not persisted. Messages identify the Device, session, schema version, sequence, observation times where applicable, publication time, quality, and applicable diagnostic context; state messages also include `configuration_revision`. Types, units and semantic metadata are present or discoverable in the versioned schema. Example on `state.receiver.pippo.frequency`:
+### State message format
+
+State messages use the string `"2"` as their only supported schema version.
+Health, operations and configuration messages keep `"1"` and their own
+payloads. Select the message family from the subject before decoding.
+
+A state message has exactly the eight fields shown below. The final subject
+token selects the group. For a given passive snapshot, `message["data"]`
+equals the JSON value of `snapshot[group]` from `GET /state`. A separate
+HTTP request can see a newer sample. The Device builds the message from
+memory without another hardware read. Use the verified Device's OpenAPI
+schema for types and units. These examples illustrate three group shapes.
+
+A frequency observation carries one value in GHz.
+
+`state.receiver.pippo.frequency`
 
 ```json
 {
+  "schema_version": "2",
   "device_name": "pippo",
   "category": "receiver",
   "session_id": "811a8295-ad76-40e5-9d66-553867304ec0",
-  "schema_version": "1",
   "sequence": 15,
-  "configuration_revision": 43,
-  "value": 8.0,
-  "quality": "valid",
-  "acquired_at": "2026-11-27T10:00:00.100Z",
-  "received_at": "2026-11-27T10:00:00.120Z",
-  "published_at": "2026-11-27T10:00:00.150Z"
+  "configuration_revision": 3,
+  "published_at": "2026-12-01T10:00:00.150Z",
+  "data": {
+    "value": 8.0,
+    "quality": "valid",
+    "acquired_at": "2026-12-01T10:00:00.100Z",
+    "received_at": "2026-12-01T10:00:00.120Z",
+    "reason": null
+  }
 }
 ```
+
+Backend settings have independent receipt times. Read the bandwidth in
+MHz from `data.bandwidth.value`. There is no shared acquisition time.
+
+`state.backend.spectrometer-a.settings`
+
+```json
+{
+  "schema_version": "2",
+  "device_name": "spectrometer-a",
+  "category": "backend",
+  "session_id": "671a6c87-972c-4bfb-bd69-f4e912858208",
+  "sequence": 15,
+  "configuration_revision": 3,
+  "published_at": "2026-12-01T10:00:00.150Z",
+  "data": {
+    "bandwidth": {
+      "value": 500,
+      "quality": "valid",
+      "acquired_at": null,
+      "received_at": "2026-12-01T10:00:00.121Z",
+      "reason": null,
+      "code": null
+    },
+    "channels": {
+      "value": 1024,
+      "quality": "valid",
+      "acquired_at": null,
+      "received_at": "2026-12-01T10:00:00.122Z",
+      "reason": null,
+      "code": null
+    },
+    "integration_time": {
+      "value": 1000,
+      "quality": "valid",
+      "acquired_at": null,
+      "received_at": "2026-12-01T10:00:00.123Z",
+      "reason": null,
+      "code": null
+    },
+    "spectral_resolution": {
+      "value": 0.48828125,
+      "quality": "valid",
+      "acquired_at": null,
+      "received_at": "2026-12-01T10:00:00.124Z",
+      "reason": null,
+      "code": null
+    }
+  }
+}
+```
+
+Gaia publishes an ordered array. Board 1 reports volts and board 2 has
+no observation yet. The index belongs to each entry.
+
+`state.receiver.gaia-a.reference_voltage`
+
+```json
+{
+  "schema_version": "2",
+  "device_name": "gaia-a",
+  "category": "receiver",
+  "session_id": "8e0843af-6c37-48d3-981a-f138f68a883b",
+  "sequence": 15,
+  "configuration_revision": 3,
+  "published_at": "2026-12-01T10:00:00.150Z",
+  "data": [
+    {
+      "index": 1,
+      "value": 2.5,
+      "quality": "valid",
+      "acquired_at": null,
+      "received_at": "2026-12-01T10:00:00.110Z",
+      "reason": null
+    },
+    {
+      "index": 2,
+      "value": null,
+      "quality": "unavailable",
+      "acquired_at": null,
+      "received_at": null,
+      "reason": "NOT_ACQUIRED"
+    }
+  ]
+}
+```
+
+### Consumer checks
+
+Validate the schema, group shape and subject identity before accepting a
+sample. Reject unsupported versions without advancing the accepted sequence.
+Resolve the Device through the [registry](device_registry.md), compare the
+passive `GET /description` response and recheck lease validity. Discard
+superseded verification results. A verified session change invalidates every
+cached group for that Device. Registry loss leaves identity unverified and
+does not establish hardware failure.
+
+Each subject starts at sequence 1 in a fresh Device session. Reject duplicates
+and older sequence numbers within that session. A reconnect preserves the
+counter. A failed send may consume a number. An unsequenced HTTP snapshot
+cannot establish ordering relative to a concurrent NATS delivery.
+
+`configuration_revision` is the positive integer effective at snapshot
+construction. A timing change can advance it without changing the observation.
+Subscribe to configuration notifications and refresh via `GET /configuration`
+on mismatch. Check the session and revision again before applying a delayed
+response. A publication timestamp measures transmission. Preserve per-sample
+quality and times, including unknown acquisition times. Measure local silence
+with a monotonic clock and report uncertain age when clocks or transit delay
+prevent a reliable estimate.
 
 Core NATS is at-most-once, not a durable message log. A consumer seeing sequences 10, 11, 15 for one session/subject can detect a gap. If monitoring the latest frequency, message 15 supersedes missing samples. If message 12 instead reported operation A's completion and message 15 is about B, a consumer interested in A can query `GET /operations/A` (A stands for its UUID) while the record is retained. `GET /state` permits passive resynchronization after a gap or restart. Sequence values are comparable only for the same subject and session; UUIDs are not chronological ordering tokens. Consumers need to establish which session is current; detailed race-free snapshot/subscription synchronization is open. No Device-side replay buffer, retransmission or delivery acknowledgement protocol is added.
 

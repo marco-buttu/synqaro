@@ -149,7 +149,7 @@ explicit inputs; the shared engine never receives a Device object.
 | `broker_url()` | Supply the private URL for each connection attempt. |
 | `state_groups` | Declare the model's periodic state subject suffixes. |
 | `periods()` | Return current positive periods in seconds, for those groups and health. |
-| `snapshot(kind)` | Return the JSON-compatible passive state payload for the requested group, including its configuration revision; never acquire hardware. |
+| `snapshot(kind)` | Return a dictionary with exactly `data` (the JSON representation of the selected group) and `configuration_revision` (a positive integer) from one passive snapshot. Never acquire hardware. |
 | `health()`, `serialize(model)` | Supply the comparable current health object and serialize typed health/notification payloads into public JSON-compatible mappings. |
 | `log(level, event)` | Report safe structured diagnostic events, without raw library exceptions or private endpoints. |
 | `connector(url, disconnected)` | Asynchronously provide a fresh compatible connected client; the callback reports connection loss or asynchronous library errors. |
@@ -173,6 +173,13 @@ attempts, and does not log private exception details. Each client implements
 `is_connected`, asynchronous `publish`, `flush` and `close`. The fresh-client
 adapter in Dummy imports nats-py only when connecting; no new dependency or
 installation change is required.
+
+**Current publisher contract (#72).** The framework adds the six common
+metadata fields to the two callback fields for [schema 2 state messages](device_public_interface.md#5-core-nats-publication).
+Malformed callback dictionaries and unserializable state samples are skipped.
+The publisher logs `invalid_state_sample` once per affected group until
+a valid sample resumes. Update adapters and readers together. Subjects stay
+unchanged and each state publication has a single representation.
 
 Dummy's `devices/publication.py` adapts its typed state/health/configuration
 models, settings and logger to these callbacks. The receiver and backend
