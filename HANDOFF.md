@@ -9,8 +9,8 @@ Canonical location: `HANDOFF.md` at the root of the dedicated `handoff` branch.
 Repository: <https://github.com/marco-buttu/synqaro>
 Maintainer: Marco Buttu.
 
-**Resume point (2026-12-30):** Issue #72, Task 7, PATCH_READY
-(documentation only). Follow section 4. The State Service roadmap in section 5
+**Resume point (2026-12-30):** Issue #72, Task 8, IN_PROGRESS
+(final regression and review). Follow section 4. The State Service roadmap in section 5
 is deferred until #72 is complete.
 
 ## 1. Instructions for the incoming agent
@@ -223,7 +223,7 @@ Task 1 COMPLETED. The maintainer approved [design 0.2](https://github.com/marco-
 on 2026-12-29 at 10:22:25 UTC.
 Task 2 COMPLETED. Marco Buttu [approved plan 0.1](https://github.com/marco-buttu/synqaro/issues/72#issuecomment-8182464890)
 on 2026-12-29 at 10:29:12 UTC. The checklist still showed no ticks at review.
-Tasks 3–6 COMPLETED. Task 7 PATCH_READY (documentation only).
+Tasks 3–7 COMPLETED. Task 8 IN_PROGRESS.
 Verified implementation and Task 7 base:
 [8a681569ec4a7adb95da15e9de788b2a0557a472](https://github.com/marco-buttu/synqaro/commit/8a681569ec4a7adb95da15e9de788b2a0557a472).
 One commit changed exactly the 15 expected paths. Every remote blob
@@ -261,18 +261,14 @@ matched the tested patch. No merge or final regression yet.
   subscriber without gaps or duplicates. Broker outage, offline motion,
   recovery without replay and new Device session passed. No claim of
   performance equivalence, hard real-time guarantees or physical hardware.
-- Task 7: synqaro-72-docs.zip contains docs.patch for fix-issue-72
-  at the implementation commit above. SHA-256:
-  `10937abba76fe1ca11f775d490ec7d8942f324848d9df2bde419122963e84d4d`.
-  Eight Markdown files only. Maintainer requests current operating
-  guidance without legacy formats or obsolete measurement tables.
-  Checked original blobs, patch application and whitespace. Three JSON
-  examples matched the HTTP group types. Four Mount rows matched the
-  maintainer's report. No new runtime regression claimed.
-- Next: check local patch state and confirm local example checks before
-  staging only the expected documents. Verify the resulting remote commit,
-  then record Task 8 IN_PROGRESS before final regression and review.
-  No merge approval.
+- Task 7: verified fix-issue-72 at 9282d8f9f4c8077cedee68642c913e35b2c47f42.
+  All eight documentation blobs match the validated patch. The three
+  device examples passed the model checks.
+- Task 8: compared with main at 5be6cafe88421fb497b7862969ec648e8c772e24.
+  Four commits ahead, zero behind, 25 changed files. Pending final
+  maintainer regression and review of the complete branch diff.
+  Record results and outstanding findings before requesting approval.
+  No PR or merge approved.
 
 ## 5. Forward work plan — State Service, then orchestration
 
