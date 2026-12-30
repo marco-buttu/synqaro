@@ -10,7 +10,7 @@ Repository: <https://github.com/marco-buttu/synqaro>
 Maintainer: Marco Buttu.
 
 **Resume point (2026-12-30):** Issue #72, Task 8, IN_PROGRESS
-(final regression and review). Follow section 4. The State Service roadmap in section 5
+(awaiting maintainer review). Follow section 4. The State Service roadmap in section 5
 is deferred until #72 is complete.
 
 ## 1. Instructions for the incoming agent
@@ -265,10 +265,14 @@ matched the tested patch. No merge or final regression yet.
   All eight documentation blobs match the validated patch. The three
   device examples passed the model checks.
 - Task 8: compared with main at 5be6cafe88421fb497b7862969ec648e8c772e24.
-  Four commits ahead, zero behind, 25 changed files. Pending final
-  maintainer regression and review of the complete branch diff.
-  Record results and outstanding findings before requesting approval.
-  No PR or merge approved.
+  Four commits ahead, zero behind, 25 changed files. Review found no
+  blocking issue in the state migration, readers, tests or documentation.
+  Maintainer ran .venv/bin/pytest -ra after the dev install and NATS
+  prerequisite check: 1386 passed, 3 skipped, 1 warning in 342.99 s.
+  All skips were opt-in real pip/venv installations (framework-only,
+  installation and Dummy backend). Warning text was not supplied.
+  No PR found for fix-issue-72. Await maintainer review and approval.
+  Verify PR, merged tree and issue before recording completion.
 
 ## 5. Forward work plan — State Service, then orchestration
 
